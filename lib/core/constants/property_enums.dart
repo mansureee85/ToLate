@@ -138,6 +138,7 @@ enum PropertyIntent {
 /// User Roles in the marketplace.
 enum UserRole {
   tenant,
+  messBoarder,
   buyer,
   owner,
   landlord,
@@ -148,6 +149,8 @@ enum UserRole {
     switch (this) {
       case UserRole.tenant:
         return 'Tenant / Renter';
+      case UserRole.messBoarder:
+        return 'Mess / Hostel Boarder';
       case UserRole.buyer:
         return 'Buyer';
       case UserRole.owner:
@@ -164,6 +167,8 @@ enum UserRole {
     switch (this) {
       case UserRole.tenant:
         return 'ভাড়াটিয়া';
+      case UserRole.messBoarder:
+        return 'মেস / হোস্টেল বর্ডার';
       case UserRole.buyer:
         return 'ক্রেতা';
       case UserRole.owner:

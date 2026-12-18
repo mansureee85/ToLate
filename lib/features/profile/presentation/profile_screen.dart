@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
+import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/media/app_image_helper.dart';
 import '../../../core/validation/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
@@ -241,16 +241,19 @@ class ProfileScreen extends StatelessWidget {
                   const Divider(),
                   const SizedBox(height: 8),
 
-                  // Quick Account Tools (Rent Ledger, Inbox, NID Verification)
+                  // Quick Account Tools (role-aware)
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      ActionChip(
-                        avatar: const Icon(Icons.apartment_rounded, size: 17, color: AppColors.primary),
-                        label: Text(context.tr('আমার ভবন / মেস', 'My Buildings / Mess')),
-                        onPressed: () => context.push(RouteNames.myBuildings),
-                      ),
+                      if (user.roles.contains(UserRole.owner) ||
+                          user.roles.contains(UserRole.landlord) ||
+                          user.roles.contains(UserRole.agent))
+                        ActionChip(
+                          avatar: const Icon(Icons.apartment_rounded, size: 17, color: AppColors.primary),
+                          label: Text(context.tr('আমার ভবন / মেস', 'My Buildings / Mess')),
+                          onPressed: () => context.push(RouteNames.myBuildings),
+                        ),
                       ActionChip(
                         avatar: const Icon(Icons.receipt_long_rounded, size: 17, color: AppColors.primary),
                         label: Text(context.tr('মাসিক ভাড়া ও রসিদ', 'Rent & Receipts')),
@@ -265,50 +268,6 @@ class ProfileScreen extends StatelessWidget {
                         avatar: const Icon(Icons.compare_arrows_rounded, size: 17, color: AppColors.primary),
                         label: Text(context.tr('বাসা তুলনা', 'Compare Flats')),
                         onPressed: () => context.push(RouteNames.compareProperties),
-                      ),
-                      Builder(
-                        builder: (ctx) {
-                          bool isMess = false;
-                          try {
-                            isMess = ctx.watch<SettingsPreferencesService>().isMessMode;
-                          } catch (_) {}
-                          return ActionChip(
-                            avatar: Icon(
-                              isMess
-                                  ? Icons.restaurant_menu_rounded
-                                  : Icons.account_balance_wallet_outlined,
-                              size: 17,
-                              color: AppColors.primary,
-                            ),
-                            label: Text(
-                              isMess
-                                  ? ctx.tr('মোড: মেস মিল হিসাব (বদলান)', 'Mode: Mess Meal (Switch)')
-                                  : ctx.tr('মোড: পারিবারিক খরচ (বদলান)', 'Mode: Family Expense (Switch)'),
-                            ),
-                            onPressed: () async {
-                              try {
-                                await ctx.read<SettingsPreferencesService>().setMessMode(!isMess);
-                                if (ctx.mounted) {
-                                  ScaffoldMessenger.of(ctx).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        !isMess
-                                            ? ctx.trRead(
-                                                'মেস/হোস্টেল মোড চালু হয়েছে — নিচের বারে "মিল হিসাব" দেখাবে',
-                                                'Mess/Hostel mode active — bottom bar now shows "Mess Meal"',
-                                              )
-                                            : ctx.trRead(
-                                                'পারিবারিক মোড চালু হয়েছে — নিচের বারে "খরচ হিসাব" দেখাবে',
-                                                'Family mode active — bottom bar now shows "Expenses"',
-                                              ),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              } catch (_) {}
-                            },
-                          );
-                        },
                       ),
                       ActionChip(
                         avatar: const Icon(Icons.school_outlined, size: 17, color: AppColors.primary),

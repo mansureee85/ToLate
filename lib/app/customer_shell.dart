@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../core/constants/property_enums.dart';
 import '../core/localization/app_localizations.dart';
-import '../core/services/settings_preferences_service.dart';
 import '../core/widgets/app_logo.dart';
+import '../data/repositories/auth_repository.dart';
 import 'app_colors.dart';
 import 'route_names.dart';
 
@@ -19,7 +20,9 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   bool _isMessMode(BuildContext context) {
     try {
-      return context.watch<SettingsPreferencesService>().isMessMode;
+      final user = context.watch<AuthRepository>().currentUser;
+      if (user == null) return false;
+      return user.roles.contains(UserRole.messBoarder);
     } catch (_) {
       return false;
     }

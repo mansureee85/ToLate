@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
-import '../../../app/route_names.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
-import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
@@ -321,20 +318,6 @@ class FamilyFinanceScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(context.tr('পারিবারিক খরচ হিসাব', 'Family Expense Tracker')),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.restaurant_menu_rounded, size: 20),
-              tooltip: context.tr('মেস মিল মোডে যান', 'Switch to Mess Meal Mode'),
-              onPressed: () async {
-                try {
-                  await context.read<SettingsPreferencesService>().setMessMode(true);
-                } catch (_) {}
-                if (context.mounted) {
-                  try {
-                    context.go(RouteNames.messMealManager);
-                  } catch (_) {}
-                }
-              },
-            ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: context.tr('রিপোর্ট শেয়ার করুন', 'Share Summary'),

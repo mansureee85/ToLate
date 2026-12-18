@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
+import '../../../core/constants/property_enums.dart';
 import '../../../core/errors/error_mapper.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/media/app_image_helper.dart';
@@ -40,6 +41,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _coverRemoved = false;
 
   bool _showPhone = false;
+  late Set<UserRole> _selectedRoles;
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -54,6 +56,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _currentProfilePhotoUrl = user?.profilePhotoUrl;
     _currentCoverPhotoUrl = user?.coverPhotoUrl;
     _showPhone = user?.privacySettings.showPhoneNumber ?? false;
+    _selectedRoles = (user?.roles ?? const [UserRole.tenant]).toSet();
+    if (_selectedRoles.isEmpty) _selectedRoles.add(UserRole.tenant);
   }
 
   @override
@@ -413,6 +417,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await authRepo.updateProfile(
         displayName: name,
         bio: _bioController.text.trim(),
+        roles: _selectedRoles.toList(),
         profilePhotoUrl: finalProfilePhotoUrl,
         coverPhotoUrl: finalCoverPhotoUrl,
         clearProfilePhoto: _profileRemoved,
@@ -649,6 +654,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             }
                           }
                         : null,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.tr('আপনার পরিচয় / ভূমিকা নির্বাচন করুন', 'Select Your Role'),
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: const [
+                      UserRole.tenant,
+                      UserRole.messBoarder,
+                      UserRole.owner,
+                      UserRole.buyer,
+                      UserRole.seller,
+                      UserRole.agent,
+                    ].map((role) {
+                      final selected = _selectedRoles.contains(role);
+                      return FilterChip(
+                        selected: selected,
+                        selectedColor: AppColors.primaryLight,
+                        checkmarkColor: AppColors.primary,
+                        label: Text(context.isEnglish ? role.labelEn : role.labelBn),
+                        onSelected: (val) {
+                          setState(() {
+                            if (val) {
+                              _selectedRoles.add(role);
+                            } else if (_selectedRoles.length > 1) {
+                              _selectedRoles.remove(role);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
                   ),
                   const SizedBox(height: 16),
                   SwitchListTile(

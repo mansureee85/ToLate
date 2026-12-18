@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
-import '../../../app/route_names.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
-import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
@@ -216,20 +213,6 @@ class MessMealManagerScreen extends StatelessWidget {
                   Uri.https('wa.me', '/', {'text': text}),
                   mode: LaunchMode.externalApplication,
                 );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
-              tooltip: context.tr('পারিবারিক খরচ মোডে যান', 'Switch to Family Expense Mode'),
-              onPressed: () async {
-                try {
-                  await context.read<SettingsPreferencesService>().setMessMode(false);
-                } catch (_) {}
-                if (context.mounted) {
-                  try {
-                    context.go(RouteNames.familyFinance);
-                  } catch (_) {}
-                }
               },
             ),
           ],
