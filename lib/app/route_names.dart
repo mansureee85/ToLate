@@ -16,18 +16,27 @@ class RouteNames {
   static const String saved = '/saved';
   static const String profile = '/profile';
   static const String editProfile = '/profile/edit';
+  static const String verifyPhone = '/profile/verify-phone';
+  static const String referral = '/profile/referral';
+  static const String shiftingServices = '/services/shifting';
+  static const String kindergartenHub = '/services/kindergartens';
+  static const String wifiIspHub = '/services/wifi-isp';
   static const String settings = '/profile/settings';
 
   // Property Details & Flow
   static const String propertyDetails = '/property/:id';
   static const String photoGallery = '/property/:id/photos';
   static const String myListings = '/my-listings';
+  static const String myBuildings = '/my-buildings';
+  static const String compareProperties = '/compare';
 
   // Interactions
   static const String inquiries = '/inquiries';
   static const String viewings = '/viewings';
   static const String inbox = '/inbox';
   static const String chat = '/chat/:id';
+  static const String rentLedger = '/rent-ledger';
+  static const String rentAgreement = '/rent-agreement';
   static const String notifications = '/notifications';
 
   // Admin Web Panel
@@ -38,6 +47,7 @@ class RouteNames {
   static const String adminVerification = '/admin/verification';
   static const String adminReports = '/admin/reports';
   static const String adminLocations = '/admin/locations';
+  static const String adminAiSettings = '/admin/ai-settings';
   static const String adminAudit = '/admin/audit';
 }
 

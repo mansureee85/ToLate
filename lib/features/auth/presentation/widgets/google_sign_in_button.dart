@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../../../app/app_colors.dart';
 import '../../../../app/app_text_styles.dart';
+import '../../../../core/localization/app_localizations.dart';
 
 /// Clean, official-styled Google Sign-In button with vector Google 'G' icon.
 class GoogleSignInButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
-  final String label;
+  final String? label;
 
   const GoogleSignInButton({
     super.key,
     required this.onPressed,
     this.isLoading = false,
-    this.label = 'Google দিয়ে সাইন ইন / সাইন আপ করুন',
+    this.label,
   });
 
   @override
@@ -52,7 +53,7 @@ class GoogleSignInButton extends StatelessWidget {
                   const SizedBox(width: 12),
                   Flexible(
                     child: Text(
-                      label,
+                      label ?? context.tr('Google দিয়ে সাইন ইন / সাইন আপ করুন', 'Continue with Google'),
                       style: AppTextStyles.button.copyWith(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,

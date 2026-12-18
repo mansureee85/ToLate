@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/app_colors.dart';
 import '../../../../core/constants/property_enums.dart';
+import '../../../../core/localization/app_localizations.dart';
 
 /// Horizontal scrollable chips for filtering property intents.
 class CategoryChipsBar extends StatelessWidget {
@@ -19,8 +20,9 @@ class CategoryChipsBar extends StatelessWidget {
       null, // All
       PropertyIntent.flatRent,
       PropertyIntent.houseRent,
-      PropertyIntent.roomRent,
+      PropertyIntent.messSeat,
       PropertyIntent.sublet,
+      PropertyIntent.roomRent,
       PropertyIntent.flatSale,
       PropertyIntent.landSale,
       PropertyIntent.officeRent,
@@ -37,7 +39,10 @@ class CategoryChipsBar extends StatelessWidget {
         itemBuilder: (context, index) {
           final intent = intents[index];
           final isSelected = selectedIntent == intent;
-          final label = intent == null ? 'সকল বিজ্ঞাপন' : intent.displayNameBn;
+          final isEn = context.isEnglish;
+          final label = intent == null
+              ? context.tr('সকল বিজ্ঞাপন', 'All Listings')
+              : intent.displayName(isEn);
 
           return FilterChip(
             selected: isSelected,

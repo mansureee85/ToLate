@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/route_names.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../../../data/repositories/auth_repository.dart';
 
 class AdminShellScreen extends StatelessWidget {
@@ -32,6 +33,7 @@ class AdminShellScreen extends StatelessWidget {
       {'title': 'ভেরিফিকেশন সেন্টার', 'icon': Icons.verified_user_rounded, 'route': RouteNames.adminVerification},
       {'title': 'অভিযোগ ও রিপোর্ট কিউ', 'icon': Icons.flag_rounded, 'route': RouteNames.adminReports},
       {'title': 'লোকেশন ও এরিয়া ম্যানেজার', 'icon': Icons.location_city_rounded, 'route': RouteNames.adminLocations},
+      {'title': 'AI ও API সেটিংস (Gemini)', 'icon': Icons.auto_awesome_rounded, 'route': RouteNames.adminAiSettings},
       {'title': 'সিকিউরিটি অডিট লগ', 'icon': Icons.history_edu_rounded, 'route': RouteNames.adminAudit},
     ];
 
@@ -45,8 +47,8 @@ class AdminShellScreen extends StatelessWidget {
             color: const Color(0xFF1E293B),
             child: Row(
               children: [
-                const Icon(Icons.shield_rounded, color: Colors.amber, size: 28),
-                const SizedBox(width: 10),
+                const AppLogo(size: 36, showShadow: false),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -7,6 +7,7 @@ import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/error_mapper.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/validation/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -47,7 +48,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   Future<void> _handleVerify() async {
     final code = _otpController.text.trim();
     if (code.length != AppConstants.otpLength) {
-      setState(() => _errorMessage = '৬ ডিজিটের সঠিক ওটিপি (OTP) কোড দিন।');
+      setState(() => _errorMessage = context.trRead(
+            '৬ ডিজিটের সঠিক ওটিপি (OTP) কোড দিন।',
+            'Please enter a valid 6-digit OTP code.',
+          ));
       return;
     }
 
@@ -97,7 +101,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     return Scaffold(
       backgroundColor: isWide ? const Color(0xFFF3F4F6) : Colors.white,
       appBar: AppBar(
-        title: const Text('ওটিপি ভেরিফিকেশন'),
+        title: Text(context.tr('ওটিপি ভেরিফিকেশন', 'OTP Verification')),
         elevation: 0,
       ),
       body: SafeArea(
@@ -134,14 +138,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         color: AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.mark_email_read_outlined, color: AppColors.primary, size: 26),
-                          SizedBox(width: 8),
+                          const Icon(Icons.mark_email_read_outlined, color: AppColors.primary, size: 26),
+                          const SizedBox(width: 8),
                           Text(
-                            'নিরাপদ ওটিপি যাচাইকরণ',
-                            style: TextStyle(
+                            context.tr('নিরাপদ ওটিপি যাচাইকরণ', 'Secure OTP Verification'),
+                            style: const TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,
                               fontSize: 14,
@@ -152,21 +156,24 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'ভেরিফিকেশন কোড লিখুন',
+                      context.tr('ভেরিফিকেশন কোড লিখুন', 'Enter Verification Code'),
                       style: AppTextStyles.headingMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${PhoneValidator.formatForDisplay(phone)} নম্বরে প্রেরিত ৬ ডিজিটের কোডটি লিখুন।',
+                      context.tr(
+                        '${PhoneValidator.formatForDisplay(phone)} নম্বরে প্রেরিত ৬ ডিজিটের কোডটি লিখুন।',
+                        'Enter the 6-digit code sent to ${PhoneValidator.formatForDisplay(phone)}.',
+                      ),
                       style: AppTextStyles.bodyMedium,
                     ),
                     const SizedBox(height: 24),
                     AppTextField(
                       controller: _otpController,
-                      label: 'ওটিপি কোড (OTP)',
+                      label: context.tr('ওটিপি কোড (OTP)', 'OTP Code'),
                       hint: '123456',
                       keyboardType: TextInputType.number,
-                      helperText: 'টেস্টিং কোড: 123456',
+                      helperText: context.tr('টেস্টিং কোড: 123456', 'Test code: 123456'),
                     ),
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 14),
@@ -174,7 +181,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     ],
                     const SizedBox(height: 24),
                     AppButton(
-                      label: 'যাচাই করুন (Verify & Continue)',
+                      label: context.tr('যাচাই করুন', 'Verify & Continue'),
                       isLoading: authRepo.isLoading,
                       onPressed: _handleVerify,
                     ),
@@ -182,12 +189,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     Center(
                       child: _secondsRemaining > 0
                           ? Text(
-                              'পুনরায় কোড পাঠাতে অপেক্ষা করুন: $_secondsRemaining সেকেন্ড',
+                              context.tr(
+                                'পুনরায় কোড পাঠাতে অপেক্ষা করুন: $_secondsRemaining সেকেন্ড',
+                                'Resend code in $_secondsRemaining seconds',
+                              ),
                               style: AppTextStyles.bodySmall,
                             )
                           : TextButton(
                               onPressed: _handleResend,
-                              child: const Text('কোড পাননি? পুনরায় কোড পাঠান'),
+                              child: Text(context.tr('কোড পাননি? পুনরায় কোড পাঠান', 'Didn\'t receive code? Resend')),
                             ),
                     ),
                     const SizedBox(height: 24),
@@ -206,7 +216,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'তথ্য সতর্কতা: ওটিপি ভেরিফিকেশন কেবল ফোন নম্বরের নিয়ন্ত্রণ প্রমাণ করে, এটি জাতীয় পরিচয় বা প্রপার্টি মালিকানার কোনো আইনগত নিশ্চয়তা দেয় না।',
+                              context.tr(
+                                'তথ্য সতর্কতা: ওটিপি ভেরিফিকেশন কেবল ফোন নম্বরের নিয়ন্ত্রণ প্রমাণ করে, এটি জাতীয় পরিচয় বা প্রপার্টি মালিকানার কোনো আইনগত নিশ্চয়তা দেয় না।',
+                                'Note: OTP verification only confirms control of your phone number and does not guarantee legal property ownership.',
+                              ),
                               style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
                             ),
                           ),

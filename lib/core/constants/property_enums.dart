@@ -3,6 +3,7 @@ enum PropertyIntent {
   houseRent,
   roomRent,
   sublet,
+  messSeat,
   flatRent,
   flatSale,
   houseSale,
@@ -23,6 +24,8 @@ enum PropertyIntent {
         return 'Room Rent';
       case PropertyIntent.sublet:
         return 'Sublet';
+      case PropertyIntent.messSeat:
+        return 'Mess / Hostel Seat';
       case PropertyIntent.flatRent:
         return 'Flat Rent';
       case PropertyIntent.flatSale:
@@ -56,6 +59,8 @@ enum PropertyIntent {
         return 'রুম ভাড়া';
       case PropertyIntent.sublet:
         return 'সাবলেট';
+      case PropertyIntent.messSeat:
+        return 'মেস / হোস্টেল সিট';
       case PropertyIntent.flatRent:
         return 'ফ্ল্যাট ভাড়া';
       case PropertyIntent.flatSale:
@@ -85,9 +90,48 @@ enum PropertyIntent {
     return this == PropertyIntent.houseRent ||
         this == PropertyIntent.roomRent ||
         this == PropertyIntent.sublet ||
+        this == PropertyIntent.messSeat ||
         this == PropertyIntent.flatRent ||
         this == PropertyIntent.officeRent ||
         this == PropertyIntent.shopRent;
+  }
+
+  bool get isMess => this == PropertyIntent.messSeat;
+
+  /// Clear 1-line Bangla explanation so users never confuse Flat, House, Mess, and Sublet.
+  String get shortDefinitionBn {
+    switch (this) {
+      case PropertyIntent.flatRent:
+        return 'বহুতল অ্যাপার্টমেন্ট ভবনের আলাদা আধুনিক ইউনিট (সাধারণত লিফট/সিকিউরিটি/গ্যারেজযুক্ত)';
+      case PropertyIntent.houseRent:
+        return 'স্বতন্ত্র একতলা/দোতলা বাড়ি বা সাধারণ আবাসিক ভবনের পুরো অংশ';
+      case PropertyIntent.messSeat:
+        return 'ছাত্র-ছাত্রী বা চাকরিজীবীদের জন্য ডেডিকেটেড মেস বা হোস্টেলের সিট/রুম';
+      case PropertyIntent.sublet:
+        return 'অন্য পরিবার বা ভাড়াটিয়ার বাসার ভেতরে একটি আলাদা রুম ভাড়া';
+      case PropertyIntent.roomRent:
+        return 'স্বতন্ত্র একক রুম (একজন বা ব্যাচেলরের থাকার উপযোগী)';
+      case PropertyIntent.flatSale:
+        return 'রেডি বা নির্মাণাধীন অ্যাপার্টমেন্ট ফ্ল্যাট কেনা-বেচা';
+      case PropertyIntent.houseSale:
+        return 'জমিসহ সম্পূর্ণ বাড়ি কেনা-বেচা';
+      case PropertyIntent.landSale:
+        return 'বাড়ি করার উপযোগী আবাসিক প্লট বা জমি';
+      case PropertyIntent.commercialLandSale:
+        return 'ব্যবসায়িক বা বাণিজ্যিক কাজে ব্যবহারের জমি';
+      case PropertyIntent.agriculturalLandSale:
+        return 'চাষাবাদ বা বাগানের জন্য কৃষি জমি';
+      case PropertyIntent.officeRent:
+        return 'প্রতিষ্ঠান, আইটি বা কর্পোরেট অফিস স্পেস ভাড়া';
+      case PropertyIntent.officeSale:
+        return 'অফিস স্পেস কেনা-বেচা';
+      case PropertyIntent.shopRent:
+        return 'মার্কেট বা রাস্তার পাশের দোকান / শোরুম ভাড়া';
+      case PropertyIntent.shopSale:
+        return 'দোকান বা বাণিজ্যিক স্পেস কেনা-বেচা';
+      case PropertyIntent.other:
+        return 'অন্যান্য প্রপার্টি বা গোডাউন/গ্যারেজ';
+    }
   }
 }
 

@@ -64,14 +64,20 @@ class AdminLocationManagerScreen extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text('থানা: ${prop.upazilaThana}, জেলা: ${prop.district}, বিভাগ: ${prop.division}'),
                       const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
                         children: [
                           OutlinedButton(
-                            onPressed: () {},
+                            onPressed: () {
+                              locationRepo.adminRejectProposedArea(prop.id);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('প্রস্তাবিত এরিয়া বাতিল করা হয়েছে।')),
+                              );
+                            },
                             child: const Text('বাতিল / ডুপ্লিকেট'),
                           ),
-                          const SizedBox(width: 8),
                           ElevatedButton(
                             onPressed: () {
                               locationRepo.adminApproveProposedArea(

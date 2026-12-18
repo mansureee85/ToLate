@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "725856167894",
+    "project_id": "tolate-cfd66",
+    "storage_bucket": "tolate-cfd66.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:725856167894:android:88994d3b9b0536b94e2677",
+        "android_client_info": {
+          "package_name": "com.tolate.marketplace.tolate"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "725856167894-5go1mjmafg0r8f9207n5nno887f83nrk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tolate.marketplace.tolate",
+            "certificate_hash": "50a51ed3fe6ac2163c9e133040300e629c7c53ca"
+          }
+        },
+        {
+          "client_id": "725856167894-j3nba7dti1ljkkuslt9g2plol2gmid2q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8CeDo-YddLayG_zZHP49c0KCRlIckVLA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "725856167894-j3nba7dti1ljkkuslt9g2plol2gmid2q.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

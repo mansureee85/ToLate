@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/constants/property_enums.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../data/repositories/property_repository.dart';
@@ -27,6 +28,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
   final TextEditingController _maxPriceController = TextEditingController();
   int? _minBedrooms;
   int? _minBathrooms;
+  int? _floorNumber;
   final Set<String> _selectedAmenities = {};
 
   final List<String> _amenitiesList = [
@@ -51,6 +53,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
     }
     _minBedrooms = widget.initialFilter.minBedrooms;
     _minBathrooms = widget.initialFilter.minBathrooms;
+    _floorNumber = widget.initialFilter.floorNumber;
     if (widget.initialFilter.requiredAmenities != null) {
       _selectedAmenities.addAll(widget.initialFilter.requiredAmenities!);
     }
@@ -70,6 +73,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
       maxPrice: double.tryParse(_maxPriceController.text.trim()),
       minBedrooms: _minBedrooms,
       minBathrooms: _minBathrooms,
+      floorNumber: _floorNumber,
       requiredAmenities: _selectedAmenities.isNotEmpty ? _selectedAmenities.toList() : null,
     );
     widget.onApply(filter);
@@ -83,6 +87,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
       _maxPriceController.clear();
       _minBedrooms = null;
       _minBathrooms = null;
+      _floorNumber = null;
       _selectedAmenities.clear();
     });
   }
@@ -109,10 +114,10 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('ফিল্টারসমূহ (Filters)', style: AppTextStyles.headingSmall),
+              Text(context.tr('ফিল্টারসমূহ', 'Filters'), style: AppTextStyles.headingSmall),
               TextButton(
                 onPressed: _handleReset,
-                child: const Text('রিসেট করুন (Reset)'),
+                child: Text(context.tr('রিসেট করুন', 'Reset')),
               ),
             ],
           ),
@@ -121,14 +126,14 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
             child: ListView(
               children: [
                 // Price Range
-                Text('ভাড়া / বাজেট (টাকা)', style: AppTextStyles.headingSmall),
+                Text(context.tr('ভাড়া / বাজেট (টাকা)', 'Rent / Budget (BDT)'), style: AppTextStyles.headingSmall),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
                       child: AppTextField(
                         controller: _minPriceController,
-                        hint: 'নূন্যতম (Min)',
+                        hint: context.tr('নূন্যতম', 'Min'),
                         keyboardType: TextInputType.number,
                       ),
                     ),
@@ -136,7 +141,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                     Expanded(
                       child: AppTextField(
                         controller: _maxPriceController,
-                        hint: 'সর্বোচ্চ (Max)',
+                        hint: context.tr('সর্বোচ্চ', 'Max'),
                         keyboardType: TextInputType.number,
                       ),
                     ),
@@ -145,7 +150,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                 const SizedBox(height: 18),
 
                 // Bedrooms
-                Text('বেডরুমের সংখ্যা', style: AppTextStyles.headingSmall),
+                Text(context.tr('বেডরুমের সংখ্যা', 'Bedrooms'), style: AppTextStyles.headingSmall),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -168,7 +173,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                 const SizedBox(height: 18),
 
                 // Bathrooms
-                Text('বাথরুমের সংখ্যা', style: AppTextStyles.headingSmall),
+                Text(context.tr('বাথরুমের সংখ্যা', 'Bathrooms'), style: AppTextStyles.headingSmall),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -190,8 +195,37 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                 ),
                 const SizedBox(height: 18),
 
+                // Preferred Floor filter
+                Text(context.tr('পছন্দের তলা', 'Preferred Floor'), style: AppTextStyles.headingSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((fl) {
+                    final isSel = _floorNumber == fl;
+                    return ChoiceChip(
+                      label: Text(
+                        fl == 0
+                            ? context.tr('নিচতলা', 'Ground')
+                            : context.tr('$fl তলা', 'Floor $fl'),
+                      ),
+                      selected: isSel,
+                      selectedColor: AppColors.primary,
+                      labelStyle: TextStyle(
+                        color: isSel ? Colors.white : AppColors.textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                      onSelected: (sel) {
+                        setState(() => _floorNumber = sel ? fl : null);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 18),
+
                 // Amenities
-                Text('সুযোগ-সুবিধাসমূহ (Amenities)', style: AppTextStyles.headingSmall),
+                Text(context.tr('সুযোগ-সুবিধাসমূহ', 'Amenities'), style: AppTextStyles.headingSmall),
                 const SizedBox(height: 8),
                 ..._amenitiesList.map((amenity) {
                   final isChecked = _selectedAmenities.contains(amenity);
@@ -219,7 +253,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
           SizedBox(
             width: double.infinity,
             child: AppButton(
-              label: 'ফিল্টার প্রয়োগ করুন (Apply Filters)',
+              label: context.tr('ফিল্টার প্রয়োগ করুন', 'Apply Filters'),
               onPressed: _handleApply,
             ),
           ),

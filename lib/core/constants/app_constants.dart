@@ -1,8 +1,11 @@
 /// Core application constants for ToLate Bangladesh Property Marketplace.
 class AppConstants {
   static const String appName = 'ToLate';
+  static const String appBadgeBn = 'টু-লেট বাংলাদেশ';
+  static const String appOpeningSloganBn = 'আপনার স্বপ্নের ঠিকানা, বিশ্বস্ত ও ঝামেলামুক্ত';
   static const String appTaglineEn = 'Find & Advertise Homes Across Bangladesh';
   static const String appTaglineBn = 'বাংলাদেশজুড়ে বাসা ভাড়া ও প্রপার্টির সহজ সমাধান';
+  static const String appTrustPillarsBn = '✓ ভেরিফাইড বিজ্ঞাপন  •  ✓ সরাসরি যোগাযোগ  •  ✓ নিরাপদ সিদ্ধান্ত';
 
   static const String currencySymbol = '৳';
   static const String currencyCode = 'BDT';

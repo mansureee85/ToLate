@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Tolate</string>
+	<string>ToLate</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,5 +45,11 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>বাসা সার্চ ও বিজ্ঞাপনের বিবরণ মুখে বলে লেখার জন্য মাইক্রোফোন ব্যবহারের অনুমতি প্রয়োজন।</string>
+	<key>NSCameraUsageDescription</key>
+	<string>প্রপার্টি ও প্রোফাইল ছবি তোলার জন্য ক্যামেরা ব্যবহারের অনুমতি প্রয়োজন।</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>গ্যালারি থেকে প্রপার্টি ও প্রোফাইল ছবি আপলোড করার জন্য অনুমতি প্রয়োজন।</string>
 </dict>
 </plist>

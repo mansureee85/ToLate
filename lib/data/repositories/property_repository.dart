@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/property_enums.dart';
 import '../../core/services/firebase_service.dart';
 import '../models/building_model.dart';
 import '../models/property_listing_model.dart';
 import '../models/property_unit_model.dart';
+import '../models/saved_search_alert_model.dart';
 
 /// Filter criteria for querying property listings.
 class PropertySearchFilter {
@@ -18,8 +21,10 @@ class PropertySearchFilter {
   final double? maxPrice;
   final int? minBedrooms;
   final int? minBathrooms;
+  final int? floorNumber;
   final double? minAreaSqFt;
   final double? maxAreaSqFt;
+  final String? tenantPreference;
   final List<String>? requiredAmenities;
 
   const PropertySearchFilter({
@@ -33,22 +38,114 @@ class PropertySearchFilter {
     this.maxPrice,
     this.minBedrooms,
     this.minBathrooms,
+    this.floorNumber,
     this.minAreaSqFt,
     this.maxAreaSqFt,
+    this.tenantPreference,
     this.requiredAmenities,
   });
 }
 
 /// Property, Building, and Unit Repository.
 class PropertyRepository extends ChangeNotifier {
+  static const String _listingsStorageKey = 'tolate_listings_v1';
+  static const String _buildingsStorageKey = 'tolate_buildings_v1';
+  static const String _alertsStorageKey = 'tolate_saved_alerts_v1';
+
   // Pure database collections (Zero dummy data seeded in production!)
   final List<BuildingModel> _buildings = [];
   final List<PropertyUnitModel> _units = [];
   final List<PropertyListingModel> _listings = [];
   final Set<String> _favoriteListingIds = {};
+  final List<String> _compareListingIds = [];
+  final List<SavedSearchAlertModel> _savedAlerts = [];
 
   final bool _isLoading = false;
   bool get isLoading => _isLoading;
+
+  bool _isOfflineCachedMode = false;
+  DateTime? _lastSyncedAt;
+
+  bool get isOfflineCachedMode => _isOfflineCachedMode;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
+
+  static const int availabilityReminderDays = 7;
+  static const int maxCompareCount = 3;
+
+  PropertyRepository() {
+    _loadPersistedData();
+  }
+
+  List<SavedSearchAlertModel> get savedAlerts => List.unmodifiable(_savedAlerts);
+
+  Future<void> _loadPersistedData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawListings = prefs.getString(_listingsStorageKey);
+      if (rawListings != null && rawListings.isNotEmpty) {
+        final decoded = jsonDecode(rawListings) as List<dynamic>;
+        for (final item in decoded) {
+          final parsed = PropertyListingModel.fromJson(item as Map<String, dynamic>);
+          if (_listings.indexWhere((l) => l.id == parsed.id) == -1) {
+            _listings.add(parsed);
+          }
+        }
+      }
+      final rawBuildings = prefs.getString(_buildingsStorageKey);
+      if (rawBuildings != null && rawBuildings.isNotEmpty) {
+        final decoded = jsonDecode(rawBuildings) as List<dynamic>;
+        for (final item in decoded) {
+          final parsed = BuildingModel.fromJson(item as Map<String, dynamic>);
+          if (_buildings.indexWhere((b) => b.id == parsed.id) == -1) {
+            _buildings.add(parsed);
+          }
+        }
+      }
+      final rawAlerts = prefs.getString(_alertsStorageKey);
+      if (rawAlerts != null && rawAlerts.isNotEmpty) {
+        final decoded = jsonDecode(rawAlerts) as List<dynamic>;
+        _savedAlerts
+          ..clear()
+          ..addAll(
+            decoded.map((e) => SavedSearchAlertModel.fromJson(e as Map<String, dynamic>)),
+          );
+      }
+      notifyListeners();
+    } catch (_) {
+      // Safe fallback in test or fresh environments.
+    }
+    fetchListingsFromCloud();
+  }
+
+  Future<void> _savePersistedListings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _listingsStorageKey,
+        jsonEncode(_listings.map((l) => l.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _savePersistedBuildings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _buildingsStorageKey,
+        jsonEncode(_buildings.map((b) => b.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _savePersistedAlerts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _alertsStorageKey,
+        jsonEncode(_savedAlerts.map((a) => a.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
 
   List<PropertyListingModel> get publishedListings => _listings
       .where((item) => item.status == ListingStatus.published)
@@ -73,9 +170,13 @@ class PropertyRepository extends ChangeNotifier {
     required String addressText,
     double? latitude,
     double? longitude,
+    String? googleMapsUrl,
+    String? contactPhone,
+    String? gasType,
     required int totalFloors,
-    String buildingType = 'Residential',
+    String buildingType = 'ফ্ল্যাট / অ্যাপার্টমেন্ট ভবন',
     List<String> commonAmenities = const [],
+    List<BuildingUnitTemplate> unitTemplates = const [],
     List<String> photoUrls = const [],
     String? videoUrl,
   }) async {
@@ -91,28 +192,37 @@ class PropertyRepository extends ChangeNotifier {
       addressText: addressText,
       latitude: latitude,
       longitude: longitude,
+      googleMapsUrl: googleMapsUrl,
+      contactPhone: contactPhone,
+      gasType: gasType,
       totalFloors: totalFloors,
       buildingType: buildingType,
       commonAmenities: commonAmenities,
+      unitTemplates: unitTemplates,
       photoUrls: photoUrls,
       videoUrl: videoUrl,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
 
-    _buildings.add(building);
+    _buildings.insert(0, building);
+    notifyListeners();
+    await _savePersistedBuildings();
 
     // Sync to Cloud Firestore if connected
     try {
       final firestore = FirebaseService.firestore;
       if (firestore != null && FirebaseService.isConfigured) {
-        await firestore.collection('buildings').doc(building.id).set(building.toJson());
+        await firestore
+            .collection('buildings')
+            .doc(building.id)
+            .set(building.toJson())
+            .timeout(const Duration(seconds: 4));
       }
     } catch (e) {
       debugPrint('[PropertyRepository] Firestore building sync: $e');
     }
 
-    notifyListeners();
     return building;
   }
 
@@ -211,23 +321,89 @@ class PropertyRepository extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<PropertyListingModel> createListing(PropertyListingModel listing) async {
-    _listings.add(listing);
+    _listings.insert(0, listing);
+    notifyListeners();
+    await _savePersistedListings();
 
-    // Sync to Cloud Firestore if connected
+    // Best-effort sync to Cloud Firestore (skip oversized data-URI photos)
     try {
       final firestore = FirebaseService.firestore;
       if (firestore != null && FirebaseService.isConfigured) {
-        await firestore.collection('listings').doc(listing.id).set(listing.toJson());
+        final json = listing.toJson();
+        final cloudPhotos = listing.photoUrls.where((p) => p.startsWith('http')).toList();
+        json['photoUrls'] = cloudPhotos;
+        await firestore
+            .collection('listings')
+            .doc(listing.id)
+            .set(json)
+            .timeout(const Duration(seconds: 4));
       }
     } catch (e) {
       debugPrint('[PropertyRepository] Firestore listing sync: $e');
     }
 
-    notifyListeners();
     return listing;
   }
 
-  /// Pull listings from Cloud Firestore
+  /// Increments the real view count when a user opens a property listing.
+  Future<void> incrementViewCount(String listingId) async {
+    final index = _listings.indexWhere((l) => l.id == listingId);
+    if (index == -1) return;
+    final updated = _listings[index].copyWith(
+      viewCount: _listings[index].viewCount + 1,
+    );
+    _listings[index] = updated;
+    notifyListeners();
+    await _savePersistedListings();
+  }
+
+  /// Toggle "ভাড়া হয়ে গেছে / বিক্রি হয়ে গেছে" status for owner's listing.
+  Future<void> toggleOccupiedOrSold(String listingId) async {
+    final index = _listings.indexWhere((l) => l.id == listingId);
+    if (index == -1) return;
+    final updated = _listings[index].copyWith(
+      isOccupiedOrSold: !_listings[index].isOccupiedOrSold,
+      updatedAt: DateTime.now(),
+    );
+    _listings[index] = updated;
+    notifyListeners();
+    await _savePersistedListings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore
+            .collection('listings')
+            .doc(listingId)
+            .update({'isOccupiedOrSold': updated.isOccupiedOrSold})
+            .timeout(const Duration(seconds: 4));
+      }
+    } catch (_) {}
+  }
+
+  /// Toggle Featured / Boosted status so listing appears pinned at top of feed.
+  Future<void> toggleFeaturedBoost(String listingId) async {
+    final index = _listings.indexWhere((l) => l.id == listingId);
+    if (index == -1) return;
+    final updated = _listings[index].copyWith(
+      isFeatured: !_listings[index].isFeatured,
+      updatedAt: DateTime.now(),
+    );
+    _listings[index] = updated;
+    notifyListeners();
+    await _savePersistedListings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore
+            .collection('listings')
+            .doc(listingId)
+            .update({'isFeatured': updated.isFeatured})
+            .timeout(const Duration(seconds: 4));
+      }
+    } catch (_) {}
+  }
+
+  /// Pull listings from Cloud Firestore with offline/slow-network cache fallback.
   Future<void> fetchListingsFromCloud() async {
     try {
       final firestore = FirebaseService.firestore;
@@ -235,7 +411,8 @@ class PropertyRepository extends ChangeNotifier {
         final snapshot = await firestore
             .collection('listings')
             .where('status', isEqualTo: 'published')
-            .get();
+            .get()
+            .timeout(const Duration(seconds: 5));
         for (final doc in snapshot.docs) {
           final listing = PropertyListingModel.fromJson(doc.data());
           final idx = _listings.indexWhere((l) => l.id == listing.id);
@@ -245,11 +422,55 @@ class PropertyRepository extends ChangeNotifier {
             _listings[idx] = listing;
           }
         }
+        _isOfflineCachedMode = false;
+        _lastSyncedAt = DateTime.now();
+        await _savePersistedListings();
         notifyListeners();
       }
     } catch (e) {
-      debugPrint('[PropertyRepository] Fetch from cloud: $e');
+      debugPrint('[PropertyRepository] Offline/slow-network cache active: $e');
+      if (_listings.isNotEmpty) {
+        _isOfflineCachedMode = true;
+        notifyListeners();
+      }
     }
+  }
+
+  /// Owner's active listings that haven't been re-confirmed for 7+ days.
+  List<PropertyListingModel> getListingsNeedingAvailabilityCheck(
+    String ownerUserId, {
+    DateTime? now,
+  }) {
+    final ref = now ?? DateTime.now();
+    return _listings.where((l) {
+      if (l.ownerUserId != ownerUserId) return false;
+      if (l.status != ListingStatus.published || l.isOccupiedOrSold) return false;
+      return ref.difference(l.lastConfirmedAt).inDays >= availabilityReminderDays;
+    }).toList();
+  }
+
+  /// Owner confirms "হ্যাঁ, এখনো খালি আছে" -> refreshes [lastConfirmedAt].
+  Future<void> confirmStillAvailable(String listingId) async {
+    final index = _listings.indexWhere((l) => l.id == listingId);
+    if (index == -1) return;
+    final now = DateTime.now();
+    _listings[index] = _listings[index].copyWith(
+      lastConfirmedAt: now,
+      isOccupiedOrSold: false,
+      updatedAt: now,
+    );
+    notifyListeners();
+    await _savePersistedListings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore.collection('listings').doc(listingId).update({
+          'lastConfirmedAt': now.toIso8601String(),
+          'isOccupiedOrSold': false,
+          'updatedAt': now.toIso8601String(),
+        }).timeout(const Duration(seconds: 4));
+      }
+    } catch (_) {}
   }
 
   Future<void> updateListingStatus({
@@ -328,10 +549,21 @@ class PropertyRepository extends ChangeNotifier {
       if (filter.minBathrooms != null && listing.bathrooms < filter.minBathrooms!) {
         return false;
       }
+      if (filter.floorNumber != null && listing.floorNumber != filter.floorNumber) {
+        return false;
+      }
       if (filter.minAreaSqFt != null && listing.areaSqFt < filter.minAreaSqFt!) {
         return false;
       }
       if (filter.maxAreaSqFt != null && listing.areaSqFt > filter.maxAreaSqFt!) {
+        return false;
+      }
+      if (filter.tenantPreference != null &&
+          filter.tenantPreference!.isNotEmpty &&
+          filter.tenantPreference != 'যেকোনো' &&
+          listing.tenantPreference != null &&
+          listing.tenantPreference != 'যেকোনো' &&
+          listing.tenantPreference != filter.tenantPreference) {
         return false;
       }
       if (filter.requiredAmenities != null && filter.requiredAmenities!.isNotEmpty) {
@@ -342,7 +574,63 @@ class PropertyRepository extends ChangeNotifier {
         }
       }
       return true;
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        // Featured listings always appear first, then non-occupied, then newest.
+        if (a.isFeatured != b.isFeatured) return a.isFeatured ? -1 : 1;
+        if (a.isOccupiedOrSold != b.isOccupiedOrSold) {
+          return a.isOccupiedOrSold ? 1 : -1;
+        }
+        return b.createdAt.compareTo(a.createdAt);
+      });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SAVED SEARCH ALERTS
+  // ---------------------------------------------------------------------------
+
+  Future<SavedSearchAlertModel> saveSearchAlert({
+    required String title,
+    PropertyIntent? intent,
+    String? district,
+    String? area,
+    double? maxPrice,
+    String? tenantPreference,
+  }) async {
+    final alert = SavedSearchAlertModel(
+      id: const Uuid().v4(),
+      title: title.trim(),
+      intent: intent,
+      district: district,
+      area: area,
+      maxPrice: maxPrice,
+      tenantPreference: tenantPreference,
+      createdAt: DateTime.now(),
+    );
+    _savedAlerts.insert(0, alert);
+    notifyListeners();
+    await _savePersistedAlerts();
+    return alert;
+  }
+
+  Future<void> deleteSearchAlert(String alertId) async {
+    _savedAlerts.removeWhere((a) => a.id == alertId);
+    notifyListeners();
+    await _savePersistedAlerts();
+  }
+
+  List<PropertyListingModel> getMatchingListingsForAlert(
+    SavedSearchAlertModel alert,
+  ) {
+    return searchListings(
+      PropertySearchFilter(
+        intent: alert.intent,
+        district: alert.district,
+        area: alert.area,
+        maxPrice: alert.maxPrice,
+        tenantPreference: alert.tenantPreference,
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -363,6 +651,42 @@ class PropertyRepository extends ChangeNotifier {
   List<PropertyListingModel> get favoriteListings {
     return publishedListings
         .where((l) => _favoriteListingIds.contains(l.id))
+        .toList();
+  }
+
+  // ---------------------------------------------------------------------------
+  // COMPARE PROPERTIES (UP TO 3 SIDE-BY-SIDE)
+  // ---------------------------------------------------------------------------
+
+  List<String> get compareListingIds => List.unmodifiable(_compareListingIds);
+
+  bool isInCompare(String listingId) => _compareListingIds.contains(listingId);
+
+  /// Adds or removes [listingId] from comparison list.
+  /// Returns `false` if already at [maxCompareCount] (3) when trying to add.
+  bool toggleCompare(String listingId) {
+    if (_compareListingIds.contains(listingId)) {
+      _compareListingIds.remove(listingId);
+      notifyListeners();
+      return true;
+    }
+    if (_compareListingIds.length >= maxCompareCount) {
+      return false;
+    }
+    _compareListingIds.add(listingId);
+    notifyListeners();
+    return true;
+  }
+
+  void clearCompare() {
+    _compareListingIds.clear();
+    notifyListeners();
+  }
+
+  List<PropertyListingModel> get compareListings {
+    return _compareListingIds
+        .map(getListingById)
+        .whereType<PropertyListingModel>()
         .toList();
   }
 }

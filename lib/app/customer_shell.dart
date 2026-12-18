@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../core/localization/app_localizations.dart';
+import '../core/widgets/app_logo.dart';
 import 'app_colors.dart';
 import 'route_names.dart';
 
@@ -15,11 +17,9 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
-    if (location.startsWith(RouteNames.home)) return 0;
-    if (location.startsWith(RouteNames.searchWizard) || location.startsWith(RouteNames.searchResults)) return 1;
-    if (location.startsWith(RouteNames.postProperty)) return 2;
-    if (location.startsWith(RouteNames.saved)) return 3;
-    if (location.startsWith(RouteNames.profile)) return 4;
+    if (location.startsWith(RouteNames.postProperty)) return 1;
+    if (location.startsWith(RouteNames.saved)) return 2;
+    if (location.startsWith(RouteNames.profile)) return 3;
     return 0;
   }
 
@@ -29,15 +29,12 @@ class _CustomerShellState extends State<CustomerShell> {
         context.go(RouteNames.home);
         break;
       case 1:
-        context.go(RouteNames.searchWizard);
-        break;
-      case 2:
         context.go(RouteNames.postProperty);
         break;
-      case 3:
+      case 2:
         context.go(RouteNames.saved);
         break;
-      case 4:
+      case 3:
         context.go(RouteNames.profile);
         break;
     }
@@ -56,13 +53,13 @@ class _CustomerShellState extends State<CustomerShell> {
               selectedIndex: currentIndex,
               onDestinationSelected: (idx) => _onItemTapped(idx, context),
               labelType: NavigationRailLabelType.all,
-              leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16.0),
+              leading: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16.0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.apartment_rounded, color: AppColors.primary, size: 28),
-                    const SizedBox(width: 8),
+                    AppLogo(size: 32, showShadow: false),
+                    SizedBox(width: 8),
                     Text(
                       'ToLate',
                       style: TextStyle(
@@ -74,31 +71,26 @@ class _CustomerShellState extends State<CustomerShell> {
                   ],
                 ),
               ),
-              destinations: const [
+              destinations: [
                 NavigationRailDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: Text('হোম'),
+                  icon: const Icon(Icons.home_outlined),
+                  selectedIcon: const Icon(Icons.home_rounded),
+                  label: Text(context.tr('হোম', 'Home')),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.search_outlined),
-                  selectedIcon: Icon(Icons.search_rounded),
-                  label: Text('সার্চ'),
+                  icon: const Icon(Icons.add_circle_outline),
+                  selectedIcon: const Icon(Icons.add_circle),
+                  label: Text(context.tr('পোস্ট', 'Post')),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.add_circle_outline),
-                  selectedIcon: Icon(Icons.add_circle),
-                  label: Text('পোস্ট'),
+                  icon: const Icon(Icons.favorite_border_rounded),
+                  selectedIcon: const Icon(Icons.favorite_rounded),
+                  label: Text(context.tr('সংরক্ষিত', 'Saved')),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.favorite_border_rounded),
-                  selectedIcon: Icon(Icons.favorite_rounded),
-                  label: Text('সংরক্ষিত'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: Text('প্রোফাইল'),
+                  icon: const Icon(Icons.person_outline_rounded),
+                  selectedIcon: const Icon(Icons.person_rounded),
+                  label: Text(context.tr('প্রোফাইল', 'Profile')),
                 ),
               ],
             ),
@@ -114,35 +106,29 @@ class _CustomerShellState extends State<CustomerShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: currentIndex,
         onDestinationSelected: (idx) => _onItemTapped(idx, context),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'হোম',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: context.tr('হোম', 'Home'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search_rounded),
-            label: 'সার্চ',
+            icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 28),
+            selectedIcon: const Icon(Icons.add_circle, color: AppColors.accent, size: 28),
+            label: context.tr('পোস্ট', 'Post'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle_outline, color: AppColors.accent, size: 28),
-            selectedIcon: Icon(Icons.add_circle, color: AppColors.accent, size: 28),
-            label: 'পোস্ট',
+            icon: const Icon(Icons.favorite_border_rounded),
+            selectedIcon: const Icon(Icons.favorite_rounded),
+            label: context.tr('সংরক্ষিত', 'Saved'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.favorite_border_rounded),
-            selectedIcon: Icon(Icons.favorite_rounded),
-            label: 'সংরক্ষিত',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'প্রোফাইল',
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: context.tr('প্রোফাইল', 'Profile'),
           ),
         ],
       ),
     );
   }
 }
-

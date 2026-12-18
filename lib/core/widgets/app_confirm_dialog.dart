@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
+import '../localization/app_localizations.dart';
 
 /// Reusable confirmation dialog for destructive or sensitive operations.
 class AppConfirmDialog extends StatelessWidget {
   final String title;
   final String message;
-  final String confirmLabel;
-  final String cancelLabel;
+  final String? confirmLabel;
+  final String? cancelLabel;
   final bool isDestructive;
 
   const AppConfirmDialog({
     super.key,
     required this.title,
     required this.message,
-    this.confirmLabel = 'নিশ্চিত করুন',
-    this.cancelLabel = 'বাতিল',
+    this.confirmLabel,
+    this.cancelLabel,
     this.isDestructive = false,
   });
 
@@ -22,8 +23,8 @@ class AppConfirmDialog extends StatelessWidget {
     BuildContext context, {
     required String title,
     required String message,
-    String confirmLabel = 'নিশ্চিত করুন',
-    String cancelLabel = 'বাতিল',
+    String? confirmLabel,
+    String? cancelLabel,
     bool isDestructive = false,
   }) async {
     final result = await showDialog<bool>(
@@ -41,6 +42,8 @@ class AppConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedConfirm = confirmLabel ?? context.tr('নিশ্চিত করুন', 'Confirm');
+    final resolvedCancel = cancelLabel ?? context.tr('বাতিল', 'Cancel');
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(
@@ -60,7 +63,7 @@ class AppConfirmDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            cancelLabel,
+            resolvedCancel,
             style: const TextStyle(color: AppColors.textSecondary),
           ),
         ),
@@ -70,7 +73,7 @@ class AppConfirmDialog extends StatelessWidget {
             backgroundColor: isDestructive ? AppColors.error : AppColors.primary,
             foregroundColor: AppColors.textOnPrimary,
           ),
-          child: Text(confirmLabel),
+          child: Text(resolvedConfirm),
         ),
       ],
     );

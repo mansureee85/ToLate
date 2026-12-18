@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../app/app_colors.dart';
 import '../../../../app/app_text_styles.dart';
+import '../../../../core/localization/app_localizations.dart';
 
 /// Terms of Service and Privacy Policy acceptance checkbox.
 class TermsAgreementCheckbox extends StatelessWidget {
@@ -27,7 +28,10 @@ class TermsAgreementCheckbox extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.only(top: 10.0),
             child: Text(
-              'আমি ToLate এর সেবা শর্তাবলী (Terms of Service) ও গোপনীয়তা নীতিমালার সাথে একমত।',
+              context.tr(
+                'আমি ToLate এর সেবা শর্তাবলী ও গোপনীয়তা নীতিমালার সাথে একমত।',
+                'I agree to ToLate\'s Terms of Service and Privacy Policy.',
+              ),
               style: AppTextStyles.bodySmall,
             ),
           ),

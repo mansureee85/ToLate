@@ -37,6 +37,8 @@ class UserModel {
   final String? email;
   final String? phoneNumber;
   final bool isPhoneVerified;
+  final bool isNidVerified;
+  final String? nidLast4Digits;
   final String? authProvider;
   final String? bio;
   final String? profilePhotoUrl;
@@ -55,6 +57,8 @@ class UserModel {
     this.email,
     this.phoneNumber,
     this.isPhoneVerified = false,
+    this.isNidVerified = false,
+    this.nidLast4Digits,
     this.authProvider = 'phone',
     this.bio,
     this.profilePhotoUrl,
@@ -75,6 +79,8 @@ class UserModel {
     String? email,
     String? phoneNumber,
     bool? isPhoneVerified,
+    bool? isNidVerified,
+    String? nidLast4Digits,
     String? authProvider,
     String? bio,
     String? profilePhotoUrl,
@@ -92,6 +98,8 @@ class UserModel {
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       isPhoneVerified: isPhoneVerified ?? this.isPhoneVerified,
+      isNidVerified: isNidVerified ?? this.isNidVerified,
+      nidLast4Digits: nidLast4Digits ?? this.nidLast4Digits,
       authProvider: authProvider ?? this.authProvider,
       bio: bio ?? this.bio,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
@@ -113,6 +121,8 @@ class UserModel {
       'email': email,
       'phoneNumber': phoneNumber,
       'isPhoneVerified': isPhoneVerified,
+      'isNidVerified': isNidVerified,
+      'nidLast4Digits': nidLast4Digits,
       'authProvider': authProvider,
       'bio': bio,
       'profilePhotoUrl': profilePhotoUrl,
@@ -134,6 +144,8 @@ class UserModel {
       email: json['email'] as String?,
       phoneNumber: json['phoneNumber'] as String?,
       isPhoneVerified: json['isPhoneVerified'] as bool? ?? false,
+      isNidVerified: json['isNidVerified'] as bool? ?? false,
+      nidLast4Digits: json['nidLast4Digits'] as String?,
       authProvider: json['authProvider'] as String? ?? 'phone',
       bio: json['bio'] as String?,
       profilePhotoUrl: json['profilePhotoUrl'] as String?,

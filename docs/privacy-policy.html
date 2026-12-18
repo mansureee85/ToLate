@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy & Terms of Service — ToLate Bangladesh</title>
+  <style>
+    :root {
+      --primary: #0D6E4E;
+      --primary-dark: #084C36;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #475569;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 36px 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 8px; font-size: 26px; }
+    header p { margin: 0; opacity: 0.9; font-size: 14px; }
+    .lang-bar {
+      margin-top: 16px;
+      display: inline-flex;
+      gap: 8px;
+      background: rgba(255,255,255,0.16);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .lang-btn.active { background: #fff; color: var(--primary-dark); }
+    main {
+      max-width: 860px;
+      margin: 24px auto 56px;
+      padding: 0 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 18px;
+      color: var(--primary-dark);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .badge {
+      display: inline-block;
+      background: #E6F4EF;
+      color: var(--primary-dark);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 20px;
+    }
+    .hidden { display: none; }
+    a { color: var(--primary); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ToLate Bangladesh</h1>
+    <p>Privacy Policy & Terms of Service • গোপনীয়তা নীতিমালা ও সেবা শর্তাবলী</p>
+    <div class="lang-bar">
+      <button id="btn-en" class="lang-btn active" onclick="setLang('en')">English</button>
+      <button id="btn-bn" class="lang-btn" onclick="setLang('bn')">বাংলা</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ENGLISH VERSION -->
+    <div id="content-en">
+      <div class="card">
+        <span class="badge">Effective Date: December 2026 • Package: com.tolate.marketplace.tolate</span>
+        <h2>1. Introduction & Scope</h2>
+        <p>
+          <strong>ToLate Bangladesh</strong> ("we", "our", "the App") is a digital property rental, mess/hostel, flat, and land marketplace built for Bangladesh.
+          This Privacy Policy & Terms of Service explains how we collect, use, protect, and delete your information in compliance with Google Play Store policies and applicable laws of Bangladesh.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>2. Information We Collect & Permissions</h2>
+        <ul>
+          <li><strong>Account & Profile Data:</strong> Full name, mobile number, email address, user role (Tenant, Owner, Buyer, Seller, Agent), optional bio, and profile/cover photos.</li>
+          <li><strong>Property Listings & Media:</strong> Listing descriptions, rent/price, location hierarchy (Division, District, Thana, Ward, Area), optional Google Maps links/coordinates, and user-uploaded property photos/videos.</li>
+          <li><strong>In-App Communications & Reviews:</strong> Direct messages between users, tenancy verification requests, monthly rent records, and verified tenant reviews.</li>
+          <li><strong>Device Permissions (User-Initiated Only):</strong>
+            <ul>
+              <li><em>Microphone:</em> Used only when you tap Voice Search or Voice Input to dictate property queries or details.</li>
+              <li><em>Camera & Photo/Media Gallery:</em> Used only when you upload profile/cover photos, property photos/videos, or submit optional NID verification.</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>3. NID Verification Privacy (Zero-Retention Policy)</h2>
+        <p>
+          In accordance with Bangladesh National Identity Registration principles, NID verification is <strong>100% optional</strong> and performed only with your explicit consent.
+          When you submit an NID photo for instant verification via Google Gemini AI, <strong>we never store your NID image or full NID number on our servers</strong>. Only your verified badge status and the last 4 digits are retained.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>4. Third-Party Services & SDKs</h2>
+        <ul>
+          <li><strong>Google Firebase (Authentication, Cloud Firestore, Cloud Storage):</strong> Account sign-in, listing storage, and media hosting.</li>
+          <li><strong>Google Sign-In:</strong> Optional one-tap login with your Google account.</li>
+          <li><strong>Google Gemini AI:</strong> Processes voice search audio/transcripts and performs instant zero-retention NID verification.</li>
+          <li><strong>Google Maps:</strong> Opens property locations externally when tapped by users.</li>
+        </ul>
+        <p>We do <strong>not</strong> sell your personal data to third-party advertisers.</p>
+      </div>
+
+      <div class="card">
+        <h2>5. Governing Laws of Bangladesh & Legal Disclaimers</h2>
+        <ul>
+          <li><strong>Premises Rent Control Act, 1991 (বাড়ি ভাড়া নিয়ন্ত্রণ আইন, ১৯৯১):</strong> ToLate is solely a digital listing and communication intermediary and is not a party to any rental contract. Written agreements, advance deposits, rent receipts, and notice periods are the sole legal responsibility of the landlord and tenant.</li>
+          <li><strong>Transfer of Property Act, 1882 & Registration Act, 1908:</strong> For land or flat sales, verifying original title deeds, Khatian, Mutation, and ownership is strictly the responsibility of the buyer and seller.</li>
+          <li><strong>Cyber Security Laws, ICT Act, 2006 & Consumers' Right Protection Act, 2009:</strong> Fake listings, misleading photos, advance-payment fraud, identity impersonation, or defamatory reviews are strictly prohibited and may result in permanent suspension and legal cooperation with Bangladesh authorities.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>6. Children's Privacy</h2>
+        <p>
+          ToLate Bangladesh is intended for users aged <strong>18 and above</strong>. We do not knowingly collect personal information from children under 13. If you believe a child has submitted data, please contact us immediately for removal.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>7. Account & Data Deletion</h2>
+        <p>
+          You may permanently delete your account and all associated personal data at any time through the app (<em>Settings & Privacy → Delete Account</em>) or by visiting our
+          <a href="./delete-account.html">Account Deletion Request Page</a> or emailing <a href="mailto:support@tolate.bd">support@tolate.bd</a>.
+          All personal data is permanently removed within 3 business days.
+        </p>
+      </div>
+    </div>
+
+    <!-- BANGLA VERSION -->
+    <div id="content-bn" class="hidden">
+      <div class="card">
+        <span class="badge">কার্যকর তারিখ: ডিসেম্বর ২০২৬ • প্যাকেজ: com.tolate.marketplace.tolate</span>
+        <h2>১. ভূমিকা ও আওতা</h2>
+        <p>
+          <strong>ToLate Bangladesh</strong> বাংলাদেশের জন্য তৈরি একটি উন্মুক্ত বাসা ভাড়া, ফ্ল্যাট, মেস/হোস্টেল ও জমি কেনা-বেচার ডিজিটাল প্ল্যাটফর্ম।
+          এই নীতিমালায় Google Play Store-এর শর্তাবলী ও বাংলাদেশের প্রচলিত আইন অনুযায়ী আপনার ব্যক্তিগত তথ্য কীভাবে সংগ্রহ, ব্যবহার ও সুরক্ষিত করা হয় তা ব্যাখ্যা করা হয়েছে।
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>২. সংগৃহীত তথ্য ও ডিভাইস পারমিশন</h2>
+        <ul>
+          <li><strong>অ্যাকাউন্ট ও প্রোফাইল তথ্য:</strong> নাম, মোবাইল নম্বর, ইমেইল, ভূমিকা (ভাড়াটিয়া, মালিক, ক্রেতা, বিক্রেতা, এজেন্ট), সংক্ষিপ্ত বায়ো এবং প্রোফাইল/কভার ছবি।</li>
+          <li><strong>বিজ্ঞাপন ও লোকেশন তথ্য:</strong> প্রপার্টির বিবরণ, ভাড়া/দাম, বিভাগ-জেলা-থানা-ওয়ার্ড-এলাকা, ঐচ্ছিক গুগল ম্যাপ লিংক এবং আপলোড করা ছবি/ভিডিও।</li>
+          <li><strong>পারমিশন (শুধু আপনার অনুমতিতে):</strong> ভয়েস সার্চের জন্য মাইক্রোফোন এবং ছবি/ভিডিও আপলোডের জন্য ক্যামেরা ও গ্যালারি ব্যবহার করা হয়।</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>৩. NID গোপনীয়তা সুরক্ষা (জাতীয় পরিচয় নিবন্ধন আইন)</h2>
+        <p>
+          বাংলাদেশের জাতীয় পরিচয় নিবন্ধন আইনের প্রতি শ্রদ্ধাশীল থেকে, NID ভেরিফিকেশন সম্পূর্ণ ঐচ্ছিক এবং কেবল আপনার সম্মতিতেই করা হয়।
+          <strong>আপনার NID কার্ডের ছবি বা পূর্ণ নম্বর কখনোই আমাদের সার্ভারে সংরক্ষণ করা হয় না।</strong> তাৎক্ষণিক যাচাই শেষে শুধু "NID যাচাইকৃত" ব্যাজ ও শেষ ৪ ডিজিট রাখা হয়।
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>৪. তৃতীয়-পক্ষ সার্ভিস (Third-Party Services)</h2>
+        <ul>
+          <li><strong>Google Firebase (Auth, Firestore, Storage):</strong> নিরাপদ লগইন ও ডেটা সংরক্ষণ।</li>
+          <li><strong>Google Sign-In:</strong> দ্রুত গুগল অ্যাকাউন্ট লগইন।</li>
+          <li><strong>Google Gemini AI:</strong> বাংলা/ইংরেজি ভয়েস সার্চ বিশ্লেষণ ও তাৎক্ষণিক NID যাচাই।</li>
+          <li><strong>Google Maps:</strong> প্রপার্টির লোকেশন দেখার জন্য।</li>
+        </ul>
+        <p>আমরা কখনোই ব্যবহারকারীর ব্যক্তিগত তথ্য তৃতীয় কোনো বিজ্ঞাপনদাতার কাছে বিক্রি করি না।</p>
+      </div>
+
+      <div class="card">
+        <h2>৫. বাংলাদেশের প্রযোজ্য আইন ও দায়বদ্ধতা</h2>
+        <ul>
+          <li><strong>বাড়ি ভাড়া নিয়ন্ত্রণ আইন, ১৯৯১:</strong> ToLate কেবল একটি বিজ্ঞাপন ও যোগাযোগ মাধ্যম; লিখিত ভাড়া চুক্তি, অগ্রিম, ভাড়া রসিদ ও নোটিশের আইনি দায়বদ্ধতা সরাসরি বাড়িওয়ালা ও ভাড়াটিয়ার।</li>
+          <li><strong>সম্পত্তি হস্তান্তর আইন, ১৮৮২ ও রেজিস্ট্রেশন আইন, ১৯০৮:</strong> জমি বা ফ্ল্যাট কেনাবেচার আগে মূল দলিল, খতিয়ান ও নামজারি সরাসরি যাচাই করা ক্রেতা-বিক্রেতার নিজস্ব দায়িত্ব।</li>
+          <li><strong>সাইবার সুরক্ষা আইন, তথ্য ও যোগাযোগ প্রযুক্তি আইন, ২০০৬ এবং ভোক্তা অধিকার সংরক্ষণ আইন, ২০০৯:</strong> ভুয়া বিজ্ঞাপন, অগ্রিম টাকা নিয়ে প্রতারণা, পরিচয় জালিয়াতি বা মানহানিকর রিভিউ আইনত দণ্ডনীয় অপরাধ; প্রমাণিত হলে অ্যাকাউন্ট স্থায়ীভাবে স্থগিত করা হবে।</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>৬. শিশুদের গোপনীয়তা ও বয়সসীমা</h2>
+        <p>ToLate অ্যাপটি ১৮ বছর বা তদূর্ধ্ব ব্যবহারকারীদের জন্য তৈরি। আমরা জেনেশুনে ১৩ বছরের নিচে কোনো শিশুর তথ্য সংগ্রহ করি না।</p>
+      </div>
+
+      <div class="card">
+        <h2>৭. অ্যাকাউন্ট ও ডেটা অপসারণ</h2>
+        <p>
+          যেকোনো সময় অ্যাপের <em>সেটিংস ও নিরাপত্তা → অ্যাকাউন্ট মুছে ফেলুন</em> অপশন থেকে অথবা
+          <a href="./delete-account.html">অ্যাকাউন্ট ডিলিট পেজ</a> / <a href="mailto:support@tolate.bd">support@tolate.bd</a> ইমেইলে অনুরোধ পাঠিয়ে ৩ কর্মদিবসের মধ্যে আপনার সকল তথ্য স্থায়ীভাবে মুছে ফেলতে পারবেন।
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    &copy; 2026 ToLate Bangladesh • Contact: <a href="mailto:support@tolate.bd">support@tolate.bd</a>
+  </footer>
+
+  <script>
+    function setLang(lang) {
+      document.getElementById('content-en').classList.toggle('hidden', lang !== 'en');
+      document.getElementById('content-bn').classList.toggle('hidden', lang !== 'bn');
+      document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+      document.getElementById('btn-bn').classList.toggle('active', lang === 'bn');
+    }
+  </script>
+</body>
+</html>

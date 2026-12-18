@@ -33,26 +33,26 @@ class DefaultFirebaseOptions {
     }
   }
 
-  // Set to true once you have placed real credentials from your Firebase Console.
-  static const bool isConfigured = false;
+  // Real Firebase project credentials configured (tolate-cfd66)
+  static const bool isConfigured = true;
 
   // Web Firebase configuration
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDemoPlaceholderWebKey123456789',
-    appId: '1:1234567890:web:abcdef123456',
-    messagingSenderId: '1234567890',
-    projectId: 'tolate-bd',
-    authDomain: 'tolate-bd.firebaseapp.com',
-    storageBucket: 'tolate-bd.appspot.com',
+    apiKey: 'AIzaSyB8CeDo-YddLayG_zZHP49c0KCRlIckVLA',
+    appId: '1:725856167894:android:88994d3b9b0536b94e2677',
+    messagingSenderId: '725856167894',
+    projectId: 'tolate-cfd66',
+    authDomain: 'tolate-cfd66.firebaseapp.com',
+    storageBucket: 'tolate-cfd66.firebasestorage.app',
   );
 
-  // Android Firebase configuration
+  // Android Firebase configuration (from android/app/google-services.json)
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDemoPlaceholderAndroidKey123456',
-    appId: '1:1234567890:android:abcdef123456',
-    messagingSenderId: '1234567890',
-    projectId: 'tolate-bd',
-    storageBucket: 'tolate-bd.appspot.com',
+    apiKey: 'AIzaSyB8CeDo-YddLayG_zZHP49c0KCRlIckVLA',
+    appId: '1:725856167894:android:88994d3b9b0536b94e2677',
+    messagingSenderId: '725856167894',
+    projectId: 'tolate-cfd66',
+    storageBucket: 'tolate-cfd66.firebasestorage.app',
   );
 
   // iOS Firebase configuration

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
+import '../../../app/route_names.dart';
+import '../../../core/services/ai_config_service.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/interaction_repository.dart';
 import '../../../data/repositories/location_repository.dart';
@@ -16,6 +19,7 @@ class AdminDashboardScreen extends StatelessWidget {
     final locationRepo = context.watch<LocationRepository>();
     final interactionRepo = context.watch<InteractionRepository>();
     final adminRepo = context.watch<AdminRepository>();
+    final aiConfig = context.watch<AiConfigService>();
 
     final totalBuildings = propertyRepo.buildings.length;
     final totalUnits = propertyRepo.units.length;
@@ -69,6 +73,36 @@ class AdminDashboardScreen extends StatelessWidget {
                     _statusRow('বাংলাদেশ প্রশাসনিক লোকেশন ডাটা', 'লোড করা হয়েছে (Dhaka, CTG, Sylhet...)', Icons.check_circle_outline, AppColors.success),
                     const Divider(),
                     _statusRow('ভুয়া ডাটা প্রতিরোধ নীতি', 'কঠোরভাবে বলবৎ (Enforced)', Icons.shield_outlined, AppColors.primary),
+                    const Divider(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              color: aiConfig.isReadyForVoice ? AppColors.success : AppColors.warning,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            const Text(
+                              'Google Gemini ভয়েস AI',
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                        TextButton.icon(
+                          onPressed: () => context.go(RouteNames.adminAiSettings),
+                          icon: const Icon(Icons.vpn_key_outlined, size: 15),
+                          label: Text(
+                            aiConfig.isReadyForVoice
+                                ? 'সক্রিয় (${aiConfig.selectedModel}) — পরিবর্তন করুন'
+                                : 'API Key সেট করুন',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

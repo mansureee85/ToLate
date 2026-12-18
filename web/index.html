@@ -1,38 +1,138 @@
 <!DOCTYPE html>
-<html>
+<html lang="bn">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#006A4E">
+  <meta name="description" content="ToLate (টু-লেট বাংলাদেশ) — আপনার স্বপ্নের ঠিকানা, বিশ্বস্ত ও ঝামেলামুক্ত। বাংলাদেশজুড়ে বাসা ভাড়া ও প্রপার্টির আধুনিক প্ল্যাটফর্ম।">
 
-  <!-- iOS meta tags & icons -->
+  <!-- iOS & Mobile PWA meta tags -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="tolate">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ToLate">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>tolate</title>
+  <title>ToLate | বাসা ভাড়া ও প্রপার্টি মার্কেটপ্লেস</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #007D5C 0%, #006A4E 55%, #003D2C 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+      overflow: hidden;
+    }
+    #tolate-preloader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      z-index: 9999;
+      transition: opacity 0.4s ease-out;
+    }
+    .brand-box {
+      width: 84px;
+      height: 84px;
+      background: #ffffff;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+      animation: pulseGlow 1.6s infinite alternate ease-in-out;
+    }
+    .brand-title {
+      margin-top: 20px;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-badge {
+      background: #F26522;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 99px;
+    }
+    .brand-slogan {
+      margin-top: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      opacity: 0.94;
+      text-align: center;
+      padding: 0 20px;
+    }
+    .loader-bar {
+      margin-top: 26px;
+      width: 140px;
+      height: 3.5px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .loader-bar::after {
+      content: "";
+      position: absolute;
+      left: -45%;
+      width: 45%;
+      height: 100%;
+      background: #ffffff;
+      border-radius: 4px;
+      animation: slideBar 1.15s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      from { transform: scale(0.97); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); }
+      to { transform: scale(1.03); box-shadow: 0 16px 38px rgba(255, 255, 255, 0.18); }
+    }
+    @keyframes slideBar {
+      0% { left: -45%; }
+      100% { left: 100%; }
+    }
+  </style>
 </head>
 <body>
+  <div id="tolate-preloader">
+    <div class="brand-box">
+      <svg width="52" height="52" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M27 46V76H73V46" stroke="#006A4E" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20 48L50 22L80 48" stroke="#006A4E" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M50 41.5C43.6 41.5 38.5 46.6 38.5 53C38.5 60 50 74 50 74C50 74 61.5 60 61.5 53C61.5 46.6 56.4 41.5 50 41.5Z" fill="#F26522"/>
+        <circle cx="50" cy="53" r="4.2" fill="#FFFFFF"/>
+      </svg>
+    </div>
+    <div class="brand-title">
+      ToLate <span class="brand-badge">টু-লেট বাংলাদেশ</span>
+    </div>
+    <div class="brand-slogan">আপনার স্বপ্নের ঠিকানা, বিশ্বস্ত ও ঝামেলামুক্ত</div>
+    <div class="loader-bar"></div>
+  </div>
+
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('tolate-preloader');
+      if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(function () { loader.remove(); }, 420);
+      }
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

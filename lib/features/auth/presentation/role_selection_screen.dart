@@ -5,6 +5,7 @@ import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../data/repositories/auth_repository.dart';
 
@@ -21,32 +22,42 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   final List<Map<String, dynamic>> _roleOptions = [
     {
       'role': UserRole.tenant,
-      'titleBn': 'ভাড়াটিয়া (Tenant / Renter)',
+      'titleBn': 'ভাড়াটিয়া',
+      'titleEn': 'Tenant / Renter',
       'descBn': 'আমি বাসা, ফ্ল্যাট, রুম কিংবা সাবলেট ভাড়া নিতে চাই।',
+      'descEn': 'I want to rent a house, flat, mess seat, room, or sublet.',
       'icon': Icons.home_rounded,
     },
     {
       'role': UserRole.owner,
-      'titleBn': 'বাড়ির মালিক / ল্যান্ডলর্ড (Landlord / Owner)',
+      'titleBn': 'বাড়ির মালিক / ল্যান্ডলর্ড',
+      'titleEn': 'Landlord / Property Owner',
       'descBn': 'আমার নিজস্ব ফ্ল্যাট, বাড়ি বা বাণিজ্যিক স্পেস ভাড়া দিতে চাই।',
+      'descEn': 'I want to rent out my own flat, house, mess, or commercial space.',
       'icon': Icons.domain_rounded,
     },
     {
       'role': UserRole.buyer,
-      'titleBn': 'প্রপার্টি ক্রেতা (Buyer)',
+      'titleBn': 'প্রপার্টি ক্রেতা',
+      'titleEn': 'Property Buyer',
       'descBn': 'আমি জমি, ফ্ল্যাট বা বাণিজ্যিক প্রপার্টি কিনতে চাই।',
+      'descEn': 'I want to buy land, flats, or commercial property.',
       'icon': Icons.shopping_bag_outlined,
     },
     {
       'role': UserRole.seller,
-      'titleBn': 'প্রপার্টি বিক্রেতা (Seller)',
+      'titleBn': 'প্রপার্টি বিক্রেতা',
+      'titleEn': 'Property Seller',
       'descBn': 'আমি আমার জমি বা ফ্ল্যাট বিক্রির জন্য বিজ্ঞাপন দিতে চাই।',
+      'descEn': 'I want to advertise my land or flat for sale.',
       'icon': Icons.sell_outlined,
     },
     {
       'role': UserRole.agent,
-      'titleBn': 'অনুমোদিত এজেন্ট (Authorized Agent)',
+      'titleBn': 'অনুমোদিত এজেন্ট',
+      'titleEn': 'Authorized Agent',
       'descBn': 'আমি পেশাদারভাবে মালিকদের পক্ষে প্রপার্টি পরিচালনা করি।',
+      'descEn': 'I professionally manage properties on behalf of owners.',
       'icon': Icons.badge_outlined,
     },
   ];
@@ -61,13 +72,14 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn = context.isEnglish;
     final screenWidth = MediaQuery.of(context).size.width;
     final isWide = screenWidth > 600;
 
     return Scaffold(
       backgroundColor: isWide ? const Color(0xFFF3F4F6) : Colors.white,
       appBar: AppBar(
-        title: const Text('আপনার পরিচয় নির্বাচন করুন'),
+        title: Text(context.tr('আপনার পরিচয় নির্বাচন করুন', 'Select Your Role')),
         elevation: 0,
       ),
       body: SafeArea(
@@ -97,12 +109,15 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                       padding: const EdgeInsets.all(20),
                       children: [
                         Text(
-                          'আপনি ToLate কীভাবে ব্যবহার করতে চান?',
+                          context.tr('আপনি ToLate কীভাবে ব্যবহার করতে চান?', 'How will you use ToLate?'),
                           style: AppTextStyles.headingMedium,
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'একাধিক ভূমিকা নির্বাচন করতে পারেন। পরবর্তীতে সেটিংস থেকে পরিবর্তন করা যাবে।',
+                          context.tr(
+                            'একাধিক ভূমিকা নির্বাচন করতে পারেন। পরবর্তীতে সেটিংস থেকে পরিবর্তন করা যাবে।',
+                            'You can select multiple roles and change them anytime in Settings.',
+                          ),
                           style: AppTextStyles.bodyMedium,
                         ),
                         const SizedBox(height: 20),
@@ -160,7 +175,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          opt['titleBn'] as String,
+                                          (isEn ? opt['titleEn'] : opt['titleBn']) as String,
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: FontWeight.bold,
@@ -171,7 +186,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          opt['descBn'] as String,
+                                          (isEn ? opt['descEn'] : opt['descBn']) as String,
                                           style: AppTextStyles.bodySmall.copyWith(
                                             color: AppColors.textSecondary,
                                           ),
@@ -205,7 +220,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                     child: SizedBox(
                       width: double.infinity,
                       child: AppButton(
-                        label: 'প্রবেশ করুন (Complete Setup)',
+                        label: context.tr('প্রবেশ করুন', 'Complete Setup'),
                         onPressed: _handleContinue,
                       ),
                     ),

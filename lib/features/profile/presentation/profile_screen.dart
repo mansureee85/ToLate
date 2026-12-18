@@ -4,11 +4,14 @@ import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/media/app_image_helper.dart';
 import '../../../core/validation/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../feed/presentation/widgets/property_feed_card.dart';
+import 'nid_verification_sheet.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -21,7 +24,7 @@ class ProfileScreen extends StatelessWidget {
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('প্রোফাইল')),
+        appBar: AppBar(title: Text(context.tr('প্রোফাইল', 'Profile'))),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
@@ -30,12 +33,18 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 const Icon(Icons.account_circle_outlined, size: 72, color: AppColors.textMuted),
                 const SizedBox(height: 16),
-                Text('আপনার কোনো অ্যাকাউন্ট নেই বা লগইন করা নেই', style: AppTextStyles.headingSmall),
+                Text(
+                  context.tr('আপনার কোনো অ্যাকাউন্ট নেই বা লগইন করা নেই', 'You are not signed in'),
+                  style: AppTextStyles.headingSmall,
+                ),
                 const SizedBox(height: 8),
-                Text('বিজ্ঞাপন পোস্ট ও বুকিংয়ের জন্য সাইন ইন করুন।', style: AppTextStyles.bodyMedium),
+                Text(
+                  context.tr('বিজ্ঞাপন পোস্ট ও বুকিংয়ের জন্য সাইন ইন করুন।', 'Sign in to post listings and manage bookings.'),
+                  style: AppTextStyles.bodyMedium,
+                ),
                 const SizedBox(height: 24),
                 AppButton(
-                  label: 'লগইন / সাইন আপ করুন',
+                  label: context.tr('লগইন / সাইন আপ করুন', 'Sign In / Sign Up'),
                   onPressed: () => context.push(RouteNames.loginPhone),
                 ),
               ],
@@ -49,7 +58,7 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('আমার প্রোফাইল'),
+        title: Text(context.tr('আমার প্রোফাইল', 'My Profile')),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -71,8 +80,11 @@ class ProfileScreen extends StatelessWidget {
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: AppColors.primaryLight,
-                    image: user.coverPhotoUrl != null
-                        ? DecorationImage(image: NetworkImage(user.coverPhotoUrl!), fit: BoxFit.cover)
+                    image: AppImageHelper.provider(user.coverPhotoUrl) != null
+                        ? DecorationImage(
+                            image: AppImageHelper.provider(user.coverPhotoUrl)!,
+                            fit: BoxFit.cover,
+                          )
                         : null,
                   ),
                 ),
@@ -85,10 +97,8 @@ class ProfileScreen extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 42,
                       backgroundColor: AppColors.primary,
-                      backgroundImage: user.profilePhotoUrl != null
-                          ? NetworkImage(user.profilePhotoUrl!)
-                          : null,
-                      child: user.profilePhotoUrl == null
+                      backgroundImage: AppImageHelper.provider(user.profilePhotoUrl),
+                      child: AppImageHelper.provider(user.profilePhotoUrl) == null
                           ? Text(
                               user.displayName != null && user.displayName!.isNotEmpty
                                   ? user.displayName![0]
@@ -159,15 +169,38 @@ class ProfileScreen extends StatelessWidget {
                   ],
                   const SizedBox(height: 12),
 
-                  // Role Chips
+                  // Role & Verification Status Chips
                   Wrap(
                     spacing: 8,
-                    children: user.roles.map((role) {
-                      return Chip(
-                        backgroundColor: AppColors.primaryLight,
-                        label: Text(role.labelBn, style: const TextStyle(fontSize: 11, color: AppColors.primary)),
-                      );
-                    }).toList(),
+                    runSpacing: 6,
+                    children: [
+                      if (user.isPhoneVerified)
+                        const Chip(
+                          avatar: Icon(Icons.phone_android_rounded, size: 15, color: AppColors.primary),
+                          backgroundColor: AppColors.primaryLight,
+                          label: Text(
+                            'ফোন OTP যাচাইকৃত',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                          ),
+                        ),
+                      if (user.isNidVerified)
+                        Chip(
+                          avatar: const Icon(Icons.verified_user_rounded, size: 15, color: AppColors.verifiedBadge),
+                          backgroundColor: Colors.blue.shade50,
+                          label: Text(
+                            user.nidLast4Digits != null
+                                ? 'NID যাচাইকৃত (****${user.nidLast4Digits})'
+                                : 'NID যাচাইকৃত',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.verifiedBadge),
+                          ),
+                        ),
+                      ...user.roles.map((role) {
+                        return Chip(
+                          backgroundColor: AppColors.surfaceVariant,
+                          label: Text(role.labelBn, style: const TextStyle(fontSize: 11, color: AppColors.textPrimary)),
+                        );
+                      }),
+                    ],
                   ),
                   const SizedBox(height: 16),
 
@@ -206,6 +239,72 @@ class ProfileScreen extends StatelessWidget {
 
                   const Divider(),
                   const SizedBox(height: 8),
+
+                  // Quick Account Tools (Rent Ledger, Inbox, NID Verification)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.apartment_rounded, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('আমার ভবন / মেস', 'My Buildings / Mess')),
+                        onPressed: () => context.push(RouteNames.myBuildings),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.receipt_long_rounded, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('মাসিক ভাড়া ও রসিদ', 'Rent & Receipts')),
+                        onPressed: () => context.push(RouteNames.rentLedger),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.gavel_rounded, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('ভাড়া চুক্তিপত্র', 'Rent Agreement')),
+                        onPressed: () => context.push(RouteNames.rentAgreement),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.compare_arrows_rounded, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('বাসা তুলনা', 'Compare Flats')),
+                        onPressed: () => context.push(RouteNames.compareProperties),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.school_outlined, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('কিন্ডারগার্টেন আলোচনা', 'Kindergartens')),
+                        onPressed: () => context.push(RouteNames.kindergartenHub),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.wifi_rounded, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('WiFi / ISP সার্ভিস', 'WiFi / ISP Hub')),
+                        onPressed: () => context.push(RouteNames.wifiIspHub),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.forum_outlined, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('মেসেজ ইনবক্স', 'Inbox')),
+                        onPressed: () => context.push(RouteNames.inbox),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.card_giftcard_rounded, size: 17, color: AppColors.accent),
+                        label: Text(context.tr('রেফার ও ফ্রি বুস্ট', 'Refer & Free Boost')),
+                        onPressed: () => context.push(RouteNames.referral),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.local_shipping_outlined, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('বাসা বদল সার্ভিস', 'Shifting Services')),
+                        onPressed: () => context.push(RouteNames.shiftingServices),
+                      ),
+                      if (!user.isPhoneVerified)
+                        ActionChip(
+                          avatar: const Icon(Icons.sms_outlined, size: 17, color: AppColors.primary),
+                          label: Text(context.tr('ফোন OTP ভেরিফাই করুন', 'Verify Phone OTP')),
+                          onPressed: () => context.push(RouteNames.verifyPhone),
+                        ),
+                      if (!user.isNidVerified)
+                        ActionChip(
+                          avatar: const Icon(Icons.verified_user_outlined, size: 17, color: AppColors.verifiedBadge),
+                          label: Text(context.tr('NID ভেরিফিকেশন', 'Verify NID')),
+                          onPressed: () => NidVerificationSheet.show(context),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
 
                   // User's listings
                   Row(

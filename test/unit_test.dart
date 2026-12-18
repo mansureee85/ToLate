@@ -1,10 +1,15 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tolate/core/constants/property_enums.dart';
 import 'package:tolate/core/errors/app_error.dart';
 import 'package:tolate/core/media/media_asset.dart';
 import 'package:tolate/core/media/media_picker.dart';
 import 'package:tolate/core/media/media_validation.dart';
+import 'package:tolate/core/services/ai_config_service.dart';
+import 'package:tolate/core/services/gemini_voice_service.dart';
+import 'package:tolate/core/speech/voice_location_resolver.dart';
+import 'package:tolate/core/speech/wav_encoder_helper.dart';
 import 'package:tolate/core/validation/money_validator.dart';
 import 'package:tolate/core/validation/phone_validator.dart';
 import 'package:tolate/data/models/location_models.dart';
@@ -310,6 +315,142 @@ void main() {
       expect(user.authProvider, 'phone');
       expect(user.phoneNumber, '+8801712345678');
       expect(user.email, isNull);
+    });
+  });
+
+  group('Gemini AI Config, WAV Encoding & Voice Search Parsing', () {
+    test('WavEncoderHelper wraps raw PCM16 bytes with valid 44-byte RIFF/WAVE header', () {
+      final pcm = Uint8List.fromList(List<int>.filled(320, 42));
+      final wav = WavEncoderHelper.wrapPcm16AsWav(pcm, sampleRate: 16000, numChannels: 1);
+
+      expect(wav.length, 44 + 320);
+      expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(wav.sublist(8, 12)), 'WAVE');
+      expect(String.fromCharCodes(wav.sublist(12, 16)), 'fmt ');
+      expect(String.fromCharCodes(wav.sublist(36, 40)), 'data');
+    });
+
+    test('AiConfigService stores, masks, and reloads Gemini API key securely', () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = AiConfigService();
+      await service.initialize();
+
+      expect(service.hasApiKey, isFalse);
+      expect(service.isReadyForVoice, isFalse);
+
+      await service.updateSettings(
+        apiKey: 'AIzaSyTestSecretKey987654321',
+        model: 'gemini-3.5-flash-lite',
+        isVoiceEnabled: true,
+        updatedBy: 'admin_sys_001',
+      );
+
+      expect(service.hasApiKey, isTrue);
+      expect(service.isReadyForVoice, isTrue);
+      expect(service.maskedApiKey, 'AIzaSy••••••••4321');
+      expect(service.maskedApiKey.contains('SecretKey'), isFalse);
+
+      // Verify persistence in a fresh instance
+      final reloaded = AiConfigService();
+      await reloaded.initialize();
+      expect(reloaded.apiKey, 'AIzaSyTestSecretKey987654321');
+      expect(reloaded.selectedModel, 'gemini-3.5-flash-lite');
+    });
+
+    test('GeminiVoiceService parses smart Bangla property search JSON accurately', () {
+      const geminiOutput = '''
+```json
+{
+  "transcript": "মিরপুরে ১৮ হাজার টাকার মধ্যে ২ রুমের ফ্ল্যাট",
+  "intent": "flatRent",
+  "district": "ঢাকা",
+  "area": "মিরপুর",
+  "maxPrice": 18000,
+  "minBedrooms": 2
+}
+```
+''';
+      final parsed = GeminiVoiceService.parseSearchExtractionJson(geminiOutput);
+      expect(parsed.transcript, 'মিরপুরে ১৮ হাজার টাকার মধ্যে ২ রুমের ফ্ল্যাট');
+      expect(parsed.intent, PropertyIntent.flatRent);
+      expect(parsed.district, 'ঢাকা');
+      expect(parsed.area, 'মিরপুর');
+      expect(parsed.maxPrice, 18000);
+      expect(parsed.minBedrooms, 2);
+    });
+
+    test('VoiceLocationResolver auto-resolves parent Division from District and Upazila', () {
+      final locRepo = LocationRepository();
+
+      // Case 1: Only district "রাজশাহী" + locality "কোর্ট স্টেশন" spoken -> Division auto-resolves to রাজশাহী
+      final rajshahi = VoiceLocationResolver.resolve(
+        repo: locRepo,
+        districtText: 'রাজশাহী',
+        areaText: 'কোর্ট স্টেশন',
+      );
+      expect(rajshahi.division?.nameEn, 'Rajshahi');
+      expect(rajshahi.district?.nameEn, 'Rajshahi');
+      expect(rajshahi.customAreaText, 'কোর্ট স্টেশন');
+
+      // Case 2: Only upazila/area "ধানমন্ডি" spoken -> District & Division auto-resolve to ঢাকা
+      final dhanmondi = VoiceLocationResolver.resolve(
+        repo: locRepo,
+        areaText: 'ধানমন্ডি',
+      );
+      expect(dhanmondi.division?.nameEn, 'Dhaka');
+      expect(dhanmondi.district?.nameEn, 'Dhaka');
+      expect(dhanmondi.upazila?.nameEn, 'Dhanmondi');
+    });
+
+    test('LocationRepository provides real-time city area suggestions and auto-saves new localities', () async {
+      SharedPreferences.setMockInitialValues({});
+      final locRepo = LocationRepository();
+      await locRepo.loadSavedAreas();
+
+      // 1. Rajshahi popular areas appear immediately after selecting Rajshahi district
+      final rajshahiAll = locRepo.getAreaSuggestions(districtId: 'dist_rajshahi');
+      expect(rajshahiAll.length, greaterThanOrEqualTo(20));
+      expect(rajshahiAll.any((a) => a.nameBn == 'সাহেব বাজার'), isTrue);
+      expect(rajshahiAll.any((a) => a.nameBn == 'কোর্ট স্টেশন'), isTrue);
+
+      // 2. Typing a single Bangla character 'ক' filters live in real time
+      final filteredKo = locRepo.getAreaSuggestions(
+        query: 'ক',
+        districtId: 'dist_rajshahi',
+      );
+      expect(filteredKo.any((a) => a.nameBn == 'কোর্ট স্টেশন'), isTrue);
+      expect(filteredKo.any((a) => a.nameBn == 'কাজলা'), isTrue);
+
+      // 3. Auto-save a brand-new locality and verify persistence across reloads
+      await locRepo.learnAndSaveArea(
+        areaName: 'নতুনপাড়া মোড়',
+        districtId: 'dist_rajshahi',
+      );
+      final reloadedRepo = LocationRepository();
+      await reloadedRepo.loadSavedAreas();
+
+      final savedSuggestions = reloadedRepo.getAreaSuggestions(
+        query: 'নতু',
+        districtId: 'dist_rajshahi',
+      );
+      expect(savedSuggestions.isNotEmpty, isTrue);
+      expect(savedSuggestions.first.nameBn, 'নতুনপাড়া মোড়');
+      expect(savedSuggestions.first.isUserSaved, isTrue);
+    });
+
+    test('Public user session never inherits stale auth_admin_role on restore', () async {
+      SharedPreferences.setMockInitialValues({
+        'auth_user_id': 'google_user_demo_01',
+        'auth_display_name': 'গুগল ব্যবহারকারী',
+        'auth_admin_role': 'superAdmin',
+      });
+
+      final authRepo = AuthRepository();
+      await authRepo.restoreSession();
+
+      expect(authRepo.currentUser, isNotNull);
+      expect(authRepo.currentUser!.isAdmin, isFalse);
+      expect(authRepo.currentUser!.adminRole, isNull);
     });
   });
 }

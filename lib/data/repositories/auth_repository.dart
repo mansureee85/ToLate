@@ -56,24 +56,33 @@ class AuthRepository extends ChangeNotifier {
         final email = prefs.getString('auth_email');
         final phone = prefs.getString('auth_phone');
         final isVerified = prefs.getBool('auth_phone_verified') ?? false;
+        final isNidVerified = prefs.getBool('auth_nid_verified') ?? false;
+        final nidLast4 = prefs.getString('auth_nid_last4');
         final authProvider = prefs.getString('auth_provider') ?? 'phone';
         final profilePhoto = prefs.getString('auth_profile_photo');
         final coverPhoto = prefs.getString('auth_cover_photo');
         final bio = prefs.getString('auth_bio');
         final adminRoleStr = prefs.getString('auth_admin_role');
+        final isAuthorizedAdminAccount = userId.startsWith('admin_');
+
+        if (!isAuthorizedAdminAccount && adminRoleStr != null) {
+          await prefs.remove('auth_admin_role');
+        }
 
         _currentUser = UserModel(
           id: userId,
-          displayName: displayName,
-          email: email,
+          displayName: isAuthorizedAdminAccount ? 'সুপার এডমিন (System)' : displayName,
+          email: isAuthorizedAdminAccount ? 'admin@tolate.bd' : email,
           phoneNumber: phone,
           isPhoneVerified: isVerified,
+          isNidVerified: isNidVerified,
+          nidLast4Digits: nidLast4,
           authProvider: authProvider,
           profilePhotoUrl: profilePhoto,
           coverPhotoUrl: coverPhoto,
           bio: bio,
           roles: const [UserRole.tenant],
-          adminRole: adminRoleStr != null
+          adminRole: (isAuthorizedAdminAccount && adminRoleStr != null)
               ? AdminRole.values.firstWhere(
                   (r) => r.name == adminRoleStr,
                   orElse: () => AdminRole.listingModerator,
@@ -218,6 +227,7 @@ class AuthRepository extends ChangeNotifier {
 
         _currentUser = user;
         await prefs.setString('auth_user_id', user.id);
+        await prefs.remove('auth_admin_role');
         if (user.phoneNumber != null) {
           await prefs.setString('auth_phone', user.phoneNumber!);
         }
@@ -289,6 +299,7 @@ class AuthRepository extends ChangeNotifier {
     _currentUser = user;
 
     await prefs.setString('auth_user_id', user.id);
+    await prefs.remove('auth_admin_role');
     if (user.phoneNumber != null) {
       await prefs.setString('auth_phone', user.phoneNumber!);
     }
@@ -335,6 +346,8 @@ class AuthRepository extends ChangeNotifier {
     String? bio,
     String? profilePhotoUrl,
     String? coverPhotoUrl,
+    bool clearProfilePhoto = false,
+    bool clearCoverPhoto = false,
     List<UserRole>? roles,
     UserPrivacySettings? privacySettings,
   }) async {
@@ -344,13 +357,30 @@ class AuthRepository extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updated = _currentUser!.copyWith(
+      final resolvedProfilePhoto = clearProfilePhoto
+          ? null
+          : (profilePhotoUrl ?? _currentUser!.profilePhotoUrl);
+      final resolvedCoverPhoto = clearCoverPhoto
+          ? null
+          : (coverPhotoUrl ?? _currentUser!.coverPhotoUrl);
+
+      final updated = UserModel(
+        id: _currentUser!.id,
         displayName: displayName ?? _currentUser!.displayName,
+        phoneNumber: _currentUser!.phoneNumber,
+        email: _currentUser!.email,
+        authProvider: _currentUser!.authProvider,
+        isPhoneVerified: _currentUser!.isPhoneVerified,
+        isNidVerified: _currentUser!.isNidVerified,
+        nidLast4Digits: _currentUser!.nidLast4Digits,
+        profilePhotoUrl: resolvedProfilePhoto,
+        coverPhotoUrl: resolvedCoverPhoto,
         bio: bio ?? _currentUser!.bio,
-        profilePhotoUrl: profilePhotoUrl ?? _currentUser!.profilePhotoUrl,
-        coverPhotoUrl: coverPhotoUrl ?? _currentUser!.coverPhotoUrl,
         roles: roles ?? _currentUser!.roles,
+        adminRole: _currentUser!.adminRole,
         privacySettings: privacySettings ?? _currentUser!.privacySettings,
+        isSuspended: _currentUser!.isSuspended,
+        createdAt: _currentUser!.createdAt,
         updatedAt: DateTime.now(),
       );
 
@@ -360,19 +390,36 @@ class AuthRepository extends ChangeNotifier {
       }
       if (updated.profilePhotoUrl != null) {
         await prefs.setString('auth_profile_photo', updated.profilePhotoUrl!);
+      } else if (clearProfilePhoto) {
+        await prefs.remove('auth_profile_photo');
       }
       if (updated.coverPhotoUrl != null) {
         await prefs.setString('auth_cover_photo', updated.coverPhotoUrl!);
+      } else if (clearCoverPhoto) {
+        await prefs.remove('auth_cover_photo');
       }
       if (updated.bio != null) {
         await prefs.setString('auth_bio', updated.bio!);
       }
 
-      // Sync updated profile to Firestore
+      // Sync updated profile to Firestore (non-blocking)
       try {
         final firestore = FirebaseService.firestore;
         if (firestore != null && FirebaseService.isConfigured) {
-          await firestore.collection('users').doc(updated.id).set(updated.toJson());
+          final json = updated.toJson();
+          if (updated.profilePhotoUrl != null &&
+              updated.profilePhotoUrl!.startsWith('data:')) {
+            json.remove('profilePhotoUrl');
+          }
+          if (updated.coverPhotoUrl != null &&
+              updated.coverPhotoUrl!.startsWith('data:')) {
+            json.remove('coverPhotoUrl');
+          }
+          await firestore
+              .collection('users')
+              .doc(updated.id)
+              .set(json, SetOptions(merge: true))
+              .timeout(const Duration(seconds: 4));
         }
       } catch (e) {
         debugPrint('[AuthRepository] Firestore profile update sync: $e');
@@ -413,7 +460,10 @@ class AuthRepository extends ChangeNotifier {
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('auth_user_id', _currentUser!.id);
+        await prefs.setString('auth_display_name', _currentUser!.displayName!);
         await prefs.setString('auth_admin_role', AdminRole.superAdmin.name);
+        await prefs.remove('auth_profile_photo');
+        await prefs.remove('auth_cover_photo');
         notifyListeners();
         return true;
       } else {
@@ -471,6 +521,7 @@ class AuthRepository extends ChangeNotifier {
       _currentUser = user;
 
       await prefs.setString('auth_user_id', user.id);
+      await prefs.remove('auth_admin_role');
       if (user.email != null) {
         await prefs.setString('auth_email', user.email!);
       }
@@ -502,6 +553,119 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
+  /// Verifies OTP for an already logged-in user (e.g. Google user linking/verifying phone)
+  /// without replacing their existing profile name, email, or avatar.
+  Future<UserModel> verifyAndLinkPhoneOtp(String enteredOtp) async {
+    if (_currentUser == null) {
+      throw const AuthError('প্রথমে আপনার অ্যাকাউন্টে লগইন করুন।');
+    }
+    if (_pendingPhoneNumber == null || _verificationId == null) {
+      throw const AuthError('কোনো সক্রিয় OTP সেশন পাওয়া যায়নি। পুনরায় কোড পাঠান।');
+    }
+
+    final cleanOtp = enteredOtp.trim();
+    if (cleanOtp.length != 6 || !RegExp(r'^\d{6}$').hasMatch(cleanOtp)) {
+      throw const ValidationError('সঠিক ৬ ডিজিটের OTP কোড লিখুন।');
+    }
+
+    _isPhoneLoading = true;
+    notifyListeners();
+
+    try {
+      if (!_verificationId!.startsWith('dev_session_')) {
+        final credential = PhoneAuthProvider.credential(
+          verificationId: _verificationId!,
+          smsCode: cleanOtp,
+        );
+        final fbUser = (FirebaseService.auth ?? FirebaseAuth.instance).currentUser;
+        if (fbUser != null) {
+          try {
+            await fbUser.linkWithCredential(credential);
+          } on FirebaseAuthException catch (e) {
+            if (e.code != 'provider-already-linked' &&
+                e.code != 'credential-already-in-use') {
+              rethrow;
+            }
+          }
+        }
+      }
+
+      final updated = _currentUser!.copyWith(
+        phoneNumber: _pendingPhoneNumber,
+        isPhoneVerified: true,
+        updatedAt: DateTime.now(),
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_phone', _pendingPhoneNumber!);
+      await prefs.setBool('auth_phone_verified', true);
+
+      try {
+        final firestore = FirebaseService.firestore;
+        if (firestore != null && FirebaseService.isConfigured) {
+          await firestore.collection('users').doc(updated.id).set(
+            {
+              'phoneNumber': _pendingPhoneNumber,
+              'isPhoneVerified': true,
+              'updatedAt': updated.updatedAt.toIso8601String(),
+            },
+            SetOptions(merge: true),
+          ).timeout(const Duration(seconds: 4));
+        }
+      } catch (e) {
+        debugPrint('[AuthRepository] Firestore phone link sync notice: $e');
+      }
+
+      _currentUser = updated;
+      _pendingPhoneNumber = null;
+      _verificationId = null;
+      return updated;
+    } on FirebaseAuthException catch (e) {
+      throw AuthError(_mapFirebasePhoneAuthError(e));
+    } finally {
+      _isPhoneLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Marks current user as NID-verified via Gemini AI (stores only boolean + last 4 digits).
+  Future<void> markNidVerified({required String nidNumber}) async {
+    if (_currentUser == null) throw const AuthError('লগইন করা নেই।');
+    final digitsOnly = nidNumber.replaceAll(RegExp(r'[^0-9]'), '');
+    final last4 = digitsOnly.length >= 4
+        ? digitsOnly.substring(digitsOnly.length - 4)
+        : digitsOnly;
+
+    final updated = _currentUser!.copyWith(
+      isNidVerified: true,
+      nidLast4Digits: last4,
+      updatedAt: DateTime.now(),
+    );
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('auth_nid_verified', true);
+    await prefs.setString('auth_nid_last4', last4);
+
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore.collection('users').doc(updated.id).set(
+          {
+            'isNidVerified': true,
+            'nidLast4Digits': last4,
+            'updatedAt': updated.updatedAt.toIso8601String(),
+          },
+          SetOptions(merge: true),
+        ).timeout(const Duration(seconds: 4));
+      }
+    } catch (e) {
+      debugPrint('[AuthRepository] Firestore NID sync notice: $e');
+    }
+
+    _currentUser = updated;
+    notifyListeners();
+  }
+
   /// Logout from active session.
   Future<void> logout() async {
     _currentUser = null;
@@ -510,6 +674,9 @@ class AuthRepository extends ChangeNotifier {
     await prefs.remove('auth_admin_role');
     await prefs.remove('auth_email');
     await prefs.remove('auth_phone');
+    await prefs.remove('auth_phone_verified');
+    await prefs.remove('auth_nid_verified');
+    await prefs.remove('auth_nid_last4');
     await prefs.remove('auth_provider');
 
     try {

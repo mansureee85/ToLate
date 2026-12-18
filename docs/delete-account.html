@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account & Data — ToLate Bangladesh</title>
+  <style>
+    :root {
+      --primary: #0D6E4E;
+      --primary-dark: #084C36;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 32px 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 6px; font-size: 24px; }
+    header p { margin: 0; opacity: 0.9; font-size: 14px; }
+    .lang-bar {
+      margin-top: 14px;
+      display: inline-flex;
+      gap: 8px;
+      background: rgba(255,255,255,0.16);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .lang-btn.active { background: #fff; color: var(--primary-dark); }
+    main {
+      max-width: 740px;
+      margin: 24px auto 48px;
+      padding: 24px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    h2 { color: var(--primary); font-size: 17px; margin-top: 22px; }
+    .btn {
+      display: inline-block;
+      margin-top: 10px;
+      background: #DC2626;
+      color: #fff;
+      text-decoration: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+    }
+    .note {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      margin-top: 16px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Account &amp; Data Deletion — ToLate Bangladesh</h1>
+    <p>অ্যাকাউন্ট ও ব্যক্তিগত তথ্য অপসারণ — ToLate Bangladesh</p>
+    <div class="lang-bar">
+      <button id="btn-en" class="lang-btn active" onclick="setLang('en')">English</button>
+      <button id="btn-bn" class="lang-btn" onclick="setLang('bn')">বাংলা</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ENGLISH VERSION -->
+    <div id="content-en">
+      <p>
+        ToLate Bangladesh users can permanently delete their account and all associated personal data at any time.
+      </p>
+
+      <h2>Option 1: Delete Directly Inside the App</h2>
+      <ol>
+        <li>Open the <strong>ToLate</strong> app and log in.</li>
+        <li>Go to <strong>Profile → Settings &amp; Privacy</strong>.</li>
+        <li>Tap <strong>Delete Account</strong> and confirm.</li>
+      </ol>
+
+      <h2>Option 2: Request Deletion via Email</h2>
+      <p>
+        If you cannot access the app, email us from your registered email address or include your registered Bangladesh mobile number:
+      </p>
+      <a class="btn" href="mailto:support@tolate.bd?subject=ToLate%20Account%20Deletion%20Request&body=Please%20permanently%20delete%20my%20ToLate%20account%20and%20all%20associated%20data.%0A%0ARegistered%20Phone%20or%20Email%3A%20">
+        Request Account Deletion (support@tolate.bd)
+      </a>
+
+      <h2>What Data Is Deleted?</h2>
+      <ul>
+        <li>Profile details (name, phone number, email, bio, profile &amp; cover photos)</li>
+        <li>Property listings, saved buildings, favorites, and saved search alerts</li>
+        <li>In-app messages, tenancy verification records, and rent ledger records</li>
+      </ul>
+
+      <div class="note">
+        <strong>Processing Time:</strong> All account and personal data deletion requests are completed permanently within <strong>3 business days</strong>.
+        (Note: NID card images are never stored on our servers in the first place.)
+      </div>
+
+      <p style="margin-top:20px; font-size:13px;">
+        <a href="./privacy-policy.html" style="color:#0D6E4E; font-weight:600;">← Back to Privacy Policy &amp; Terms</a>
+      </p>
+    </div>
+
+    <!-- BANGLA VERSION -->
+    <div id="content-bn" class="hidden">
+      <p>
+        ToLate Bangladesh-এর যেকোনো ব্যবহারকারী যেকোনো সময় তাঁর অ্যাকাউন্ট ও সকল ব্যক্তিগত তথ্য স্থায়ীভাবে মুছে ফেলতে পারবেন।
+      </p>
+
+      <h2>উপায় ১: সরাসরি অ্যাপের ভেতর থেকে মুছে ফেলুন</h2>
+      <ol>
+        <li><strong>ToLate</strong> অ্যাপটি খুলুন এবং লগইন করুন।</li>
+        <li><strong>প্রোফাইল → সেটিংস ও নিরাপত্তা</strong> অপশনে যান।</li>
+        <li><strong>অ্যাকাউন্ট মুছে ফেলুন</strong> বাটনে চাপুন এবং নিশ্চিত করুন।</li>
+      </ol>
+
+      <h2>উপায় ২: ইমেইলের মাধ্যমে অনুরোধ পাঠান</h2>
+      <p>
+        যদি অ্যাপে প্রবেশ করতে না পারেন, তবে আপনার নিবন্ধিত ইমেইল বা বাংলাদেশি মোবাইল নম্বর উল্লেখ করে নিচের ইমেইলে অনুরোধ পাঠান:
+      </p>
+      <a class="btn" href="mailto:support@tolate.bd?subject=ToLate%20Account%20Deletion%20Request&body=%E0%A6%85%E0%A6%A8%E0%A7%81%E0%A6%97%E0%A7%8D%E0%A6%B0%E0%A6%B9%20%E0%A6%95%E0%A6%B0%E0%A7%87%20%E0%A6%86%E0%A6%AE%E0%A6%BE%E0%A6%B0%20ToLate%20%E0%A6%85%E0%A7%8D%E0%A6%AF%E0%A6%BE%E0%A6%95%E0%A6%BE%E0%A6%89%E0%A6%A8%E0%A7%8D%E0%A6%9F%20%E0%A6%93%20%E0%A6%B8%E0%A6%95%E0%A6%B2%20%E0%A6%A4%E0%A6%A5%E0%A7%8D%E0%A6%AF%20%E0%A6%B8%E0%A7%8D%E0%A6%A5%E0%A6%BE%E0%A7%9F%E0%A7%80%E0%A6%AD%E0%A6%BE%E0%A6%AC%E0%A7%87%20%E0%A6%AE%E0%A7%81%E0%A6%9B%E0%A7%87%20%E0%A6%AB%E0%A7%87%E0%A6%B2%E0%A7%81%E0%A6%A8%E0%A5%A4%0A%0A%E0%A6%A8%E0%A6%BF%E0%A6%AC%E0%A6%A8%E0%A7%8D%E0%A6%A7%E0%A6%BF%E0%A6%A4%20%E0%A6%AE%E0%A7%8B%E0%A6%AC%E0%A6%BE%E0%A6%87%E0%A6%B2%20%E0%A6%AC%E0%A6%BE%20%E0%A6%87%E0%A6%AE%E0%A7%87%E0%A6%87%E0%A6%B2%3A%20">
+        অ্যাকাউন্ট মুছে ফেলার অনুরোধ পাঠান (support@tolate.bd)
+      </a>
+
+      <h2>কোন কোন তথ্য মুছে ফেলা হবে?</h2>
+      <ul>
+        <li>প্রোফাইল তথ্য (নাম, মোবাইল নম্বর, ইমেইল, বায়ো, প্রোফাইল ও কভার ছবি)</li>
+        <li>প্রপার্টি বিজ্ঞাপন, সংরক্ষিত ভবন/মেস, পছন্দের তালিকা ও সার্চ অ্যালার্ট</li>
+        <li>ইন-অ্যাপ মেসেজ, ভাড়াটিয়া যাচাই রেকর্ড ও মাসিক ভাড়ার রসিদ</li>
+      </ul>
+
+      <div class="note">
+        <strong>সময়সীমা:</strong> অনুরোধ পাওয়ার <strong>৩ কর্মদিবসের মধ্যে</strong> আপনার অ্যাকাউন্ট ও সকল ব্যক্তিগত তথ্য স্থায়ীভাবে মুছে ফেলা হবে।
+        (উল্লেখ্য: NID কার্ডের ছবি কখনোই আমাদের সার্ভারে সংরক্ষণ করা হয় না।)
+      </div>
+
+      <p style="margin-top:20px; font-size:13px;">
+        <a href="./privacy-policy.html" style="color:#0D6E4E; font-weight:600;">← গোপনীয়তা নীতিমালা ও শর্তাবলীতে ফিরে যান</a>
+      </p>
+    </div>
+  </main>
+
+  <script>
+    function setLang(lang) {
+      document.getElementById('content-en').classList.toggle('hidden', lang !== 'en');
+      document.getElementById('content-bn').classList.toggle('hidden', lang !== 'bn');
+      document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+      document.getElementById('btn-bn').classList.toggle('active', lang === 'bn');
+    }
+  </script>
+</body>
+</html>

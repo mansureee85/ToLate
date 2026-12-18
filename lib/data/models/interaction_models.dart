@@ -190,12 +190,15 @@ class MessageModel {
       );
 }
 
-/// Conversation channel linked to a listing between two parties.
+/// Conversation channel linked to a listing between two parties
+/// (either Tenant ↔ Tenant or Tenant ↔ Owner).
 class ConversationModel {
   final String id;
   final String listingId;
   final String listingTitle;
   final List<String> participantUserIds;
+  final Map<String, String> participantNames;
+  final bool isTenantToTenant;
   final String lastMessageText;
   final DateTime lastMessageTime;
   final int unreadCount;
@@ -205,16 +208,30 @@ class ConversationModel {
     required this.listingId,
     required this.listingTitle,
     required this.participantUserIds,
+    this.participantNames = const {},
+    this.isTenantToTenant = false,
     required this.lastMessageText,
     required this.lastMessageTime,
     this.unreadCount = 0,
   });
+
+  String otherParticipantName(String currentUserId) {
+    for (final uid in participantUserIds) {
+      if (uid != currentUserId) {
+        final name = participantNames[uid];
+        if (name != null && name.trim().isNotEmpty) return name.trim();
+      }
+    }
+    return isTenantToTenant ? 'ভাড়াটিয়া' : 'ব্যবহারকারী';
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'listingId': listingId,
         'listingTitle': listingTitle,
         'participantUserIds': participantUserIds,
+        'participantNames': participantNames,
+        'isTenantToTenant': isTenantToTenant,
         'lastMessageText': lastMessageText,
         'lastMessageTime': lastMessageTime.toIso8601String(),
         'unreadCount': unreadCount,
@@ -228,6 +245,10 @@ class ConversationModel {
         participantUserIds: (json['participantUserIds'] as List<dynamic>)
             .map((e) => e.toString())
             .toList(),
+        participantNames: (json['participantNames'] as Map<String, dynamic>?)
+                ?.map((k, v) => MapEntry(k, v.toString())) ??
+            const {},
+        isTenantToTenant: json['isTenantToTenant'] as bool? ?? false,
         lastMessageText: json['lastMessageText'] as String,
         lastMessageTime: DateTime.parse(json['lastMessageTime'] as String),
         unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,

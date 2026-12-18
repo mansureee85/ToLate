@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/route_names.dart';
 import '../../../core/errors/error_mapper.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../data/repositories/auth_repository.dart';
-import 'widgets/admin_access_button.dart';
 import 'widgets/auth_divider.dart';
 import 'widgets/auth_error_banner.dart';
 import 'widgets/auth_header.dart';
@@ -28,10 +28,31 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _termsAccepted = true;
   String? _errorMessage;
+  int _secretAdminTapCount = 0;
+  DateTime? _lastSecretTapTime;
+
+  void _handleSecretLogoTap() {
+    final now = DateTime.now();
+    if (_lastSecretTapTime == null ||
+        now.difference(_lastSecretTapTime!) > const Duration(seconds: 2)) {
+      _secretAdminTapCount = 1;
+    } else {
+      _secretAdminTapCount++;
+    }
+    _lastSecretTapTime = now;
+
+    if (_secretAdminTapCount >= 5) {
+      _secretAdminTapCount = 0;
+      context.push(RouteNames.adminLogin);
+    }
+  }
 
   Future<void> _handleGoogleSignIn() async {
     if (!_termsAccepted) {
-      setState(() => _errorMessage = 'অনুগ্রহ করে সেবা শর্তাবলীতে সম্মতি জানান।');
+      setState(() => _errorMessage = context.trRead(
+            'অনুগ্রহ করে সেবা শর্তাবলীতে সম্মতি জানান।',
+            'Please accept the Terms of Service.',
+          ));
       return;
     }
 
@@ -57,7 +78,10 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
   Future<void> _handleSendOtp() async {
     if (!_formKey.currentState!.validate()) return;
     if (!_termsAccepted) {
-      setState(() => _errorMessage = 'অনুগ্রহ করে সেবা শর্তাবলীতে সম্মতি জানান।');
+      setState(() => _errorMessage = context.trRead(
+            'অনুগ্রহ করে সেবা শর্তাবলীতে সম্মতি জানান।',
+            'Please accept the Terms of Service.',
+          ));
       return;
     }
 
@@ -91,7 +115,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     return Scaffold(
       backgroundColor: isWide ? const Color(0xFFF3F4F6) : Colors.white,
       appBar: AppBar(
-        title: const Text('লগইন বা সাইন আপ'),
+        title: Text(context.tr('লগইন বা সাইন আপ', 'Login or Sign Up')),
         elevation: 0,
       ),
       body: SafeArea(
@@ -124,7 +148,10 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const AuthHeader(),
+                      GestureDetector(
+                        onTap: _handleSecretLogoTap,
+                        child: const AuthHeader(),
+                      ),
                       const SizedBox(height: 24),
                       if (_errorMessage != null) ...[
                         AuthErrorBanner(message: _errorMessage!),
@@ -145,13 +172,9 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                       ),
                       const SizedBox(height: 20),
                       AppButton(
-                        label: 'ওটিপি পাঠান (Send OTP)',
+                        label: context.tr('ওটিপি পাঠান', 'Send OTP'),
                         isLoading: authRepo.isPhoneLoading,
                         onPressed: _handleSendOtp,
-                      ),
-                      const SizedBox(height: 20),
-                      AdminAccessButton(
-                        onPressed: () => context.push(RouteNames.adminLogin),
                       ),
                     ],
                   ),

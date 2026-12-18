@@ -6,6 +6,7 @@ import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/errors/error_mapper.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../data/repositories/auth_repository.dart';
 
@@ -88,14 +89,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.security_rounded, color: AppColors.primary, size: 28),
-                          ),
+                          const AppLogo(size: 48, showShadow: false),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(

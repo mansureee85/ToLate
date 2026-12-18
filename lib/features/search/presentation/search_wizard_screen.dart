@@ -5,8 +5,14 @@ import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/ai_config_service.dart';
+import '../../../core/speech/voice_location_resolver.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/area_autocomplete_field.dart';
+import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/location_models.dart';
 import '../../../data/repositories/location_repository.dart';
 import '../../../data/repositories/property_repository.dart';
@@ -39,6 +45,7 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
   // Step 4: Specs
   int? _selectedBedrooms;
   int? _selectedBathrooms;
+  int? _selectedFloor;
   final Set<String> _selectedAmenities = {};
 
   final List<String> _amenities = [
@@ -65,6 +72,7 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
       maxPrice: double.tryParse(_maxBudgetController.text.trim()),
       minBedrooms: _selectedBedrooms,
       minBathrooms: _selectedBathrooms,
+      floorNumber: _selectedFloor,
       requiredAmenities: _selectedAmenities.isNotEmpty ? _selectedAmenities.toList() : null,
     );
     return repo.searchListings(filter).length;
@@ -75,6 +83,16 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
         (_customAreaController.text.trim().isNotEmpty
             ? _customAreaController.text.trim()
             : null);
+
+    // Auto-save newly entered/spoken area immediately for future live suggestions
+    if (area != null && area.isNotEmpty) {
+      context.read<LocationRepository>().learnAndSaveArea(
+        areaName: area,
+        districtId: _selectedDistrict?.id,
+        upazilaThanaId: _selectedUpazila?.id,
+        unionWardId: _selectedUnionWard?.id,
+      );
+    }
 
     // If custom area was entered, optionally propose it to location repo
     if (area != null && _selectedDivision != null && _selectedDistrict != null && _selectedUpazila != null) {
@@ -97,6 +115,11 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
     if (_minBudgetController.text.isNotEmpty) queryParams['minPrice'] = _minBudgetController.text;
     if (_maxBudgetController.text.isNotEmpty) queryParams['maxPrice'] = _maxBudgetController.text;
     if (_selectedBedrooms != null) queryParams['bedrooms'] = _selectedBedrooms.toString();
+    if (_selectedBathrooms != null) queryParams['bathrooms'] = _selectedBathrooms.toString();
+    if (_selectedFloor != null) queryParams['floor'] = _selectedFloor.toString();
+    if (_selectedAmenities.isNotEmpty) {
+      queryParams['amenities'] = _selectedAmenities.join(',');
+    }
 
     final uri = Uri(path: RouteNames.searchResults, queryParameters: queryParams);
     context.push(uri.toString());
@@ -118,7 +141,7 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('স্মার্ট সার্চ উইজার্ড (Search Wizard)'),
+        title: Text(context.tr('স্মার্ট সার্চ উইজার্ড', 'Smart Search Wizard')),
       ),
       body: SafeArea(
         child: Column(
@@ -130,27 +153,85 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
               valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'ধাপ ${_currentStep + 1} / ৪',
+                    context.tr('ধাপ ${_currentStep + 1} / ৪', 'Step ${_currentStep + 1} / 4'),
                     style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'বর্তমান মিল: $matchCount টি প্রপার্টি',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                      if (context.watch<AiConfigService>().isVoiceEnabled) ...[
+                        ActionChip(
+                          avatar: const Icon(Icons.mic_rounded, size: 15, color: AppColors.accent),
+                          label: Text(
+                            context.tr('ভয়েস সার্চ', 'Voice Search'),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                          backgroundColor: AppColors.accentLight,
+                          side: BorderSide.none,
+                          onPressed: () async {
+                            final extracted = await VoiceInputSheet.dictateSearch(context);
+                            if (extracted == null || !mounted) return;
+                            final resolved = VoiceLocationResolver.resolve(
+                              repo: locationRepo,
+                              divisionText: extracted.division,
+                              districtText: extracted.district,
+                              upazilaText: extracted.upazilaThana,
+                              unionWardText: extracted.unionWard,
+                              areaText: extracted.area,
+                            );
+                            setState(() {
+                              if (extracted.intent != null) _selectedIntent = extracted.intent;
+                              _selectedDivision = resolved.division;
+                              _selectedDistrict = resolved.district;
+                              _selectedUpazila = resolved.upazila;
+                              _selectedUnionWard = resolved.unionWard;
+                              _selectedAreaName = resolved.canonicalAreaName;
+                              _customAreaController.text = resolved.customAreaText ?? '';
+                              if (extracted.minPrice != null) {
+                                _minBudgetController.text = extracted.minPrice!.toInt().toString();
+                              }
+                              if (extracted.maxPrice != null) {
+                                _maxBudgetController.text = extracted.maxPrice!.toInt().toString();
+                              }
+                              _selectedBedrooms = extracted.minBedrooms;
+                              _selectedBathrooms = extracted.minBathrooms;
+                              _selectedAmenities
+                                ..clear()
+                                ..addAll(extracted.amenities);
+                            });
+                            _finishSearch();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          context.tr(
+                            'বর্তমান মিল: $matchCount টি প্রপার্টি',
+                            'Matches: $matchCount properties',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
+                    ],
                     ),
                   ),
                 ],
@@ -166,41 +247,50 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
               ),
             ),
 
-            // Navigation Controls
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: Row(
-                children: [
-                  if (_currentStep > 0) ...[
+            // Navigation Controls (hidden while keyboard is open so suggestions have full space)
+            if (MediaQuery.of(context).viewInsets.bottom == 0)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    if (_currentStep > 0) ...[
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: AppButton(
+                            label: context.tr('পূর্ববর্তী', 'Back'),
+                            isOutlined: true,
+                            onPressed: () => setState(() => _currentStep--),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
-                      child: AppButton(
-                        label: 'পূর্ববর্তী (Back)',
-                        isOutlined: true,
-                        onPressed: () => setState(() => _currentStep--),
+                      flex: 2,
+                      child: SizedBox(
+                        height: 48,
+                        child: AppButton(
+                          label: _currentStep == 3
+                              ? context.tr('সার্চ ফলাফল দেখুন ($matchCount)', 'View Results ($matchCount)')
+                              : context.tr('পরবর্তী ধাপ', 'Next Step'),
+                          onPressed: () {
+                            if (_currentStep < 3) {
+                              setState(() => _currentStep++);
+                            } else {
+                              _finishSearch();
+                            }
+                          },
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
                   ],
-                  Expanded(
-                    flex: 2,
-                    child: AppButton(
-                      label: _currentStep == 3 ? 'সার্চ ফলাফল দেখুন ($matchCount)' : 'পরবর্তী ধাপ (Next)',
-                      onPressed: () {
-                        if (_currentStep < 3) {
-                          setState(() => _currentStep++);
-                        } else {
-                          _finishSearch();
-                        }
-                      },
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -227,8 +317,9 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
     final intents = [
       PropertyIntent.flatRent,
       PropertyIntent.houseRent,
-      PropertyIntent.roomRent,
+      PropertyIntent.messSeat,
       PropertyIntent.sublet,
+      PropertyIntent.roomRent,
       PropertyIntent.flatSale,
       PropertyIntent.houseSale,
       PropertyIntent.landSale,
@@ -236,11 +327,12 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
       PropertyIntent.shopRent,
     ];
 
+    final isEn = context.isEnglish;
     return ListView(
       children: [
-        Text('আপনি কী খুঁজতে চাচ্ছেন?', style: AppTextStyles.headingMedium),
+        Text(context.tr('আপনি কী খুঁজতে চাচ্ছেন?', 'What are you looking for?'), style: AppTextStyles.headingMedium),
         const SizedBox(height: 8),
-        Text('আপনার প্রয়োজনীয় প্রপার্টির ধরন নির্বাচন করুন:', style: AppTextStyles.bodyMedium),
+        Text(context.tr('আপনার প্রয়োজনীয় প্রপার্টির ধরন নির্বাচন করুন:', 'Select the property type you need:'), style: AppTextStyles.bodyMedium),
         const SizedBox(height: 20),
         ...intents.map((intent) {
           final isSel = _selectedIntent == intent;
@@ -260,13 +352,16 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
                 color: isSel ? AppColors.primary : AppColors.textSecondary,
               ),
               title: Text(
-                intent.displayNameBn,
+                intent.displayName(isEn),
                 style: TextStyle(
                   fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                   color: isSel ? AppColors.primary : AppColors.textPrimary,
                 ),
               ),
-              subtitle: Text(intent.displayNameEn, style: AppTextStyles.bodySmall),
+              subtitle: Text(
+                intent.shortDefinition(isEn),
+                style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5),
+              ),
               trailing: isSel
                   ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
                   : null,
@@ -292,132 +387,164 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
         ? locRepo.getUnionsAndWardsForUpazila(_selectedUpazila!.id)
         : <LocationUnionWard>[];
 
-    final areas = _selectedUpazila != null
-        ? locRepo.getAreasForUpazila(_selectedUpazila!.id)
-        : <CanonicalArea>[];
-
     return ListView(
       children: [
-        Text('কোথায় বাসা বা প্রপার্টি খুঁজছেন?', style: AppTextStyles.headingMedium),
+        Text(context.tr('কোথায় বাসা বা প্রপার্টি খুঁজছেন?', 'Where are you looking?'), style: AppTextStyles.headingMedium),
         const SizedBox(height: 8),
         Text(
-          'বাংলাদেশ প্রশাসনিক তথ্য অনুযায়ী বিভাগ, জেলা এবং থানা সিলেক্ট করুন:',
+          context.tr(
+            'বাংলাদেশ প্রশাসনিক তথ্য অনুযায়ী বিভাগ, জেলা এবং থানা সিলেক্ট করুন:',
+            'Select division, district/city, and thana/upazila:',
+          ),
           style: AppTextStyles.bodyMedium,
         ),
         const SizedBox(height: 20),
 
         // 1. Division
-        DropdownButtonFormField<LocationDivision>(
-          value: _selectedDivision,
-          decoration: const InputDecoration(labelText: 'বিভাগ (Division)'),
-          items: locRepo.divisions.map((div) {
-            return DropdownMenuItem(
-              value: div,
-              child: Text('${div.nameBn} (${div.nameEn})'),
-            );
-          }).toList(),
-          onChanged: (div) {
-            setState(() {
-              _selectedDivision = div;
-              _selectedDistrict = null;
-              _selectedUpazila = null;
-              _selectedUnionWard = null;
-              _selectedAreaName = null;
-            });
-          },
-        ),
-        const SizedBox(height: 16),
-
-        // 2. District
-        if (_selectedDivision != null) ...[
-          DropdownButtonFormField<LocationDistrict>(
-            value: districts.contains(_selectedDistrict) ? _selectedDistrict : null,
-            decoration: const InputDecoration(labelText: 'জেলা (District)'),
-            items: districts.map((dist) {
+        AppLabeledField(
+          label: context.tr('বিভাগ', 'Division'),
+          child: DropdownButtonFormField<LocationDivision>(
+            isExpanded: true,
+            value: _selectedDivision,
+            decoration: AppLabeledField.decoration(hint: context.tr('বিভাগ নির্বাচন করুন', 'Select Division')),
+            items: locRepo.divisions.map((div) {
               return DropdownMenuItem(
-                value: dist,
-                child: Text('${dist.nameBn} (${dist.nameEn})'),
+                value: div,
+                child: Text(context.isEnglish ? div.nameEn : '${div.nameBn} (${div.nameEn})'),
               );
             }).toList(),
-            onChanged: (dist) {
+            onChanged: (div) {
               setState(() {
-                _selectedDistrict = dist;
+                _selectedDivision = div;
+                _selectedDistrict = null;
                 _selectedUpazila = null;
                 _selectedUnionWard = null;
                 _selectedAreaName = null;
               });
             },
           ),
+        ),
+        const SizedBox(height: 16),
+
+        // 2. District
+        if (_selectedDivision != null) ...[
+          AppLabeledField(
+            label: context.tr('জেলা / মহানগর (সিটি)', 'District / City'),
+            child: DropdownButtonFormField<LocationDistrict>(
+              isExpanded: true,
+              value: districts.contains(_selectedDistrict) ? _selectedDistrict : null,
+              decoration: AppLabeledField.decoration(hint: context.tr('জেলা / মহানগর নির্বাচন করুন', 'Select District / City')),
+              items: districts.map((dist) {
+                return DropdownMenuItem(
+                  value: dist,
+                  child: Text(context.isEnglish ? dist.nameEn : '${dist.nameBn} (${dist.nameEn})'),
+                );
+              }).toList(),
+              onChanged: (dist) {
+                setState(() {
+                  _selectedDistrict = dist;
+                  _selectedUpazila = null;
+                  _selectedUnionWard = null;
+                  _selectedAreaName = null;
+                });
+              },
+            ),
+          ),
           const SizedBox(height: 16),
         ],
 
         // 3. Upazila / Thana
         if (_selectedDistrict != null) ...[
-          DropdownButtonFormField<LocationUpazilaThana>(
-            value: upazilas.contains(_selectedUpazila) ? _selectedUpazila : null,
-            decoration: const InputDecoration(labelText: 'উপজেলা / থানা (Upazila / Thana)'),
-            items: upazilas.map((u) {
-              return DropdownMenuItem(
-                value: u,
-                child: Text('${u.nameBn} (${u.nameEn})'),
-              );
-            }).toList(),
-            onChanged: (u) {
-              setState(() {
-                _selectedUpazila = u;
-                _selectedUnionWard = null;
-                _selectedAreaName = null;
-              });
-            },
+          AppLabeledField(
+            label: context.tr('উপজেলা / থানা', 'Upazila / Thana'),
+            child: DropdownButtonFormField<LocationUpazilaThana>(
+              isExpanded: true,
+              value: upazilas.contains(_selectedUpazila) ? _selectedUpazila : null,
+              decoration: AppLabeledField.decoration(hint: context.tr('থানা / উপজেলা নির্বাচন করুন', 'Select Thana / Upazila')),
+              items: upazilas.map((u) {
+                return DropdownMenuItem(
+                  value: u,
+                  child: Text(context.isEnglish ? u.nameEn : '${u.nameBn} (${u.nameEn})'),
+                );
+              }).toList(),
+              onChanged: (u) {
+                setState(() {
+                  _selectedUpazila = u;
+                  _selectedUnionWard = null;
+                  _selectedAreaName = null;
+                });
+              },
+            ),
           ),
           const SizedBox(height: 16),
         ],
 
         // 4. Union / Ward
         if (_selectedUpazila != null) ...[
-          DropdownButtonFormField<LocationUnionWard>(
-            value: unionWards.contains(_selectedUnionWard) ? _selectedUnionWard : null,
-            decoration: const InputDecoration(labelText: 'ইউনিয়ন / ওয়ার্ড (Union / Ward)'),
-            items: unionWards.map((uw) {
-              return DropdownMenuItem(
-                value: uw,
-                child: Text('${uw.nameBn} (${uw.type == LocalityType.union ? "ইউনিয়ন" : "ওয়ার্ড"})'),
-              );
-            }).toList(),
-            onChanged: (uw) {
-              setState(() {
-                _selectedUnionWard = uw;
-              });
-            },
+          AppLabeledField(
+            label: context.tr('ইউনিয়ন / ওয়ার্ড', 'Union / Ward'),
+            child: DropdownButtonFormField<LocationUnionWard>(
+              isExpanded: true,
+              value: unionWards.contains(_selectedUnionWard) ? _selectedUnionWard : null,
+              decoration: AppLabeledField.decoration(hint: context.tr('ইউনিয়ন / ওয়ার্ড নির্বাচন করুন', 'Select Union / Ward')),
+              items: unionWards.map((uw) {
+                return DropdownMenuItem(
+                  value: uw,
+                  child: Text(
+                    context.isEnglish
+                        ? '${uw.nameEn} (${uw.type == LocalityType.union ? "Union" : "Ward"})'
+                        : '${uw.nameBn} (${uw.type == LocalityType.union ? "ইউনিয়ন" : "ওয়ার্ড"})',
+                  ),
+                );
+              }).toList(),
+              onChanged: (uw) {
+                setState(() {
+                  _selectedUnionWard = uw;
+                });
+              },
+            ),
           ),
           const SizedBox(height: 16),
         ],
 
-        // 5. Area / Locality or User Custom Input
+        // 5. Real-Time Area / Locality Autocomplete (after Ward/Upazila)
         if (_selectedUpazila != null) ...[
-          if (areas.isNotEmpty) ...[
-            DropdownButtonFormField<String>(
-              value: areas.any((a) => a.nameBn == _selectedAreaName) ? _selectedAreaName : null,
-              decoration: const InputDecoration(labelText: 'এলাকা / লোকালিটি (Area)'),
-              items: areas.map((a) {
-                return DropdownMenuItem(
-                  value: a.nameBn,
-                  child: Text('${a.nameBn} (${a.nameEn})'),
-                );
-              }).toList(),
-              onChanged: (a) => setState(() => _selectedAreaName = a),
-            ),
-            const SizedBox(height: 12),
-            const Center(
-              child: Text('অথবা', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-            ),
-            const SizedBox(height: 8),
-          ],
-          AppTextField(
+          AreaAutocompleteField(
             controller: _customAreaController,
-            label: 'নির্দিষ্ট রাস্তা, সেক্টর বা এলাকার নাম লিখুন',
-            hint: 'যেমন: রোড ১২, সেক্টর ৩, ব্লক ডি বা মহল্লা',
-            helperText: 'তালিকায় না থাকলে এখানে লিখে সার্চ করুন।',
+            label: context.tr('এলাকা / মহল্লা / রাস্তার নাম (সাজেশনসহ)', 'Area / Neighborhood / Road (with suggestions)'),
+            hint: context.tr('এক অক্ষর লিখুন বা তালিকা থেকে বেছে নিন', 'Type a letter or choose from suggestions'),
+            helperText: context.tr('নতুন এলাকা বললে বা লিখলে তা স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে।', 'Newly typed or spoken areas are saved automatically.'),
+            districtId: _selectedDistrict?.id,
+            upazilaId: _selectedUpazila?.id,
+            unionWardId: _selectedUnionWard?.id,
+            onAreaSelected: (val) => setState(() => _selectedAreaName = val),
+            onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+                ? () async {
+                    final text = await VoiceInputSheet.dictateText(
+                      context,
+                      title: 'এলাকা বা রাস্তার নাম বলুন',
+                      exampleHint: 'নির্দিষ্ট রাস্তা, সেক্টর, ব্লক বা মহল্লার নাম বলুন',
+                      fieldHint: 'Area, road, or neighborhood name in Bangladesh',
+                      samplePhrases: const [
+                        'কোর্ট স্টেশন, রাজশাহী',
+                        'রোড ১২, ধানমন্ডি',
+                        'সেক্টর ৭, উত্তরা',
+                      ],
+                    );
+                    if (text != null && text.isNotEmpty && mounted) {
+                      setState(() {
+                        _customAreaController.text = text;
+                        _selectedAreaName = text;
+                      });
+                      context.read<LocationRepository>().learnAndSaveArea(
+                        areaName: text,
+                        districtId: _selectedDistrict?.id,
+                        upazilaThanaId: _selectedUpazila?.id,
+                        unionWardId: _selectedUnionWard?.id,
+                      );
+                    }
+                  }
+                : null,
           ),
         ],
       ],
@@ -428,12 +555,12 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
   Widget _buildBudgetStep() {
     return ListView(
       children: [
-        Text('আপনার বাজেট কত?', style: AppTextStyles.headingMedium),
+        Text(context.tr('আপনার বাজেট কত?', 'What is your budget?'), style: AppTextStyles.headingMedium),
         const SizedBox(height: 8),
         Text(
           _selectedIntent?.isRental == true
-              ? 'প্রতি মাসের নূন্যতম ও সর্বোচ্চ ভাড়ার পরিমাণ (টাকায়):'
-              : 'নূন্যতম ও সর্বোচ্চ মোট ক্রয় মূল্য (টাকায়):',
+              ? context.tr('প্রতি মাসের নূন্যতম ও সর্বোচ্চ ভাড়ার পরিমাণ (টাকায়):', 'Minimum and maximum monthly rent (BDT):')
+              : context.tr('নূন্যতম ও সর্বোচ্চ মোট ক্রয় মূল্য (টাকায়):', 'Minimum and maximum purchase price (BDT):'),
           style: AppTextStyles.bodyMedium,
         ),
         const SizedBox(height: 24),
@@ -442,8 +569,8 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
             Expanded(
               child: AppTextField(
                 controller: _minBudgetController,
-                label: 'নূন্যতম বাজেট (৳)',
-                hint: 'যেমন: ৮০০০',
+                label: context.tr('নূন্যতম বাজেট (৳)', 'Min Budget (৳)'),
+                hint: context.tr('যেমন: ৮০০০', 'e.g. 8000'),
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
               ),
@@ -452,8 +579,8 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
             Expanded(
               child: AppTextField(
                 controller: _maxBudgetController,
-                label: 'সর্বোচ্চ বাজেট (৳)',
-                hint: 'যেমন: ২৫০০০',
+                label: context.tr('সর্বোচ্চ বাজেট (৳)', 'Max Budget (৳)'),
+                hint: context.tr('যেমন: ২৫০০০', 'e.g. 25000'),
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
               ),
@@ -461,16 +588,16 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
           ],
         ),
         const SizedBox(height: 24),
-        Text('জনপ্রিয় রেঞ্জ:', style: AppTextStyles.headingSmall),
+        Text(context.tr('জনপ্রিয় রেঞ্জ:', 'Popular Ranges:'), style: AppTextStyles.headingSmall),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _budgetPresetChip('৳ ৫,০০০ - ৳ ১০,০০০', 5000, 10000),
-            _budgetPresetChip('৳ ১০,০০০ - ৳ ২০,০০০', 10000, 20000),
-            _budgetPresetChip('৳ ২০,০০০ - ৳ ৩৫,০০০', 20000, 35000),
-            _budgetPresetChip('৳ ৩৫,০০০ - ৳ ৬০,০০০', 35000, 60000),
+            _budgetPresetChip(context.tr('৳ ৫,০০০ - ৳ ১০,০০০', '৳ 5,000 - ৳ 10,000'), 5000, 10000),
+            _budgetPresetChip(context.tr('৳ ১০,০০০ - ৳ ২০,০০০', '৳ 10,000 - ৳ 20,000'), 10000, 20000),
+            _budgetPresetChip(context.tr('৳ ২০,০০০ - ৳ ৩৫,০০০', '৳ 20,000 - ৳ 35,000'), 20000, 35000),
+            _budgetPresetChip(context.tr('৳ ৩৫,০০০ - ৳ ৬০,০০০', '৳ 35,000 - ৳ 60,000'), 35000, 60000),
           ],
         ),
       ],
@@ -493,20 +620,20 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
   Widget _buildSpecsStep() {
     return ListView(
       children: [
-        Text('প্রপার্টির বিবরণ ও সুযোগ-সুবিধা', style: AppTextStyles.headingMedium),
+        Text(context.tr('প্রপার্টির বিবরণ ও সুযোগ-সুবিধা', 'Property Specs & Amenities'), style: AppTextStyles.headingMedium),
         const SizedBox(height: 8),
-        Text('আপনার প্রয়োজনীয় বেডরুম ও সুবিধা সিলেক্ট করুন:', style: AppTextStyles.bodyMedium),
+        Text(context.tr('আপনার প্রয়োজনীয় বেডরুম ও সুবিধা সিলেক্ট করুন:', 'Select preferred bedrooms, floor & amenities:'), style: AppTextStyles.bodyMedium),
         const SizedBox(height: 20),
 
         // Bedrooms
-        Text('বেডরুমের সংখ্যা:', style: AppTextStyles.headingSmall),
+        Text(context.tr('বেডরুমের সংখ্যা:', 'Bedrooms:'), style: AppTextStyles.headingSmall),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: [1, 2, 3, 4, 5].map((b) {
             final isSel = _selectedBedrooms == b;
             return ChoiceChip(
-              label: Text('$b বেড'),
+              label: Text(context.tr('$b বেড', '$b Bed')),
               selected: isSel,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
@@ -522,14 +649,14 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
         const SizedBox(height: 20),
 
         // Bathrooms
-        Text('বাথরুমের সংখ্যা:', style: AppTextStyles.headingSmall),
+        Text(context.tr('বাথরুমের সংখ্যা:', 'Bathrooms:'), style: AppTextStyles.headingSmall),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: [1, 2, 3, 4].map((b) {
             final isSel = _selectedBathrooms == b;
             return ChoiceChip(
-              label: Text('$b বাথ'),
+              label: Text(context.tr('$b বাথ', '$b Bath')),
               selected: isSel,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
@@ -542,10 +669,35 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
             );
           }).toList(),
         ),
+        const SizedBox(height: 20),
+
+        // Preferred Floor
+        Text(context.tr('পছন্দের তলা:', 'Preferred Floor:'), style: AppTextStyles.headingSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((fl) {
+            final isSel = _selectedFloor == fl;
+            return ChoiceChip(
+              label: Text(fl == 0 ? context.tr('নিচতলা', 'Ground') : context.tr('$fl তলা', 'Floor $fl')),
+              selected: isSel,
+              selectedColor: AppColors.primary,
+              labelStyle: TextStyle(
+                color: isSel ? Colors.white : AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+              onSelected: (sel) {
+                setState(() => _selectedFloor = sel ? fl : null);
+              },
+            );
+          }).toList(),
+        ),
         const SizedBox(height: 24),
 
         // Amenities
-        Text('প্রয়োজনীয় সুবিধাসমূহ:', style: AppTextStyles.headingSmall),
+        Text(context.tr('প্রয়োজনীয় সুবিধাসমূহ:', 'Required Amenities:'), style: AppTextStyles.headingSmall),
         const SizedBox(height: 8),
         ..._amenities.map((amenity) {
           final isChecked = _selectedAmenities.contains(amenity);

@@ -26,6 +26,8 @@ class GoogleAuthResult {
 
 /// Modular service managing Google Authentication lifecycle and tokens.
 class GoogleAuthService {
+  static const String _androidServerClientId =
+      '725856167894-j3nba7dti1ljkkuslt9g2plol2gmid2q.apps.googleusercontent.com';
   static bool _isInitialized = false;
 
   /// Ensures GoogleSignIn instance is initialized once per app session on mobile.
@@ -37,7 +39,7 @@ class GoogleAuthService {
     try {
       await GoogleSignIn.instance.initialize(
         clientId: clientId,
-        serverClientId: serverClientId,
+        serverClientId: serverClientId ?? _androidServerClientId,
       );
       _isInitialized = true;
     } catch (e) {

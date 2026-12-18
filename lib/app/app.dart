@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import '../core/services/ai_config_service.dart';
+import '../core/services/push_notification_service.dart';
+import '../core/services/settings_preferences_service.dart';
 import '../core/speech/speech_input_service.dart';
 import '../data/repositories/admin_repository.dart';
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/community_hub_repository.dart';
 import '../data/repositories/interaction_repository.dart';
 import '../data/repositories/location_repository.dart';
 import '../data/repositories/property_repository.dart';
+import '../data/repositories/referral_repository.dart';
+import '../data/repositories/rent_ledger_repository.dart';
 import '../data/repositories/review_repository.dart';
+import '../data/repositories/shifting_service_repository.dart';
+import '../data/repositories/social_post_repository.dart';
+import '../data/repositories/tenancy_repository.dart';
 import 'app_router.dart';
 import 'app_theme.dart';
 
@@ -23,28 +32,44 @@ class ToLateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LocationRepository()),
         ChangeNotifierProvider(create: (_) => PropertyRepository()),
         ChangeNotifierProvider(create: (_) => ReviewRepository()),
+        ChangeNotifierProvider(create: (_) => TenancyRepository()),
+        ChangeNotifierProvider(create: (_) => RentLedgerRepository()),
+        ChangeNotifierProvider(create: (_) => ReferralRepository()),
+        ChangeNotifierProvider(create: (_) => ShiftingServiceRepository()),
+        ChangeNotifierProvider(create: (_) => SocialPostRepository()),
+        ChangeNotifierProvider(create: (_) => CommunityHubRepository()),
         ChangeNotifierProvider(create: (_) => InteractionRepository()),
         ChangeNotifierProxyProvider<PropertyRepository, AdminRepository>(
           create: (ctx) => AdminRepository(ctx.read<PropertyRepository>()),
           update: (ctx, propertyRepo, previous) =>
               previous ?? AdminRepository(propertyRepo),
         ),
-        ChangeNotifierProvider(create: (_) => SpeechInputService()),
+        ChangeNotifierProvider(create: (_) => AiConfigService()..initialize()),
+        ChangeNotifierProvider(create: (_) => SettingsPreferencesService()..initialize()),
+        ChangeNotifierProvider(create: (_) => PushNotificationService()),
+        ChangeNotifierProxyProvider<AiConfigService, SpeechInputService>(
+          create: (ctx) => SpeechInputService(aiConfig: ctx.read<AiConfigService>()),
+          update: (ctx, aiConfig, previous) =>
+              (previous ?? SpeechInputService(aiConfig: aiConfig))..updateAiConfig(aiConfig),
+        ),
       ],
-      child: MaterialApp.router(
-        title: 'ToLate - Bangladesh Property Marketplace',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        routerConfig: AppRouter.router,
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [
-          Locale('bn', 'BD'), // Bangla (Bangladesh)
-          Locale('en', 'US'), // English
-        ],
+      child: Consumer<SettingsPreferencesService>(
+        builder: (context, settingsPrefs, _) => MaterialApp.router(
+          title: 'ToLate - Bangladesh Property Marketplace',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          routerConfig: AppRouter.router,
+          locale: settingsPrefs.locale,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('bn', 'BD'), // Bangla (Bangladesh)
+            Locale('en', 'US'), // English
+          ],
+        ),
       ),
     );
   }

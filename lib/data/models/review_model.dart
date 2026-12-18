@@ -74,9 +74,11 @@ class ReviewModel {
   final String authorUserId;
   final String authorDisplayName;
   final String? authorAvatarUrl;
+  final String? listingId;
   final String? buildingId;
   final String? unitId;
   final String? landlordUserId;
+  final bool isFormerTenant;
 
   // Separate dimensional ratings
   final double landlordRating;
@@ -98,9 +100,11 @@ class ReviewModel {
     required this.authorUserId,
     required this.authorDisplayName,
     this.authorAvatarUrl,
+    this.listingId,
     this.buildingId,
     this.unitId,
     this.landlordUserId,
+    this.isFormerTenant = false,
     required this.landlordRating,
     required this.propertyRating,
     required this.neighborhoodRating,
@@ -122,9 +126,11 @@ class ReviewModel {
         'authorUserId': authorUserId,
         'authorDisplayName': authorDisplayName,
         'authorAvatarUrl': authorAvatarUrl,
+        'listingId': listingId,
         'buildingId': buildingId,
         'unitId': unitId,
         'landlordUserId': landlordUserId,
+        'isFormerTenant': isFormerTenant,
         'landlordRating': landlordRating,
         'propertyRating': propertyRating,
         'neighborhoodRating': neighborhoodRating,
@@ -143,9 +149,11 @@ class ReviewModel {
         authorUserId: json['authorUserId'] as String,
         authorDisplayName: json['authorDisplayName'] as String,
         authorAvatarUrl: json['authorAvatarUrl'] as String?,
+        listingId: json['listingId'] as String?,
         buildingId: json['buildingId'] as String?,
         unitId: json['unitId'] as String?,
         landlordUserId: json['landlordUserId'] as String?,
+        isFormerTenant: json['isFormerTenant'] as bool? ?? false,
         landlordRating: (json['landlordRating'] as num).toDouble(),
         propertyRating: (json['propertyRating'] as num).toDouble(),
         neighborhoodRating: (json['neighborhoodRating'] as num).toDouble(),

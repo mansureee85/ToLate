@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/app_colors.dart';
+import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/validation/phone_validator.dart';
 import '../../../../core/widgets/app_text_field.dart';
 
@@ -18,8 +19,8 @@ class PhoneInputField extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppTextField(
       controller: controller,
-      label: 'মোবাইল নম্বর',
-      hint: '017XXXXXXXX বা 17XXXXXXXX',
+      label: context.tr('মোবাইল নম্বর', 'Mobile Number'),
+      hint: context.tr('017XXXXXXXX বা 17XXXXXXXX', '017XXXXXXXX or 17XXXXXXXX'),
       keyboardType: TextInputType.phone,
       onChanged: onChanged,
       prefix: Container(
@@ -34,10 +35,10 @@ class PhoneInputField extends StatelessWidget {
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
-          return 'মোবাইল নম্বর দেওয়া আবশ্যক';
+          return context.trRead('মোবাইল নম্বর দেওয়া আবশ্যক', 'Mobile number is required');
         }
         if (!PhoneValidator.isValidBdPhone(value)) {
-          return 'সঠিক ১১ বা ১০ ডিজিটের বাংলাদেশি নম্বর দিন';
+          return context.trRead('সঠিক ১১ বা ১০ ডিজিটের বাংলাদেশি নম্বর দিন', 'Enter a valid 10 or 11-digit BD mobile number');
         }
         return null;
       },

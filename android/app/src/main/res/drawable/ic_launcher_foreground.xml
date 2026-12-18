@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open-bottom rounded house outline -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42,74 L32,74 Q28,74 28,70 L28,49 Q28,46 31,44 L51,28 Q54,26 57,28 L77,44 Q80,46 80,49 L80,70 Q80,74 76,74 L66,74"/>
+    <!-- Coral-Amber Location Pin -->
+    <path
+        android:fillColor="#F26522"
+        android:pathData="M54,75 C48,66 40,58 40,51 A14,14 0 1,1 68,51 C68,58 60,66 54,75 Z"/>
+    <!-- Crisp White Keyhole inside Pin -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,46 A4.2,4.2 0 1,1 53.99,46 Z M51.8,52 L50.2,61 L57.8,61 L56.2,52 Z"/>
+</vector>

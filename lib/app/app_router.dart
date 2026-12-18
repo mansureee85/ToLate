@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../features/admin/presentation/admin_ai_settings_screen.dart';
 import '../features/admin/presentation/admin_audit_log_screen.dart';
 import '../features/admin/presentation/admin_dashboard_screen.dart';
 import '../features/admin/presentation/admin_listing_queue_screen.dart';
@@ -14,12 +15,23 @@ import '../features/auth/presentation/otp_verification_screen.dart';
 import '../features/auth/presentation/role_selection_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
 import '../features/feed/presentation/home_feed_screen.dart';
+import '../features/interactions/presentation/chat_screen.dart';
+import '../features/interactions/presentation/inbox_screen.dart';
 import '../features/interactions/presentation/inquiries_dashboard_screen.dart';
 import '../features/interactions/presentation/notifications_screen.dart';
+import '../features/interactions/presentation/rent_agreement_screen.dart';
+import '../features/interactions/presentation/rent_ledger_screen.dart';
 import '../features/interactions/presentation/viewing_requests_screen.dart';
 import '../features/profile/presentation/edit_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/profile/presentation/referral_screen.dart';
 import '../features/profile/presentation/settings_privacy_screen.dart';
+import '../features/profile/presentation/verify_phone_screen.dart';
+import '../features/services/presentation/kindergarten_hub_screen.dart';
+import '../features/services/presentation/shifting_services_screen.dart';
+import '../features/services/presentation/wifi_isp_hub_screen.dart';
+import '../features/properties/presentation/compare_properties_screen.dart';
+import '../features/properties/presentation/my_buildings_screen.dart';
 import '../features/properties/presentation/property_details_screen.dart';
 import '../features/properties/presentation/property_wizard_start_screen.dart';
 import '../features/search/presentation/saved_searches_screen.dart';
@@ -48,11 +60,23 @@ class AppRouter {
       ),
       GoRoute(
         path: RouteNames.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const OnboardingScreen(),
+          transitionDuration: const Duration(milliseconds: 420),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
       ),
       GoRoute(
         path: RouteNames.loginPhone,
-        builder: (context, state) => const LoginPhoneScreen(),
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const LoginPhoneScreen(),
+          transitionDuration: const Duration(milliseconds: 350),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
       ),
       GoRoute(
         path: RouteNames.otpVerify,
@@ -107,9 +131,49 @@ class AppRouter {
         ),
       ),
       GoRoute(
+        path: RouteNames.myBuildings,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const MyBuildingsScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.compareProperties,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ComparePropertiesScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.rentAgreement,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const RentAgreementScreen(),
+      ),
+      GoRoute(
         path: RouteNames.editProfile,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.verifyPhone,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const VerifyPhoneScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.referral,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ReferralScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.shiftingServices,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ShiftingServicesScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.kindergartenHub,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const KindergartenHubScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.wifiIspHub,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const WifiIspHubScreen(),
       ),
       GoRoute(
         path: RouteNames.settings,
@@ -130,6 +194,23 @@ class AppRouter {
         path: RouteNames.notifications,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.inbox,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const InboxScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.chat,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ChatScreen(
+          conversationId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.rentLedger,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const RentLedgerScreen(),
       ),
 
       // 4. Admin Web Panel
@@ -161,6 +242,10 @@ class AppRouter {
           GoRoute(
             path: RouteNames.adminLocations,
             builder: (context, state) => const AdminLocationManagerScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.adminAiSettings,
+            builder: (context, state) => const AdminAiSettingsScreen(),
           ),
           GoRoute(
             path: RouteNames.adminAudit,

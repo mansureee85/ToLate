@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
+import '../localization/app_localizations.dart';
 import 'app_button.dart';
 
 /// Reusable error state display with optional retry action.
@@ -7,14 +8,14 @@ class AppErrorView extends StatelessWidget {
   final String message;
   final String? title;
   final VoidCallback? onRetry;
-  final String retryLabel;
+  final String? retryLabel;
 
   const AppErrorView({
     super.key,
     required this.message,
     this.title,
     this.onRetry,
-    this.retryLabel = 'পুনরায় চেষ্টা করুন',
+    this.retryLabel,
   });
 
   @override
@@ -55,7 +56,7 @@ class AppErrorView extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: 20),
               AppButton(
-                label: retryLabel,
+                label: retryLabel ?? context.tr('পুনরায় চেষ্টা করুন', 'Try Again'),
                 icon: Icons.refresh_rounded,
                 onPressed: onRetry,
               ),

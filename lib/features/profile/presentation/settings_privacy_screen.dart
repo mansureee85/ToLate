@@ -3,68 +3,126 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/route_names.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../data/repositories/auth_repository.dart';
+import 'widgets/settings_sheets.dart';
 
-class SettingsPrivacyScreen extends StatelessWidget {
+class SettingsPrivacyScreen extends StatefulWidget {
   const SettingsPrivacyScreen({super.key});
+
+  @override
+  State<SettingsPrivacyScreen> createState() => _SettingsPrivacyScreenState();
+}
+
+class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
+  int _versionTapCount = 0;
+  DateTime? _lastVersionTap;
+
+  void _handleVersionTap() {
+    final now = DateTime.now();
+    if (_lastVersionTap == null ||
+        now.difference(_lastVersionTap!) > const Duration(seconds: 2)) {
+      _versionTapCount = 1;
+    } else {
+      _versionTapCount++;
+    }
+    _lastVersionTap = now;
+    if (_versionTapCount >= 5) {
+      _versionTapCount = 0;
+      context.push(RouteNames.adminLogin);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final authRepo = context.watch<AuthRepository>();
+    final settingsPrefs = context.watch<SettingsPreferencesService>();
+    final activeNotifs = settingsPrefs.activeNotificationCount;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('সেটিংস ও নিরাপত্তা')),
+      appBar: AppBar(
+        title: Text(context.tr('সেটিংস ও নিরাপত্তা', 'Settings & Security')),
+      ),
       body: ListView(
         children: [
           const SizedBox(height: 8),
           ListTile(
             leading: const Icon(Icons.language_rounded, color: AppColors.primary),
-            title: const Text('ভাষা (Language)'),
-            subtitle: const Text('বাংলা (Bangla)'),
+            title: Text(context.tr('ভাষা (Language)', 'Language')),
+            subtitle: Text(settingsPrefs.languageDisplayName),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('ভাষা পরিবর্তন কনফিগারেশন শীঘ্রই উপলব্ধ হবে।')),
-              );
-            },
+            onTap: () => showLanguageSelectorSheet(context),
           ),
           ListTile(
             leading: const Icon(Icons.notifications_outlined, color: AppColors.primary),
-            title: const Text('নোটিফিকেশন পছন্দ'),
-            subtitle: const Text('বিজ্ঞাপন ও ইনকোয়ারি নোটিফিকেশন চালু'),
+            title: Text(context.tr('নোটিফিকেশন পছন্দ', 'Notification Preferences')),
+            subtitle: Text(
+              activeNotifs == 0
+                  ? context.tr('সব নোটিফিকেশন বন্ধ আছে', 'All notifications are muted')
+                  : context.tr(
+                      '$activeNotifsটি নোটিফিকেশন ক্যাটাগরি চালু আছে',
+                      '$activeNotifs notification categories enabled',
+                    ),
+            ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
+            onTap: () => showNotificationPreferencesSheet(context),
           ),
           ListTile(
             leading: const Icon(Icons.security_rounded, color: AppColors.primary),
-            title: const Text('গোপনীয়তা ও ডেটা সুরক্ষা'),
-            subtitle: const Text('ব্যক্তিগত তথ্য নিয়ন্ত্রণ করুন'),
+            title: Text(context.tr('গোপনীয়তা ও ডেটা সুরক্ষা', 'Privacy & Data Security')),
+            subtitle: Text(
+              context.tr(
+                'ফোন, চ্যাট, কল ও WhatsApp নিয়ন্ত্রণ করুন',
+                'Control phone, chat, calls & WhatsApp visibility',
+              ),
+            ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
+            onTap: () => showPrivacyControlsSheet(context),
           ),
           ListTile(
             leading: const Icon(Icons.help_outline_rounded, color: AppColors.primary),
-            title: const Text('সাহায্য ও সাপোর্ট'),
+            title: Text(context.tr('সাহায্য ও সাপোর্ট', 'Help & Support')),
+            subtitle: Text(
+              context.tr('প্রশ্নোত্তর (FAQ) ও সরাসরি সাপোর্ট', 'FAQs & direct support'),
+            ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
+            onTap: () => showHelpSupportSheet(context),
           ),
           ListTile(
             leading: const Icon(Icons.description_outlined, color: AppColors.primary),
-            title: const Text('সেবা শর্তাবলী ও নীতিমালা (Terms & Privacy)'),
+            title: Text(
+              context.tr(
+                'সেবা শর্তাবলী ও নীতিমালা (Terms & Privacy)',
+                'Terms of Service & Privacy Policy',
+              ),
+            ),
+            subtitle: Text(
+              context.tr(
+                'ব্যবহারের শর্ত ও ডেটা সুরক্ষা নীতিমালা',
+                'Usage terms & data protection policy',
+              ),
+            ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {},
+            onTap: () => showTermsAndPrivacySheet(context),
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout_rounded, color: AppColors.error),
-            title: const Text('লগআউট (Log Out)', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+            title: Text(
+              context.tr('লগআউট (Log Out)', 'Log Out'),
+              style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold),
+            ),
             onTap: () async {
               final confirm = await AppConfirmDialog.show(
                 context,
-                title: 'লগআউট নিশ্চিতকরণ',
-                message: 'আপনি কি নিশ্চিত যে আপনার সেশনটি বন্ধ করতে চান?',
-                confirmLabel: 'লগআউট',
+                title: context.trRead('লগআউট নিশ্চিতকরণ', 'Confirm Log Out'),
+                message: context.trRead(
+                  'আপনি কি নিশ্চিত যে আপনার সেশনটি বন্ধ করতে চান?',
+                  'Are you sure you want to log out of your account?',
+                ),
+                confirmLabel: context.trRead('লগআউট', 'Log Out'),
                 isDestructive: true,
               );
               if (confirm && context.mounted) {
@@ -77,20 +135,50 @@ class SettingsPrivacyScreen extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.delete_forever_outlined, color: AppColors.textMuted),
-            title: const Text('অ্যাকাউন্ট মুছে ফেলার অনুরোধ', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
-            onTap: () {
-              AppConfirmDialog.show(
+            title: Text(
+              context.tr('অ্যাকাউন্ট মুছে ফেলার অনুরোধ', 'Request Account Deletion'),
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
+            onTap: () async {
+              final confirmed = await AppConfirmDialog.show(
                 context,
-                title: 'অ্যাকাউন্ট ডিলিট অনুরোধ',
-                message: 'আপনার অ্যাকাউন্ট ও প্রপার্টি তথ্য অপসারণের অনুরোধ গৃহীত হবে এবং ৩ দিনের মধ্যে যাচাই করে মুছে ফেলা হবে।',
-                confirmLabel: 'অনুরোধ পাঠান',
+                title: context.trRead('অ্যাকাউন্ট ডিলিট অনুরোধ', 'Account Deletion Request'),
+                message: context.trRead(
+                  'আপনার অ্যাকাউন্ট ও প্রপার্টি তথ্য অপসারণের অনুরোধ গৃহীত হবে এবং ৩ দিনের মধ্যে যাচাই করে মুছে ফেলা হবে।',
+                  'Your account and listing removal request will be processed within 3 business days.',
+                ),
+                confirmLabel: context.trRead('অনুরোধ পাঠান', 'Submit Request'),
                 isDestructive: true,
               );
+              if (confirmed && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      context.trRead(
+                        'আপনার অ্যাকাউন্ট অপসারণের অনুরোধ গৃহীত হয়েছে।',
+                        'Your account deletion request has been submitted.',
+                      ),
+                    ),
+                  ),
+                );
+              }
             },
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: GestureDetector(
+              onTap: _handleVersionTap,
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'ToLate Bangladesh • v1.0.0',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 }
-

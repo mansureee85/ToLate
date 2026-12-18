@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/widgets/app_button.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -42,12 +43,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn = context.isEnglish;
     return Scaffold(
       appBar: AppBar(
         actions: [
           TextButton(
             onPressed: () => context.go(RouteNames.home),
-            child: const Text('এড়িয়ে যান (Skip)'),
+            child: Text(context.tr('এড়িয়ে যান', 'Skip')),
           ),
         ],
       ),
@@ -61,38 +63,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPageChanged: (index) => setState(() => _currentPage = index),
                 itemBuilder: (context, index) {
                   final page = _pages[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(28),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            shape: BoxShape.circle,
+                  return Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primaryLight,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              page['icon'] as IconData,
+                              size: 64,
+                              color: AppColors.primary,
+                            ),
                           ),
-                          child: Icon(
-                            page['icon'] as IconData,
-                            size: 72,
-                            color: AppColors.primary,
+                          const SizedBox(height: 28),
+                          Text(
+                            (isEn ? page['titleEn'] : page['titleBn']) as String,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.headingLarge,
                           ),
-                        ),
-                        const SizedBox(height: 36),
-                        Text(
-                          page['titleBn'] as String,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.headingLarge,
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          page['descBn'] as String,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.bodyLarge.copyWith(
-                            color: AppColors.textSecondary,
+                          const SizedBox(height: 12),
+                          Text(
+                            (isEn ? page['descEn'] : page['descBn']) as String,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -124,8 +129,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: double.infinity,
                 child: AppButton(
                   label: _currentPage == _pages.length - 1
-                      ? 'শুরু করুন (Get Started)'
-                      : 'পরবর্তী (Next)',
+                      ? context.tr('শুরু করুন', 'Get Started')
+                      : context.tr('পরবর্তী', 'Next'),
                   onPressed: () {
                     if (_currentPage < _pages.length - 1) {
                       _pageController.nextPage(

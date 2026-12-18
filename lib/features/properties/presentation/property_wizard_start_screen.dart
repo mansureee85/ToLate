@@ -6,13 +6,23 @@ import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
 import '../../../core/errors/error_mapper.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/media/app_image_helper.dart';
+import '../../../core/media/media_picker.dart';
+import '../../../core/services/ai_config_service.dart';
+import '../../../core/services/listing_media_service.dart';
+import '../../../core/services/maps_link_helper.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/area_autocomplete_field.dart';
+import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/location_models.dart';
 import '../../../data/models/property_listing_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/location_repository.dart';
 import '../../../data/repositories/property_repository.dart';
+import 'widgets/quick_rent_from_building_sheet.dart';
 
 /// Full interactive question-based listing wizard.
 class PropertyWizardStartScreen extends StatefulWidget {
@@ -41,6 +51,7 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
   String? _areaName;
   final TextEditingController _customAreaController = TextEditingController();
   final TextEditingController _addressDetailController = TextEditingController();
+  final TextEditingController _googleMapsUrlController = TextEditingController();
 
   // Step 3: Specs & Price
   final TextEditingController _priceController = TextEditingController();
@@ -53,11 +64,27 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
   int _floorNumber = 3;
   int _totalBuildingFloors = 6;
   bool _isNegotiable = false;
+  String _tenantPreference = 'যেকোনো';
+  String _availableFromMonth = 'তাৎক্ষণিক';
+  String _gasType = 'লাইন গ্যাস';
+  String _messResidentType = 'ছাত্র / পুরুষ মেস';
+  String _messRoomType = '২ সিটের রুম';
+  int _availableSeats = 1;
+  String _mealSystem = 'মিল সিস্টেম আছে (খাবার বিল আলাদা)';
+  String _utilityBilling = 'বিদ্যুৎ/WiFi/বুয়া বিল আলাদা';
+  final Set<String> _messAmenities = {
+    'হাই-স্পিড WiFi',
+    'বিশুদ্ধ ফিল্টার পানি',
+    'খাবার রান্নার বুয়া',
+  };
+  final TextEditingController _contactPhoneController = TextEditingController();
   final Set<String> _amenities = {'লিফট', 'জেনারেটর', 'গ্যাস লাইন'};
 
-  // Step 4: Media (Photos & Walkthrough Video)
+  // Step 4: Media (Real Camera/Gallery Photos & Walkthrough Video)
+  final MediaPicker _mediaPicker = getPlatformMediaPicker();
   final List<String> _photoUrls = [];
   String? _videoUrl;
+  bool _isUploadingMedia = false;
 
   // Step 5: Description with voice input
   final TextEditingController _titleController = TextEditingController();
@@ -68,7 +95,34 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
   @override
   void initState() {
     super.initState();
-    _photoUrls.add('https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800');
+  }
+
+  Future<void> _dictateIntoController(
+    TextEditingController controller, {
+    required String title,
+    required String fieldHint,
+    String exampleHint = 'বাংলা বা ইংরেজিতে স্পষ্টভাবে বলুন...',
+    List<String> samplePhrases = const [],
+    bool appendWithSpace = true,
+  }) async {
+    final text = await VoiceInputSheet.dictateText(
+      context,
+      title: title,
+      exampleHint: exampleHint,
+      fieldHint: fieldHint,
+      samplePhrases: samplePhrases,
+    );
+    if (text == null || text.isEmpty || !mounted) return;
+    setState(() {
+      if (appendWithSpace && controller.text.trim().isNotEmpty) {
+        controller.text = '${controller.text.trim()} $text';
+      } else {
+        controller.text = text;
+      }
+      controller.selection = TextSelection.fromPosition(
+        TextPosition(offset: controller.text.length),
+      );
+    });
   }
 
   void _generateDefaultTitleAndDescription() {
@@ -121,18 +175,30 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
         );
       }
 
-      // 1. Create Building profile
+      // 1. Create Building profile (saved for 1-click future floor/room rentals!)
+      final mapsInput = _googleMapsUrlController.text.trim();
+      final parsedCoords = MapsLinkHelper.parseLatLng(mapsInput);
       final building = await propertyRepo.createBuilding(
         ownerUserId: user.id,
-        buildingName: 'রেসিডেন্সিয়াল ভবন',
+        buildingName: _titleController.text.trim().isNotEmpty
+            ? _titleController.text.trim()
+            : 'রেসিডেন্সিয়াল ভবন',
         division: _division?.nameBn ?? 'ঢাকা',
         district: _district?.nameBn ?? 'ঢাকা',
         upazilaThana: _upazila?.nameBn ?? 'মিরপুর',
         unionWard: _unionWard?.nameBn,
         area: effectiveArea,
         addressText: _addressDetailController.text.trim(),
+        latitude: parsedCoords?.latitude,
+        longitude: parsedCoords?.longitude,
+        googleMapsUrl: mapsInput.isNotEmpty ? mapsInput : null,
+        contactPhone: _contactPhoneController.text.trim().isNotEmpty
+            ? _contactPhoneController.text.trim()
+            : user.phoneNumber,
+        gasType: _intent.isMess ? null : _gasType,
         totalFloors: _totalBuildingFloors,
-        commonAmenities: _amenities.toList(),
+        buildingType: _intent.isMess ? 'ছাত্র / ছাত্রী মেস / হোস্টেল' : 'ফ্ল্যাট / আবাসিক ভবন',
+        commonAmenities: _intent.isMess ? _messAmenities.toList() : _amenities.toList(),
         photoUrls: _photoUrls,
       );
 
@@ -162,6 +228,8 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
         buildingId: building.id,
         unitId: unit.id,
         ownerUserId: user.id,
+        ownerDisplayName: user.displayName,
+        ownerPhotoUrl: user.profilePhotoUrl,
         propertyIntent: _intent,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -171,17 +239,33 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
         unionWard: building.unionWard,
         area: building.area,
         addressText: building.addressText,
+        latitude: parsedCoords?.latitude,
+        longitude: parsedCoords?.longitude,
+        googleMapsUrl: mapsInput.isNotEmpty ? mapsInput : null,
         price: double.tryParse(_priceController.text.trim()) ?? 0.0,
         advanceDeposit: double.tryParse(_advanceController.text.trim()),
         serviceCharge: double.tryParse(_serviceChargeController.text.trim()),
         isPriceNegotiable: _isNegotiable,
-        bedrooms: _bedrooms,
-        bathrooms: _bathrooms,
-        balconies: _balconies,
-        areaSqFt: double.tryParse(_sizeController.text.trim()) ?? 1000.0,
+        bedrooms: _intent.isMess ? 0 : _bedrooms,
+        bathrooms: _intent.isMess ? 0 : _bathrooms,
+        balconies: _intent.isMess ? 0 : _balconies,
+        areaSqFt: _intent.isMess ? 0.0 : (double.tryParse(_sizeController.text.trim()) ?? 1000.0),
         floorNumber: _floorNumber,
         totalBuildingFloors: _totalBuildingFloors,
-        amenities: _amenities.toList(),
+        tenantPreference: _intent.isMess
+            ? _messResidentType
+            : (_intent.isRental ? _tenantPreference : null),
+        availableFromMonth: _intent.isRental ? _availableFromMonth : null,
+        gasType: _intent.isMess ? null : (_intent.isRental ? _gasType : null),
+        contactPhone: _contactPhoneController.text.trim().isNotEmpty
+            ? _contactPhoneController.text.trim()
+            : user.phoneNumber,
+        isDirectOwner: _isOwner,
+        messRoomType: _intent.isMess ? _messRoomType : null,
+        availableSeats: _intent.isMess ? _availableSeats : null,
+        mealSystem: _intent.isMess ? _mealSystem : null,
+        utilityBilling: _intent.isMess ? _utilityBilling : null,
+        amenities: _intent.isMess ? _messAmenities.toList() : _amenities.toList(),
         photoUrls: _photoUrls,
         videoUrl: _videoUrl,
         status: ListingStatus.published, // Published in database
@@ -216,10 +300,12 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     _agentAgencyController.dispose();
     _customAreaController.dispose();
     _addressDetailController.dispose();
+    _googleMapsUrlController.dispose();
     _priceController.dispose();
     _advanceController.dispose();
     _serviceChargeController.dispose();
     _sizeController.dispose();
+    _contactPhoneController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -263,44 +349,51 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                 child: Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
               ),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: Row(
-                children: [
-                  if (_step > 0) ...[
+            if (MediaQuery.of(context).viewInsets.bottom == 0)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    if (_step > 0) ...[
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: AppButton(
+                            label: 'পূর্ববর্তী',
+                            isOutlined: true,
+                            onPressed: () => setState(() => _step--),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
-                      child: AppButton(
-                        label: 'পূর্ববর্তী',
-                        isOutlined: true,
-                        onPressed: () => setState(() => _step--),
+                      flex: 2,
+                      child: SizedBox(
+                        height: 48,
+                        child: AppButton(
+                          label: _step == 5 ? 'বিজ্ঞাপন প্রকাশ করুন' : 'পরবর্তী ধাপ',
+                          isLoading: _isSubmitting,
+                          onPressed: () {
+                            if (_step < 5) {
+                              if (_step == 4) {
+                                _generateDefaultTitleAndDescription();
+                              }
+                              setState(() => _step++);
+                            } else {
+                              _submitListing();
+                            }
+                          },
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
                   ],
-                  Expanded(
-                    flex: 2,
-                    child: AppButton(
-                      label: _step == 5 ? 'বিজ্ঞাপন প্রকাশ করুন' : 'পরবর্তী ধাপ',
-                      isLoading: _isSubmitting,
-                      onPressed: () {
-                        if (_step < 5) {
-                          if (_step == 4) {
-                            _generateDefaultTitleAndDescription();
-                          }
-                          setState(() => _step++);
-                        } else {
-                          _submitListing();
-                        }
-                      },
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -345,13 +438,18 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     }
   }
 
-  // STEP 0: Category
+  // STEP 0: Category (with 1-line Bangla definitions + 1-click Quick Rent from Saved Buildings)
   Widget _step0Category() {
+    final user = context.watch<AuthRepository>().currentUser;
+    final myBuildings = user != null
+        ? context.watch<PropertyRepository>().getBuildingsForOwner(user.id)
+        : const [];
     final intents = [
       PropertyIntent.flatRent,
       PropertyIntent.houseRent,
-      PropertyIntent.roomRent,
+      PropertyIntent.messSeat,
       PropertyIntent.sublet,
+      PropertyIntent.roomRent,
       PropertyIntent.flatSale,
       PropertyIntent.houseSale,
       PropertyIntent.landSale,
@@ -362,12 +460,75 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('আপনি কী বিজ্ঞাপন দিতে চান?', style: AppTextStyles.headingMedium),
+        // 1-Click Quick Rent Banner for Landlords / Mess Owners
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.flash_on_rounded, color: AppColors.accent, size: 20),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'ভবন / মেস একবার সেভ করে ৫ সেকেন্ডে ফ্লোর বা রুম ভাড়া দিন',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (myBuildings.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ...myBuildings.take(3).map((b) => ActionChip(
+                          avatar: const Icon(Icons.apartment_rounded, size: 15, color: AppColors.primary),
+                          backgroundColor: Colors.white,
+                          label: Text(
+                            '${b.buildingName ?? b.area} (${b.totalFloors} তলা)',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                          ),
+                          onPressed: () => QuickRentFromBuildingSheet.show(context, b),
+                        )),
+                    ActionChip(
+                      avatar: const Icon(Icons.settings_outlined, size: 15),
+                      label: const Text('সব ভবন', style: TextStyle(fontSize: 11.5)),
+                      onPressed: () => context.push(RouteNames.myBuildings),
+                    ),
+                  ],
+                )
+              else
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add_home_work_outlined, size: 17),
+                  label: const Text('আমার ভবন / মেস একবারে সেটআপ করুন'),
+                  onPressed: () => context.push(RouteNames.myBuildings),
+                ),
+            ],
+          ),
+        ),
+        Text(
+          context.tr('আপনি কী বিজ্ঞাপন দিতে চান?', 'What would you like to post?'),
+          style: AppTextStyles.headingMedium,
+        ),
         const SizedBox(height: 8),
-        Text('সঠিক ক্যাটাগরি বেছে নিন:', style: AppTextStyles.bodyMedium),
+        Text(
+          context.tr('সঠিক ক্যাটাগরি বেছে নিন:', 'Select the right category:'),
+          style: AppTextStyles.bodyMedium,
+        ),
         const SizedBox(height: 16),
         ...intents.map((intent) {
           final isSel = _intent == intent;
+          final isEn = context.isEnglish;
           return Container(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
@@ -375,8 +536,21 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                 borderRadius: BorderRadius.circular(10),
                 side: BorderSide(color: isSel ? AppColors.primary : AppColors.border),
               ),
-              tileColor: isSel ? AppColors.primaryLight.withOpacity(0.3) : AppColors.surface,
-              title: Text(intent.displayNameBn, style: TextStyle(fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
+              tileColor: isSel ? AppColors.primaryLight.withValues(alpha: 0.3) : AppColors.surface,
+              title: Text(
+                intent.displayName(isEn),
+                style: TextStyle(
+                  fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
+                  fontSize: 14.5,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  intent.shortDefinition(isEn),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                ),
+              ),
               trailing: isSel ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
               onTap: () => setState(() => _intent = intent),
             ),
@@ -426,72 +600,108 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     final districts = _division != null ? locRepo.getDistrictsForDivision(_division!.id) : <LocationDistrict>[];
     final upazilas = _district != null ? locRepo.getUpazilasForDistrict(_district!.id) : <LocationUpazilaThana>[];
     final unionWards = _upazila != null ? locRepo.getUnionsAndWardsForUpazila(_upazila!.id) : <LocationUnionWard>[];
-    final areas = _upazila != null ? locRepo.getAreasForUpazila(_upazila!.id) : <CanonicalArea>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('প্রপার্টির সঠিক লোকেশন নির্ধারণ করুন', style: AppTextStyles.headingMedium),
         const SizedBox(height: 16),
-        DropdownButtonFormField<LocationDivision>(
-          value: _division,
-          decoration: const InputDecoration(labelText: 'বিভাগ'),
-          items: locRepo.divisions.map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn))).toList(),
-          onChanged: (d) => setState(() {
-            _division = d;
-            _district = null;
-            _upazila = null;
-            _unionWard = null;
-            _areaName = null;
-          }),
-        ),
-        const SizedBox(height: 12),
-        if (_division != null)
-          DropdownButtonFormField<LocationDistrict>(
-            value: districts.contains(_district) ? _district : null,
-            decoration: const InputDecoration(labelText: 'জেলা'),
-            items: districts.map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn))).toList(),
+        AppLabeledField(
+          label: 'বিভাগ',
+          child: DropdownButtonFormField<LocationDivision>(
+            isExpanded: true,
+            value: _division,
+            decoration: AppLabeledField.decoration(hint: 'বিভাগ নির্বাচন করুন'),
+            items: locRepo.divisions.map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn))).toList(),
             onChanged: (d) => setState(() {
-              _district = d;
+              _division = d;
+              _district = null;
               _upazila = null;
               _unionWard = null;
               _areaName = null;
             }),
           ),
+        ),
+        const SizedBox(height: 12),
+        if (_division != null)
+          AppLabeledField(
+            label: 'জেলা / মহানগর (সিটি)',
+            child: DropdownButtonFormField<LocationDistrict>(
+              isExpanded: true,
+              value: districts.contains(_district) ? _district : null,
+              decoration: AppLabeledField.decoration(hint: 'জেলা / মহানগর নির্বাচন করুন'),
+              items: districts.map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn))).toList(),
+              onChanged: (d) => setState(() {
+                _district = d;
+                _upazila = null;
+                _unionWard = null;
+                _areaName = null;
+              }),
+            ),
+          ),
         const SizedBox(height: 12),
         if (_district != null)
-          DropdownButtonFormField<LocationUpazilaThana>(
-            value: upazilas.contains(_upazila) ? _upazila : null,
-            decoration: const InputDecoration(labelText: 'থানা / উপজেলা'),
-            items: upazilas.map((u) => DropdownMenuItem(value: u, child: Text(u.nameBn))).toList(),
-            onChanged: (u) => setState(() {
-              _upazila = u;
-              _unionWard = null;
-              _areaName = null;
-            }),
+          AppLabeledField(
+            label: 'থানা / উপজেলা',
+            child: DropdownButtonFormField<LocationUpazilaThana>(
+              isExpanded: true,
+              value: upazilas.contains(_upazila) ? _upazila : null,
+              decoration: AppLabeledField.decoration(hint: 'থানা / উপজেলা নির্বাচন করুন'),
+              items: upazilas.map((u) => DropdownMenuItem(value: u, child: Text(u.nameBn))).toList(),
+              onChanged: (u) => setState(() {
+                _upazila = u;
+                _unionWard = null;
+                _areaName = null;
+              }),
+            ),
           ),
         const SizedBox(height: 12),
         if (_upazila != null) ...[
-          DropdownButtonFormField<LocationUnionWard>(
-            value: unionWards.contains(_unionWard) ? _unionWard : null,
-            decoration: const InputDecoration(labelText: 'ইউনিয়ন / ওয়ার্ড'),
-            items: unionWards.map((uw) => DropdownMenuItem(value: uw, child: Text('${uw.nameBn} (${uw.type == LocalityType.union ? "ইউনিয়ন" : "ওয়ার্ড"})'))).toList(),
-            onChanged: (uw) => setState(() => _unionWard = uw),
+          AppLabeledField(
+            label: 'ইউনিয়ন / ওয়ার্ড',
+            child: DropdownButtonFormField<LocationUnionWard>(
+              isExpanded: true,
+              value: unionWards.contains(_unionWard) ? _unionWard : null,
+              decoration: AppLabeledField.decoration(hint: 'ইউনিয়ন / ওয়ার্ড নির্বাচন করুন'),
+              items: unionWards.map((uw) => DropdownMenuItem(value: uw, child: Text('${uw.nameBn} (${uw.type == LocalityType.union ? "ইউনিয়ন" : "ওয়ার্ড"})'))).toList(),
+              onChanged: (uw) => setState(() => _unionWard = uw),
+            ),
           ),
           const SizedBox(height: 12),
-          if (areas.isNotEmpty) ...[
-            DropdownButtonFormField<String>(
-              value: areas.any((a) => a.nameBn == _areaName) ? _areaName : null,
-              decoration: const InputDecoration(labelText: 'এরিয়া / এলাকা'),
-              items: areas.map((a) => DropdownMenuItem(value: a.nameBn, child: Text(a.nameBn))).toList(),
-              onChanged: (a) => setState(() => _areaName = a),
-            ),
-            const SizedBox(height: 12),
-          ],
-          AppTextField(
+          AreaAutocompleteField(
             controller: _customAreaController,
-            label: 'রাস্তা / সেক্টর / নির্দিষ্ট এলাকার নাম',
-            hint: 'যেমন: রোড ১০/এ, সেক্টর ৪ বা মহল্লা',
+            label: 'এলাকা / মহল্লা / রাস্তার নাম (সাজেশনসহ)',
+            hint: 'এক অক্ষর লিখুন বা তালিকা থেকে বেছে নিন (যেমন: কোর্ট স্টেশন, সাহেব বাজার)',
+            districtId: _district?.id,
+            upazilaId: _upazila?.id,
+            unionWardId: _unionWard?.id,
+            onAreaSelected: (val) => setState(() => _areaName = val),
+            onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+                ? () async {
+                    await _dictateIntoController(
+                      _customAreaController,
+                      title: 'রাস্তা বা এলাকার নাম বলুন',
+                      exampleHint: 'রাস্তা, সেক্টর, ব্লক বা মহল্লার নাম স্পষ্টভাবে বলুন',
+                      fieldHint: 'Bangladesh street, road, sector or neighborhood name',
+                      samplePhrases: const [
+                        'কোর্ট স্টেশন, রাজশাহী',
+                        'রোড ১০/এ, ধানমন্ডি',
+                        'সেক্টর ৪, উত্তরা',
+                      ],
+                      appendWithSpace: false,
+                    );
+                    if (mounted && _customAreaController.text.trim().isNotEmpty) {
+                      final spoken = _customAreaController.text.trim();
+                      setState(() => _areaName = spoken);
+                      context.read<LocationRepository>().learnAndSaveArea(
+                        areaName: spoken,
+                        districtId: _district?.id,
+                        upazilaThanaId: _upazila?.id,
+                        unionWardId: _unionWard?.id,
+                      );
+                    }
+                  }
+                : null,
           ),
           const SizedBox(height: 12),
           AppTextField(
@@ -499,14 +709,57 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
             label: 'বিস্তারিত ঠিকানা (বাড়ি/প্লট নম্বর)',
             hint: 'বাড়ি # ১২, হোল্ডিং # ৩',
             helperText: 'গোপনীয়তার স্বার্থে সঠিক ফ্ল্যাট ও বাড়ি নম্বর সর্বসাধারণের কাছে গোপন রাখা হবে।',
+            onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+                ? () => _dictateIntoController(
+                      _addressDetailController,
+                      title: 'বিস্তারিত ঠিকানা বলুন',
+                      exampleHint: 'বাড়ি, হোল্ডিং, প্লট বা ফ্ল্যাট নম্বর বলুন',
+                      fieldHint: 'House or holding address in Bangladesh',
+                      samplePhrases: const [
+                        'বাড়ি ১২, রোড ৫, ফ্ল্যাট ৩বি',
+                        'হোল্ডিং ২৪, পূর্ব কাজীপাড়া',
+                      ],
+                      appendWithSpace: false,
+                    )
+                : null,
+          ),
+          const SizedBox(height: 12),
+          AppTextField(
+            controller: _googleMapsUrlController,
+            label: 'গুগল ম্যাপ লোকেশন শেয়ার লিংক (ঐচ্ছিক)',
+            hint: 'https://maps.app.goo.gl/... অথবা 24.3745, 88.6042',
+            helperText: 'Google Maps অ্যাপ থেকে লোকেশন Share → Copy link করে এখানে পেস্ট করুন।',
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.location_searching_rounded, size: 18),
+              label: const Text('গুগল ম্যাপ খুলুন (পিন দেখে লিংক কপি করুন)'),
+              onPressed: () {
+                final query = [
+                  _customAreaController.text.trim(),
+                  _upazila?.nameBn ?? '',
+                  _district?.nameBn ?? '',
+                  'Bangladesh',
+                ].where((s) => s.isNotEmpty).join(', ');
+                MapsLinkHelper.openGoogleMaps(
+                  googleMapsUrl: _googleMapsUrlController.text.trim(),
+                  fallbackQuery: query,
+                );
+              },
+            ),
           ),
         ],
       ],
     );
   }
 
-  // STEP 3: Specs & Price
+  // STEP 3: Specs & Price (Dedicated Mess/Hostel Form vs Standard Flat/House Form)
   Widget _step3SpecsAndPrice() {
+    if (_intent.isMess) {
+      return _step3MessHostelSpecs();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -604,58 +857,554 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('ফ্ল্যাটটি কোন তলায়:', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Expanded(
+              child: Text('ভবনটি মোট কত তলা:', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
             Row(
               children: [
                 IconButton(
                   icon: const Icon(Icons.remove_circle_outline),
                   onPressed: () {
-                    if (_floorNumber > 1) setState(() => _floorNumber--);
+                    if (_totalBuildingFloors > 1) {
+                      setState(() {
+                        _totalBuildingFloors--;
+                        if (_floorNumber > _totalBuildingFloors) {
+                          _floorNumber = _totalBuildingFloors;
+                        }
+                      });
+                    }
                   },
                 ),
-                Text('$_floorNumber তলা', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('$_totalBuildingFloors তলা', style: const TextStyle(fontWeight: FontWeight.bold)),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () => setState(() => _floorNumber++),
+                  onPressed: () {
+                    if (_totalBuildingFloors < 25) {
+                      setState(() => _totalBuildingFloors++);
+                    }
+                  },
                 ),
               ],
             ),
           ],
         ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Expanded(
+              child: Text('বাসা / ফ্ল্যাট কোন তলায়:', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    if (_floorNumber > 0) setState(() => _floorNumber--);
+                  },
+                ),
+                Text(
+                  _floorNumber == 0 ? 'নিচতলা' : '$_floorNumber তলা',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () {
+                    if (_floorNumber < _totalBuildingFloors) {
+                      setState(() => _floorNumber++);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+        if (_intent.isRental) ...[
+          const SizedBox(height: 14),
+          AppLabeledField(
+            label: 'কাদের জন্য ভাড়া (ভাড়াটিয়ার ধরন)',
+            child: DropdownButtonFormField<String>(
+              isExpanded: true,
+              value: _tenantPreference,
+              decoration: AppLabeledField.decoration(),
+              items: const ['যেকোনো', 'ফ্যামিলি', 'ব্যাচেলর', 'ছাত্রী / কর্মজীবী নারী', 'অফিস / কমার্শিয়াল']
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: (v) => setState(() => _tenantPreference = v ?? 'যেকোনো'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppLabeledField(
+                  label: 'কোন মাস থেকে খালি',
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: _availableFromMonth,
+                    decoration: AppLabeledField.decoration(),
+                    items: const [
+                      'তাৎক্ষণিক',
+                      'জানুয়ারি',
+                      'ফেব্রুয়ারি',
+                      'মার্চ',
+                      'এপ্রিল',
+                      'মে',
+                      'জুন',
+                      'জুলাই',
+                      'আগস্ট',
+                      'সেপ্টেম্বর',
+                      'অক্টোবর',
+                      'নভেম্বর',
+                      'ডিসেম্বর',
+                    ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                    onChanged: (v) => setState(() => _availableFromMonth = v ?? 'তাৎক্ষণিক'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AppLabeledField(
+                  label: 'গ্যাস ব্যবস্থা',
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: _gasType,
+                    decoration: AppLabeledField.decoration(),
+                    items: const ['লাইন গ্যাস', 'সিলিন্ডার গ্যাস', 'নেই']
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _gasType = v ?? 'লাইন গ্যাস'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+        AppTextField(
+          controller: _contactPhoneController,
+          label: 'সরাসরি কল / WhatsApp নম্বর (ঐচ্ছিক)',
+          hint: 'যেমন: 017XXXXXXXX',
+          keyboardType: TextInputType.phone,
+          helperText: 'দিলে আগ্রহীরা সরাসরি ১-ক্লিকে কল বা WhatsApp করতে পারবেন।',
+        ),
       ],
     );
   }
 
-  // STEP 4: Media
+  // Dedicated Step 3 for Mess / Hostel Seat ads
+  Widget _step3MessHostelSpecs() {
+    const allMessAmenities = [
+      'হাই-স্পিড WiFi',
+      'খাবার রান্নার বুয়া',
+      'বিশুদ্ধ ফিল্টার পানি',
+      'খাট ও পড়ার টেবিল',
+      'ফ্রিজ',
+      'আইপিএস / জেনারেটর',
+      'সিসিটিভি ও নিরাপত্তা',
+      'বাইক/সাইকেল পার্কিং',
+      'অ্যাটাচ বাথরুম',
+      'বারান্দা',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('মেস / হোস্টেল সিটের বিবরণ ও ভাড়া', style: AppTextStyles.headingMedium),
+        const SizedBox(height: 16),
+        AppTextField(
+          controller: _priceController,
+          label: 'প্রতি সিটের মাসিক ভাড়া (টাকা)',
+          hint: 'যেমন: ৩৫০০',
+          keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: 12),
+        AppTextField(
+          controller: _advanceController,
+          label: 'সিকিউরিটি / অগ্রিম জামানত (ঐচ্ছিক)',
+          hint: 'যেমন: ২০০০',
+          keyboardType: TextInputType.number,
+        ),
+        Row(
+          children: [
+            Checkbox(
+              value: _isNegotiable,
+              activeColor: AppColors.primary,
+              onChanged: (val) => setState(() => _isNegotiable = val ?? false),
+            ),
+            const Text('সিট ভাড়া আলোচনা সাপেক্ষ'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        AppLabeledField(
+          label: 'কাদের জন্য (মেস / হোস্টেলের ধরন)',
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: _messResidentType,
+            decoration: AppLabeledField.decoration(),
+            items: const [
+              'ছাত্র / পুরুষ মেস',
+              'ছাত্রী / মহিলা হোস্টেল',
+              'চাকরিজীবী পুরুষ',
+              'চাকরিজীবী নারী',
+            ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) => setState(() => _messResidentType = v ?? 'ছাত্র / পুরুষ মেস'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AppLabeledField(
+          label: 'রুমের ধরন',
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: _messRoomType,
+            decoration: AppLabeledField.decoration(),
+            items: const [
+              'সিঙ্গেল রুম (১ জন)',
+              '২ সিটের রুম',
+              '৩ সিটের রুম',
+              '৪+ সিটের রুম / ডরমিটরি',
+            ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) => setState(() => _messRoomType = v ?? '২ সিটের রুম'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('কতটি সিট খালি আছে:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    if (_availableSeats > 1) setState(() => _availableSeats--);
+                  },
+                ),
+                Text('$_availableSeats টি', style: const TextStyle(fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () => setState(() => _availableSeats++),
+                ),
+              ],
+            ),
+          ],
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Expanded(
+              child: Text('ভবনটি মোট কত তলা:', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    if (_totalBuildingFloors > 1) {
+                      setState(() {
+                        _totalBuildingFloors--;
+                        if (_floorNumber > _totalBuildingFloors) {
+                          _floorNumber = _totalBuildingFloors;
+                        }
+                      });
+                    }
+                  },
+                ),
+                Text('$_totalBuildingFloors তলা', style: const TextStyle(fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () {
+                    if (_totalBuildingFloors < 25) {
+                      setState(() => _totalBuildingFloors++);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Expanded(
+              child: Text('মেস রুমটি কোন তলায়:', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    if (_floorNumber > 0) setState(() => _floorNumber--);
+                  },
+                ),
+                Text(
+                  _floorNumber == 0 ? 'নিচতলা' : '$_floorNumber তলা',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () {
+                    if (_floorNumber < _totalBuildingFloors) {
+                      setState(() => _floorNumber++);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        AppLabeledField(
+          label: 'খাবার (মিল) ব্যবস্থা',
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: _mealSystem,
+            decoration: AppLabeledField.decoration(),
+            items: const [
+              'খাবার সহ (মিল ভাড়ার সাথে যুক্ত)',
+              'মিল সিস্টেম আছে (খাবার বিল আলাদা)',
+              'খাবার নেই (নিজস্ব ব্যবস্থা)',
+            ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) =>
+                setState(() => _mealSystem = v ?? 'মিল সিস্টেম আছে (খাবার বিল আলাদা)'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AppLabeledField(
+          label: 'অন্যান্য বিল (বিদ্যুৎ, গ্যাস, WiFi, বুয়া)',
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: _utilityBilling,
+            decoration: AppLabeledField.decoration(),
+            items: const [
+              'সব বিল ভাড়ার সাথে যুক্ত',
+              'বিদ্যুৎ/WiFi/বুয়া বিল আলাদা',
+            ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) =>
+                setState(() => _utilityBilling = v ?? 'বিদ্যুৎ/WiFi/বুয়া বিল আলাদা'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AppLabeledField(
+          label: 'কোন মাস থেকে খালি',
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: _availableFromMonth,
+            decoration: AppLabeledField.decoration(),
+            items: const [
+              'তাৎক্ষণিক',
+              'জানুয়ারি',
+              'ফেব্রুয়ারি',
+              'মার্চ',
+              'এপ্রিল',
+              'মে',
+              'জুন',
+              'জুলাই',
+              'আগস্ট',
+              'সেপ্টেম্বর',
+              'অক্টোবর',
+              'নভেম্বর',
+              'ডিসেম্বর',
+            ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            onChanged: (v) => setState(() => _availableFromMonth = v ?? 'তাৎক্ষণিক'),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'মেস / হোস্টেলের বিশেষ সুবিধাসমূহ:',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: allMessAmenities.map((item) {
+            final selected = _messAmenities.contains(item);
+            return FilterChip(
+              selected: selected,
+              selectedColor: AppColors.primaryLight,
+              label: Text(item, style: const TextStyle(fontSize: 12)),
+              onSelected: (v) {
+                setState(() {
+                  if (v) {
+                    _messAmenities.add(item);
+                  } else {
+                    _messAmenities.remove(item);
+                  }
+                });
+              },
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+        AppTextField(
+          controller: _contactPhoneController,
+          label: 'সরাসরি কল / WhatsApp নম্বর (ঐচ্ছিক)',
+          hint: 'যেমন: 017XXXXXXXX',
+          keyboardType: TextInputType.phone,
+          helperText: 'দিলে আগ্রহীরা সরাসরি ১-ক্লিকে কল বা WhatsApp করতে পারবেন।',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickAndUploadPhoto(MediaSourceType source) async {
+    final user = context.read<AuthRepository>().currentUser;
+    if (user == null) return;
+
+    setState(() => _isUploadingMedia = true);
+    try {
+      final picked = await _mediaPicker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        maxHeight: 960,
+        imageQuality: 78,
+      );
+      if (picked != null) {
+        final uploadedUrl = await ListingMediaService.uploadListingPhoto(
+          ownerUserId: user.id,
+          bytes: picked.bytes,
+          mimeType: picked.mimeType,
+        );
+        if (mounted) {
+          setState(() => _photoUrls.add(uploadedUrl));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ErrorMapper.mapToMessage(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingMedia = false);
+    }
+  }
+
+  void _showAddPhotoSourceSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('ছবি যুক্ত করুন', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded, color: AppColors.primary),
+              title: const Text('ক্যামেরা দিয়ে ছবি তুলুন'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndUploadPhoto(MediaSourceType.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded, color: AppColors.primary),
+              title: const Text('গ্যালারি থেকে ছবি বাছুন'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndUploadPhoto(MediaSourceType.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadVideo() async {
+    final user = context.read<AuthRepository>().currentUser;
+    if (user == null) return;
+
+    setState(() => _isUploadingMedia = true);
+    try {
+      final picked = await _mediaPicker.pickVideo(
+        source: MediaSourceType.gallery,
+        maxDuration: const Duration(minutes: 2),
+      );
+      if (picked != null) {
+        final uploadedUrl = await ListingMediaService.uploadListingVideo(
+          ownerUserId: user.id,
+          bytes: picked.bytes,
+          fallbackLocalPath: picked.path,
+          mimeType: picked.mimeType,
+        );
+        if (mounted) {
+          setState(() => _videoUrl = uploadedUrl);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ErrorMapper.mapToMessage(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingMedia = false);
+    }
+  }
+
+  // STEP 4: Media (Real Camera / Gallery Upload — Strictly Optional)
   Widget _step4Media() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('ছবি ও ভিডিও যুক্ত করুন', style: AppTextStyles.headingMedium),
+        Text('ছবি ও ভিডিও যুক্ত করুন (ঐচ্ছিক)', style: AppTextStyles.headingMedium),
         const SizedBox(height: 8),
-        Text('ফ্ল্যাটের আসল ছবি ও ১-২ মিনিটের ওয়াকথ্রু ভিডিও দিন।', style: AppTextStyles.bodyMedium),
+        Text(
+          'ক্যামেরা বা গ্যালারি থেকে আসল ছবি ও ভিডিও দিতে পারেন। না দিলেও ফেসবুক পোস্টের মতো সুন্দরভাবে প্রকাশিত হবে।',
+          style: AppTextStyles.bodyMedium,
+        ),
         const SizedBox(height: 16),
+        if (_isUploadingMedia)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: LinearProgressIndicator(color: AppColors.primary),
+          ),
         SizedBox(
-          height: 120,
+          height: 124,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              ..._photoUrls.map((url) => Container(
-                    width: 140,
-                    margin: const EdgeInsets.only(right: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      image: DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
+              ..._photoUrls.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final url = entry.value;
+                final provider = AppImageHelper.provider(url);
+                return Stack(
+                  children: [
+                    Container(
+                      width: 140,
+                      margin: const EdgeInsets.only(right: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(10),
+                        image: provider != null
+                            ? DecorationImage(image: provider, fit: BoxFit.cover)
+                            : null,
+                      ),
                     ),
-                  )),
+                    Positioned(
+                      top: 4,
+                      right: 14,
+                      child: InkWell(
+                        onTap: () => setState(() => _photoUrls.removeAt(idx)),
+                        child: const CircleAvatar(
+                          radius: 12,
+                          backgroundColor: Colors.black54,
+                          child: Icon(Icons.close, size: 14, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
               InkWell(
-                onTap: () {
-                  setState(() {
-                    _photoUrls.add('https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800');
-                  });
-                },
+                onTap: _isUploadingMedia ? null : _showAddPhotoSourceSheet,
                 child: Container(
-                  width: 120,
+                  width: 124,
                   decoration: BoxDecoration(
                     color: AppColors.surfaceVariant,
                     borderRadius: BorderRadius.circular(10),
@@ -666,8 +1415,8 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.add_a_photo_outlined, color: AppColors.primary),
-                        SizedBox(height: 4),
-                        Text('ছবি যোগ করুন', style: TextStyle(fontSize: 11)),
+                        SizedBox(height: 6),
+                        Text('ছবি যোগ করুন', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -684,18 +1433,14 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
           ),
           leading: const Icon(Icons.videocam_outlined, color: AppColors.primary),
           title: Text(_videoUrl != null ? 'ভিডিও যুক্ত করা হয়েছে' : 'প্রপার্টি ভিডিও যুক্ত করুন (ঐচ্ছিক)'),
-          subtitle: const Text('সর্বোচ্চ ২ মিনিট, MP4 বা MOV ফরম্যাট'),
+          subtitle: const Text('সর্বোচ্চ ২ মিনিট, গ্যালারি থেকে MP4 বা MOV'),
           trailing: _videoUrl != null
               ? IconButton(
                   icon: const Icon(Icons.delete_outline, color: AppColors.error),
                   onPressed: () => setState(() => _videoUrl = null),
                 )
               : OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _videoUrl = 'https://sample-videos.com/video123/mp4/720/big_buck_bunny_720p_1mb.mp4';
-                    });
-                  },
+                  onPressed: _isUploadingMedia ? null : _pickAndUploadVideo,
                   child: const Text('ভিডিও দিন'),
                 ),
         ),
@@ -716,21 +1461,37 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
           controller: _titleController,
           label: 'বিজ্ঞাপনের শিরোনাম (Title)',
           maxLines: 2,
+          onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+              ? () => _dictateIntoController(
+                    _titleController,
+                    title: 'বিজ্ঞাপনের শিরোনাম বলুন',
+                    exampleHint: 'সংক্ষিপ্ত ও আকর্ষণীয় শিরোনাম মুখে বলুন',
+                    fieldHint: 'Property rental or sale listing title in Bangladesh',
+                    samplePhrases: const [
+                      'উত্তরায় ৩ বেডরুমের আধুনিক ফ্ল্যাট ভাড়া',
+                      'মিরপুরে ফ্যামিলি বাসা ভাড়া হবে',
+                    ],
+                    appendWithSpace: false,
+                  )
+              : null,
         ),
         const SizedBox(height: 16),
         AppTextField(
           controller: _descriptionController,
           label: 'বিস্তারিত বিবরণ (Description)',
           maxLines: 5,
-          onVoicePressed: () {
-            // Voice-to-Text assistance demonstration
-            setState(() {
-              _descriptionController.text += ' সার্বক্ষণিক পানির ব্যবস্থা এবং নিরাপত্তা প্রহরী রয়েছে।';
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('ভয়েস রেকর্ডার থেকে টেক্সট যুক্ত করা হয়েছে!')),
-            );
-          },
+          onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+              ? () => _dictateIntoController(
+                    _descriptionController,
+                    title: 'প্রপার্টির বিবরণ মুখে বলুন',
+                    exampleHint: 'রুম, সুযোগ-সুবিধা, গ্যাস, লিফট ও শর্তাবলী বলুন',
+                    fieldHint: 'Detailed property rental description in Bangladesh',
+                    samplePhrases: const [
+                      '৩ বেডরুম, ২ বাথরুম, লিফট ও লাইনের গ্যাস আছে',
+                      'দক্ষিণমুখী খোলামেলা বাসা, ২৪ ঘণ্টা পানি ও নিরাপত্তা',
+                    ],
+                  )
+              : null,
         ),
       ],
     );
