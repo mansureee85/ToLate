@@ -188,9 +188,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Offline / Slow-Network Cached Feed Indicator
+      body: RefreshIndicator(
+        onRefresh: () async {},
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Offline / Slow-Network Cached Feed Indicator
           if (propertyRepo.isOfflineCachedMode)
             Container(
               width: double.infinity,
@@ -338,49 +344,57 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             ),
           ),
           const SizedBox(height: 6),
+                ],
+              ),
+            ),
 
-          // Main Feed List or Real Truthful Empty State
-          Expanded(
-            child: propertyRepo.isLoading
-                ? const AppLoading(message: 'বিজ্ঞাপন লোড হচ্ছে...')
-                : listings.isEmpty
-                    ? AppEmptyState(
-                        icon: Icons.holiday_village_outlined,
-                        title: context.tr('এখনও কোনো বিজ্ঞাপন পাওয়া যায়নি', 'No listings found yet'),
-                        message: _selectedCategory != null
-                            ? context.tr(
-                                'এই ক্যাটাগরিতে বর্তমানে কোনো প্রকাশিত বিজ্ঞাপন নেই।',
-                                'There are currently no published listings in this category.',
-                              )
-                            : context.tr(
-                                'আপনার বাসা, ফ্ল্যাট বা মেসের প্রথম বিজ্ঞাপনটি এখনই পোস্ট করুন।',
-                                'Post your first house, flat, or mess listing right now.',
-                              ),
-                        actionLabel: context.tr('নতুন বিজ্ঞাপন দিন', 'Post New Listing'),
-                        onAction: () => context.push(RouteNames.postProperty),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: () async {
-                          // Real refresh
-                        },
-                        child: ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          itemCount: listings.length,
-                          itemBuilder: (context, index) {
-                            final listing = listings[index];
-                            final isFav = propertyRepo.isFavorite(listing.id);
+            // Main Feed List or Real Truthful Empty State
+            if (propertyRepo.isLoading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: AppLoading(message: 'বিজ্ঞাপন লোড হচ্ছে...'),
+              )
+            else if (listings.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: AppEmptyState(
+                    icon: Icons.holiday_village_outlined,
+                    title: context.tr('এখনও কোনো বিজ্ঞাপন পাওয়া যায়নি', 'No listings found yet'),
+                    message: _selectedCategory != null
+                        ? context.tr(
+                            'এই ক্যাটাগরিতে বর্তমানে কোনো প্রকাশিত বিজ্ঞাপন নেই।',
+                            'There are currently no published listings in this category.',
+                          )
+                        : context.tr(
+                            'আপনার বাসা, ফ্ল্যাট বা মেসের প্রথম বিজ্ঞাপনটি এখনই পোস্ট করুন।',
+                            'Post your first house, flat, or mess listing right now.',
+                          ),
+                    actionLabel: context.tr('নতুন বিজ্ঞাপন দিন', 'Post New Listing'),
+                    onAction: () => context.push(RouteNames.postProperty),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 24),
+                sliver: SliverList.builder(
+                  itemCount: listings.length,
+                  itemBuilder: (context, index) {
+                    final listing = listings[index];
+                    final isFav = propertyRepo.isFavorite(listing.id);
 
-                            return PropertyFeedCard(
-                              listing: listing,
-                              isFavorite: isFav,
-                              onFavoriteToggle: () => propertyRepo.toggleFavorite(listing.id),
-                              onTap: () => context.push('/property/${listing.id}'),
-                            );
-                          },
-                        ),
-                      ),
-          ),
-        ],
+                    return PropertyFeedCard(
+                      listing: listing,
+                      isFavorite: isFav,
+                      onFavoriteToggle: () => propertyRepo.toggleFavorite(listing.id),
+                      onTap: () => context.push('/property/${listing.id}'),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

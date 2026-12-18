@@ -448,5 +448,48 @@ void main() {
         }
       }
     });
+
+    testWidgets('Landscape Phone (760x360) Zero-Overflow Audit across all major screens', (tester) async {
+      const landscape = Size(760, 360);
+      final repo = PropertyRepository();
+      final listing = _sampleListing();
+      await repo.createListing(listing);
+
+      final screens = <Widget>[
+        const HomeFeedScreen(),
+        PropertyDetailsScreen(listingId: listing.id),
+        const OnboardingScreen(),
+        const LoginPhoneScreen(),
+        const VerifyPhoneScreen(),
+        const SettingsPrivacyScreen(),
+        const ProfileScreen(),
+        const EditProfileScreen(),
+        const ReferralScreen(),
+        const SearchWizardScreen(),
+        const SavedSearchesScreen(),
+        const ShiftingServicesScreen(),
+        const KindergartenHubScreen(),
+        const WifiIspHubScreen(),
+        const MessMealManagerScreen(),
+        const FamilyFinanceScreen(),
+        const PropertyWizardStartScreen(),
+        const MyBuildingsScreen(),
+        const BuildingSetupScreen(),
+        const NotificationsScreen(),
+        const InboxScreen(),
+        const ChatScreen(conversationId: 'c1'),
+        const RentLedgerScreen(),
+        const RentAgreementScreen(),
+        const ComparePropertiesScreen(),
+      ];
+
+      for (final screen in screens) {
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(screen, propertyRepo: repo),
+          size: landscape,
+        );
+      }
+    });
   });
 }
