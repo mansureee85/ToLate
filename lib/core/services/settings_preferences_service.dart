@@ -7,11 +7,13 @@ class SettingsPreferencesService extends ChangeNotifier {
   static const String _keyNotifyTenancy = 'pref_notify_tenancy_messages';
   static const String _keyNotifyAlerts = 'pref_notify_search_alerts';
   static const String _keyNotifyListings = 'pref_notify_listing_updates';
+  static const String _keyMessMode = 'pref_is_mess_boarder_mode';
 
   String _languageCode = 'bn';
   bool _notifyTenancyAndMessages = true;
   bool _notifySearchAlerts = true;
   bool _notifyListingUpdates = true;
+  bool _isMessMode = false; // false = Family Finance, true = Mess Meal Manager
 
   String get languageCode => _languageCode;
   Locale get locale =>
@@ -22,6 +24,7 @@ class SettingsPreferencesService extends ChangeNotifier {
   bool get notifyTenancyAndMessages => _notifyTenancyAndMessages;
   bool get notifySearchAlerts => _notifySearchAlerts;
   bool get notifyListingUpdates => _notifyListingUpdates;
+  bool get isMessMode => _isMessMode;
 
   int get activeNotificationCount =>
       (_notifyTenancyAndMessages ? 1 : 0) +
@@ -35,7 +38,17 @@ class SettingsPreferencesService extends ChangeNotifier {
       _notifyTenancyAndMessages = prefs.getBool(_keyNotifyTenancy) ?? true;
       _notifySearchAlerts = prefs.getBool(_keyNotifyAlerts) ?? true;
       _notifyListingUpdates = prefs.getBool(_keyNotifyListings) ?? true;
+      _isMessMode = prefs.getBool(_keyMessMode) ?? false;
       notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setMessMode(bool value) async {
+    _isMessMode = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyMessMode, _isMessMode);
     } catch (_) {}
   }
 

@@ -6,6 +6,7 @@ import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../data/repositories/auth_repository.dart';
 
@@ -18,6 +19,7 @@ class RoleSelectionScreen extends StatefulWidget {
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   final Set<UserRole> _selectedRoles = {UserRole.tenant};
+  bool _isMessBoarder = false;
 
   final List<Map<String, dynamic>> _roleOptions = [
     {
@@ -65,6 +67,11 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   Future<void> _handleContinue() async {
     final authRepo = context.read<AuthRepository>();
     await authRepo.updateProfile(roles: _selectedRoles.toList());
+    try {
+      if (mounted) {
+        await context.read<SettingsPreferencesService>().setMessMode(_isMessBoarder);
+      }
+    } catch (_) {}
     if (mounted) {
       context.go(RouteNames.home);
     }
@@ -212,6 +219,44 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                             ),
                           );
                         }),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: _isMessBoarder
+                                ? AppColors.primaryLight.withValues(alpha: 0.45)
+                                : AppColors.surfaceVariant,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _isMessBoarder ? AppColors.primary : AppColors.border,
+                            ),
+                          ),
+                          child: SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            activeColor: AppColors.primary,
+                            value: _isMessBoarder,
+                            onChanged: (v) => setState(() => _isMessBoarder = v),
+                            title: Text(
+                              context.tr(
+                                'আমি মেস / হোস্টেলে থাকি (বর্ডার / স্টুডেন্ট)',
+                                'I live in a Mess / Hostel (Student / Boarder)',
+                              ),
+                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              _isMessBoarder
+                                  ? context.tr(
+                                      'নিচের বার-এ "মিল হিসাব" (মেস মিল ম্যানেজার) দেখাবে।',
+                                      'Bottom bar will show "Mess Meal" manager.',
+                                    )
+                                  : context.tr(
+                                      'সাধারণ ফ্যামিলি হলে নিচের বার-এ "খরচ হিসাব" (পারিবারিক খরচ) দেখাবে।',
+                                      'Family users will see "Expenses" (Family Finance) in the bottom bar.',
+                                    ),
+                              style: AppTextStyles.bodySmall,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),

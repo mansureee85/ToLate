@@ -107,6 +107,14 @@ class AppRouter {
             builder: (context, state) => const PropertyWizardStartScreen(),
           ),
           GoRoute(
+            path: RouteNames.familyFinance,
+            builder: (context, state) => const FamilyFinanceScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.messMealManager,
+            builder: (context, state) => const MessMealManagerScreen(),
+          ),
+          GoRoute(
             path: RouteNames.saved,
             builder: (context, state) => const SavedSearchesScreen(),
           ),
@@ -176,16 +184,6 @@ class AppRouter {
         path: RouteNames.wifiIspHub,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const WifiIspHubScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.messMealManager,
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const MessMealManagerScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.familyFinance,
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const FamilyFinanceScreen(),
       ),
       GoRoute(
         path: RouteNames.settings,

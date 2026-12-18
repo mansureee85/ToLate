@@ -307,26 +307,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               children: [
                 ActionChip(
                   visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.restaurant_menu_rounded, size: 15, color: AppColors.primary),
-                  label: Text(
-                    context.tr('মেস মিল ম্যানেজার', 'Mess Meal Manager'),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                  ),
-                  onPressed: () => context.push(RouteNames.messMealManager),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.account_balance_wallet_outlined, size: 15, color: AppColors.primary),
-                  label: Text(
-                    context.tr('পারিবারিক খরচ', 'Family Finance'),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                  ),
-                  onPressed: () => context.push(RouteNames.familyFinance),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
                   avatar: const Icon(Icons.school_outlined, size: 15, color: AppColors.primary),
                   label: Text(
                     context.tr('এলাকার কিন্ডারগার্টেন', 'Kindergartens'),

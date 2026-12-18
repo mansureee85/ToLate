@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../core/localization/app_localizations.dart';
+import '../core/services/settings_preferences_service.dart';
 import '../core/widgets/app_logo.dart';
 import 'app_colors.dart';
 import 'route_names.dart';
@@ -15,15 +17,27 @@ class CustomerShell extends StatefulWidget {
 }
 
 class _CustomerShellState extends State<CustomerShell> {
+  bool _isMessMode(BuildContext context) {
+    try {
+      return context.watch<SettingsPreferencesService>().isMessMode;
+    } catch (_) {
+      return false;
+    }
+  }
+
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
     if (location.startsWith(RouteNames.postProperty)) return 1;
-    if (location.startsWith(RouteNames.saved)) return 2;
-    if (location.startsWith(RouteNames.profile)) return 3;
+    if (location.startsWith(RouteNames.familyFinance) ||
+        location.startsWith(RouteNames.messMealManager)) {
+      return 2;
+    }
+    if (location.startsWith(RouteNames.saved)) return 3;
+    if (location.startsWith(RouteNames.profile)) return 4;
     return 0;
   }
 
-  void _onItemTapped(int index, BuildContext context) {
+  void _onItemTapped(int index, BuildContext context, bool isMessMode) {
     switch (index) {
       case 0:
         context.go(RouteNames.home);
@@ -32,9 +46,12 @@ class _CustomerShellState extends State<CustomerShell> {
         context.go(RouteNames.postProperty);
         break;
       case 2:
-        context.go(RouteNames.saved);
+        context.go(isMessMode ? RouteNames.messMealManager : RouteNames.familyFinance);
         break;
       case 3:
+        context.go(RouteNames.saved);
+        break;
+      case 4:
         context.go(RouteNames.profile);
         break;
     }
@@ -42,8 +59,19 @@ class _CustomerShellState extends State<CustomerShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isMessMode = _isMessMode(context);
     final currentIndex = _calculateSelectedIndex(context);
     final isDesktop = MediaQuery.of(context).size.width >= 800;
+
+    final financeIcon = isMessMode
+        ? Icons.restaurant_menu_outlined
+        : Icons.account_balance_wallet_outlined;
+    final financeSelectedIcon = isMessMode
+        ? Icons.restaurant_menu_rounded
+        : Icons.account_balance_wallet_rounded;
+    final financeLabel = isMessMode
+        ? context.tr('মিল হিসাব', 'Mess Meal')
+        : context.tr('খরচ হিসাব', 'Expenses');
 
     if (isDesktop) {
       return Scaffold(
@@ -51,7 +79,7 @@ class _CustomerShellState extends State<CustomerShell> {
           children: [
             NavigationRail(
               selectedIndex: currentIndex,
-              onDestinationSelected: (idx) => _onItemTapped(idx, context),
+              onDestinationSelected: (idx) => _onItemTapped(idx, context, isMessMode),
               labelType: NavigationRailLabelType.all,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16.0),
@@ -83,6 +111,11 @@ class _CustomerShellState extends State<CustomerShell> {
                   label: Text(context.tr('পোস্ট', 'Post')),
                 ),
                 NavigationRailDestination(
+                  icon: Icon(financeIcon),
+                  selectedIcon: Icon(financeSelectedIcon),
+                  label: Text(financeLabel),
+                ),
+                NavigationRailDestination(
                   icon: const Icon(Icons.favorite_border_rounded),
                   selectedIcon: const Icon(Icons.favorite_rounded),
                   label: Text(context.tr('সংরক্ষিত', 'Saved')),
@@ -105,7 +138,8 @@ class _CustomerShellState extends State<CustomerShell> {
       body: widget.child,
       bottomNavigationBar: NavigationBar(
         selectedIndex: currentIndex,
-        onDestinationSelected: (idx) => _onItemTapped(idx, context),
+        onDestinationSelected: (idx) => _onItemTapped(idx, context, isMessMode),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
@@ -113,9 +147,14 @@ class _CustomerShellState extends State<CustomerShell> {
             label: context.tr('হোম', 'Home'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 28),
-            selectedIcon: const Icon(Icons.add_circle, color: AppColors.accent, size: 28),
+            icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 26),
+            selectedIcon: const Icon(Icons.add_circle, color: AppColors.accent, size: 26),
             label: context.tr('পোস্ট', 'Post'),
+          ),
+          NavigationDestination(
+            icon: Icon(financeIcon, color: AppColors.primary),
+            selectedIcon: Icon(financeSelectedIcon, color: AppColors.primary),
+            label: financeLabel,
           ),
           NavigationDestination(
             icon: const Icon(Icons.favorite_border_rounded),

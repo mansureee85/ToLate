@@ -5,6 +5,7 @@ import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/media/app_image_helper.dart';
 import '../../../core/validation/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
@@ -265,15 +266,49 @@ class ProfileScreen extends StatelessWidget {
                         label: Text(context.tr('বাসা তুলনা', 'Compare Flats')),
                         onPressed: () => context.push(RouteNames.compareProperties),
                       ),
-                      ActionChip(
-                        avatar: const Icon(Icons.restaurant_menu_rounded, size: 17, color: AppColors.primary),
-                        label: Text(context.tr('মেস মিল ম্যানেজার', 'Mess Meal Manager')),
-                        onPressed: () => context.push(RouteNames.messMealManager),
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.account_balance_wallet_outlined, size: 17, color: AppColors.primary),
-                        label: Text(context.tr('পারিবারিক খরচ', 'Family Finance')),
-                        onPressed: () => context.push(RouteNames.familyFinance),
+                      Builder(
+                        builder: (ctx) {
+                          bool isMess = false;
+                          try {
+                            isMess = ctx.watch<SettingsPreferencesService>().isMessMode;
+                          } catch (_) {}
+                          return ActionChip(
+                            avatar: Icon(
+                              isMess
+                                  ? Icons.restaurant_menu_rounded
+                                  : Icons.account_balance_wallet_outlined,
+                              size: 17,
+                              color: AppColors.primary,
+                            ),
+                            label: Text(
+                              isMess
+                                  ? ctx.tr('মোড: মেস মিল হিসাব (বদলান)', 'Mode: Mess Meal (Switch)')
+                                  : ctx.tr('মোড: পারিবারিক খরচ (বদলান)', 'Mode: Family Expense (Switch)'),
+                            ),
+                            onPressed: () async {
+                              try {
+                                await ctx.read<SettingsPreferencesService>().setMessMode(!isMess);
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        !isMess
+                                            ? ctx.trRead(
+                                                'মেস/হোস্টেল মোড চালু হয়েছে — নিচের বারে "মিল হিসাব" দেখাবে',
+                                                'Mess/Hostel mode active — bottom bar now shows "Mess Meal"',
+                                              )
+                                            : ctx.trRead(
+                                                'পারিবারিক মোড চালু হয়েছে — নিচের বারে "খরচ হিসাব" দেখাবে',
+                                                'Family mode active — bottom bar now shows "Expenses"',
+                                              ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } catch (_) {}
+                            },
+                          );
+                        },
                       ),
                       ActionChip(
                         avatar: const Icon(Icons.school_outlined, size: 17, color: AppColors.primary),
