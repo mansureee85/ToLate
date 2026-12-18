@@ -5,9 +5,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/ai_config_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
+import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/family_finance_repository.dart';
+import '../domain/family_voice_parser.dart';
 import 'widgets/family_credit_cards_tab.dart';
 import 'widgets/family_transaction_entry_sheet.dart';
 import 'widgets/family_wallets_and_reports_tabs.dart';
@@ -216,6 +219,36 @@ class _FamilyFinanceScreenState extends State<FamilyFinanceScreen> {
     );
   }
 
+  Future<void> _openVoiceSmartEntry(BuildContext context) async {
+    final spoken = await VoiceInputSheet.dictateText(
+      context,
+      title: context.trRead('মুখে বললেই অটো খরচ/আয় এন্ট্রি হবে', 'Voice Smart Entry'),
+      exampleHint: context.trRead(
+        'টাকার পরিমাণ, কী কিনলেন, কার জন্য ও কিভাবে পরিশোধ করলেন বলুন',
+        'Speak amount, item, for whom & payment method',
+      ),
+      fieldHint: 'Bengali/English family expense or income voice entry',
+      samplePhrases: const [
+        'আজকে ২ কেজি রুই মাছ ৬০০ টাকা বিকাশ থেকে কিনলাম',
+        'বাচ্চার জন্য প্যাম্পারস ৮৫০ টাকা পকেট থেকে',
+        'রবি নাম্বারে ২০০ টাকা রিচার্জ',
+        'মাসিক বেতন ৪৫০০০ টাকা ব্যাংকে পেলাম',
+      ],
+    );
+    if (spoken == null || spoken.trim().isEmpty || !context.mounted) return;
+    final repo = context.read<FamilyFinanceRepository>();
+    final parsed = FamilyVoiceParser.parse(
+      rawText: spoken,
+      forWhomOptions: repo.forWhomOptions,
+      paymentSourceOptions: repo.paymentSourceOptions,
+    );
+    await FamilyTransactionEntrySheet.show(
+      context,
+      isIncome: parsed.isIncome,
+      prefill: parsed,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEn = context.isEnglish;
@@ -230,6 +263,12 @@ class _FamilyFinanceScreenState extends State<FamilyFinanceScreen> {
         appBar: AppBar(
           title: Text(context.tr('পারিবারিক খরচ হিসাব', 'Family Expense Tracker')),
           actions: [
+            if (context.watch<AiConfigService>().isVoiceEnabled)
+              IconButton(
+                icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                tooltip: context.tr('ভয়েসে অটো এন্ট্রি', 'Voice Smart Entry'),
+                onPressed: () => _openVoiceSmartEntry(context),
+              ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: context.tr('রিপোর্ট শেয়ার করুন', 'Share Summary'),

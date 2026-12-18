@@ -15,6 +15,7 @@ import 'package:tolate/data/repositories/rent_ledger_repository.dart';
 import 'package:tolate/data/repositories/shifting_service_repository.dart';
 import 'package:tolate/data/repositories/social_post_repository.dart';
 import 'package:tolate/features/interactions/presentation/rent_agreement_screen.dart';
+import 'package:tolate/features/services/domain/family_voice_parser.dart';
 import 'package:tolate/features/properties/presentation/building_setup_screen.dart';
 
 void main() {
@@ -551,6 +552,55 @@ void main() {
       expect(summary.currentBilledDue, 7000.0);
       expect(summary.nextCycleUnbilled, 3000.0);
       expect(fam.generateMonthlySummaryText(), contains('ক্রেডিট কার্ড বকেয়া: ৳10000'));
+
+      // 4. Paribarik Khoroch Voice Smart Parser + ATM Split Withdrawal + Card Yearly Reward vs Charge
+      final vExp = FamilyVoiceParser.parse(
+        rawText: 'আজকে ২ কেজি রুই মাছ ৬০০ টাকা বিকাশ থেকে কিনলাম',
+        forWhomOptions: fam.forWhomOptions,
+        paymentSourceOptions: fam.paymentSourceOptions,
+      );
+      expect(vExp.isIncome, isFalse);
+      expect(vExp.amount, 600.0);
+      expect(vExp.quantity, 2.0);
+      expect(vExp.unit, 'কেজি');
+      expect(vExp.category, 'মাছ ও মাংস');
+      expect(vExp.paidBy, 'বিকাশ (bKash)');
+
+      final vInc = FamilyVoiceParser.parse(
+        rawText: 'মাসিক বেতন ৪৫০০০ টাকা ব্যাংকে পেলাম',
+        forWhomOptions: fam.forWhomOptions,
+        paymentSourceOptions: fam.paymentSourceOptions,
+      );
+      expect(vInc.isIncome, isTrue);
+      expect(vInc.amount, 45000.0);
+      expect(vInc.paidBy, 'ব্যাংক অ্যাকাউন্ট (Bank)');
+
+      await fam.recordAtmWithdrawal(
+        fromBank: 'ব্যাংক অ্যাকাউন্ট (Bank)',
+        toPocketAmount: 12000,
+        toFamilyCashAmount: 8000,
+        note: 'বুথ থেকে তোলা',
+      );
+      // Earlier default-wallet net (40000 - 12000 - 8000 = 20000) + 12000 ATM split = 32000
+      expect(fam.walletBalance('আমার পকেট (My Pocket)'), 32000.0);
+      expect(fam.walletBalance('পরিবারের নগদ (Family Cash)'), 8000.0);
+
+      await fam.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.reward,
+        amount: 1500,
+        note: 'রিওয়ার্ড ক্যাশব্যাক',
+      );
+      await fam.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.charge,
+        amount: 500,
+        note: 'এসএমএস চার্জ',
+      );
+      final ben = fam.cardBenefitSummary(card.id);
+      expect(ben.rewards, 1500.0);
+      expect(ben.charges, 500.0);
+      expect(ben.net, 1000.0);
     });
   });
 }

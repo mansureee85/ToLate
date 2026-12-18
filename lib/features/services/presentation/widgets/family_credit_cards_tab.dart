@@ -155,6 +155,10 @@ class FamilyCreditCardsTab extends StatelessWidget {
           return ctx.tr('ক্যাশ অ্যাডভান্স (${card.name})', 'Cash Advance (${card.name})');
         case CreditCardTxType.payment:
           return ctx.tr('কার্ড বিল পরিশোধ (${card.name})', 'Pay Card Bill (${card.name})');
+        case CreditCardTxType.reward:
+          return ctx.tr('রিওয়ার্ড পয়েন্ট যোগ (${card.name})', 'Add Reward Points (${card.name})');
+        case CreditCardTxType.charge:
+          return ctx.tr('ব্যাংক চার্জ যোগ (${card.name})', 'Add Bank Charge (${card.name})');
       }
     }
 
@@ -484,6 +488,77 @@ class FamilyCreditCardsTab extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    // Yearly Reward Points vs Bank Charge section (Paribarik Khoroch)
+                    Builder(
+                      builder: (ctx) {
+                        final ben = repo.cardBenefitSummary(card.id, year: DateTime.now().year);
+                        return Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.indigo.shade50,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    ctx.tr('রিওয়ার্ড বনাম ব্যাংক চার্জ (${DateTime.now().year})', 'Rewards vs Charges (${DateTime.now().year})'),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                                  ),
+                                  Text(
+                                    '${ben.net >= 0 ? "+" : ""}৳${ben.net.toStringAsFixed(0)}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: ben.net >= 0 ? AppColors.primary : AppColors.error,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    avatar: const Icon(Icons.card_giftcard, size: 14, color: AppColors.primary),
+                                    label: Text(
+                                      ctx.tr('রিওয়ার্ড: ৳${ben.rewards.toStringAsFixed(0)} (+)', 'Reward: ৳${ben.rewards.toStringAsFixed(0)} (+)'),
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    onPressed: () => _openCardTxDialog(
+                                      context,
+                                      card: card,
+                                      type: CreditCardTxType.reward,
+                                    ),
+                                  ),
+                                  ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    avatar: const Icon(Icons.receipt_outlined, size: 14, color: AppColors.error),
+                                    label: Text(
+                                      ctx.tr('চার্জ: ৳${ben.charges.toStringAsFixed(0)} (+)', 'Charge: ৳${ben.charges.toStringAsFixed(0)} (+)'),
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                    onPressed: () => _openCardTxDialog(
+                                      context,
+                                      card: card,
+                                      type: CreditCardTxType.charge,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                     if (summary.cardTransactions.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       ExpansionTile(
@@ -496,12 +571,16 @@ class FamilyCreditCardsTab extends StatelessWidget {
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                         children: summary.cardTransactions.take(10).map((tx) {
-                          final isPay = tx.type == CreditCardTxType.payment;
+                          final isPay = tx.type == CreditCardTxType.payment || tx.type == CreditCardTxType.reward;
                           final typeLabel = tx.type == CreditCardTxType.payment
                               ? context.tr('বিল পরিশোধ', 'Payment')
                               : tx.type == CreditCardTxType.cashAdvance
                                   ? context.tr('ক্যাশ অ্যাডভান্স', 'Cash Advance')
-                                  : context.tr('কেনাকাটা', 'Purchase');
+                                  : tx.type == CreditCardTxType.reward
+                                      ? context.tr('রিওয়ার্ড পয়েন্ট', 'Reward')
+                                      : tx.type == CreditCardTxType.charge
+                                          ? context.tr('ব্যাংক চার্জ', 'Bank Charge')
+                                          : context.tr('কেনাকাটা', 'Purchase');
                           return ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,

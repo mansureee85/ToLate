@@ -37,6 +37,164 @@ class FamilyWalletsTab extends StatelessWidget {
     );
   }
 
+  void _openAtmWithdrawalDialog(BuildContext context) {
+    final pocketCtrl = TextEditingController();
+    final familyCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    String fromBank = FamilyFinanceRepository.defaultWallets[2]; // Bank
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(ctx.tr('ATM উত্তোলন (Split সহ)', 'ATM Withdrawal (with Split)')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppLabeledField(
+                  label: ctx.tr('কোন ব্যাংক/অ্যাকাউন্ট থেকে', 'From Bank / Account'),
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: fromBank,
+                    decoration: AppLabeledField.decoration(),
+                    items: FamilyFinanceRepository.defaultWallets
+                        .map((w) => DropdownMenuItem(value: w, child: Text(w)))
+                        .toList(),
+                    onChanged: (v) => setDialogState(() => fromBank = v ?? fromBank),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppLabeledField(
+                  label: ctx.tr('আমার পকেটে জমা (৳)', 'To My Pocket (BDT)'),
+                  child: TextField(
+                    controller: pocketCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: AppLabeledField.decoration(hint: '12000'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppLabeledField(
+                  label: ctx.tr('পরিবারের নগদে জমা (৳)', 'To Family Cash (BDT)'),
+                  child: TextField(
+                    controller: familyCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: AppLabeledField.decoration(hint: '8000'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppLabeledField(
+                  label: ctx.tr('নোট (ঐচ্ছিক)', 'Note (Optional)'),
+                  child: TextField(
+                    controller: noteCtrl,
+                    decoration: AppLabeledField.decoration(hint: ctx.tr('যেমন: বুথ থেকে তোলা', 'e.g. ATM booth')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('বাতিল', 'Cancel'))),
+            ElevatedButton(
+              onPressed: () async {
+                final pAmt = double.tryParse(pocketCtrl.text.trim()) ?? 0;
+                final fAmt = double.tryParse(familyCtrl.text.trim()) ?? 0;
+                if (pAmt + fAmt <= 0) return;
+                await context.read<FamilyFinanceRepository>().recordAtmWithdrawal(
+                      fromBank: fromBank,
+                      toPocketAmount: pAmt,
+                      toFamilyCashAmount: fAmt,
+                      note: noteCtrl.text,
+                    );
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: Text(ctx.tr('সংরক্ষণ করুন', 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openWalletLedgerSheet(BuildContext context, String wallet) {
+    final repo = context.read<FamilyFinanceRepository>();
+    final txs = repo.transactionsForWallet(wallet);
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$wallet — ${ctx.tr("আলাদা খাতা", "Account Ledger")}',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  Text(
+                    '৳${repo.walletBalance(wallet).toStringAsFixed(0)}',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary),
+                  ),
+                ],
+              ),
+              const Divider(),
+              if (txs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text(
+                      ctx.tr('এই ওয়ালেটে এখনো কোনো লেনদেন নেই।', 'No transactions in this wallet yet.'),
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 300),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: txs.length,
+                    itemBuilder: (_, i) {
+                      final tx = txs[i];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          tx.item.isNotEmpty ? '${tx.item} (${tx.category})' : tx.category,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          '${tx.date.day}/${tx.date.month}/${tx.date.year}${tx.note.isNotEmpty ? " • ${tx.note}" : ""}',
+                          style: AppTextStyles.bodySmall,
+                        ),
+                        trailing: Text(
+                          '${tx.isIncome ? "+" : "-"}৳${tx.amount.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: tx.isIncome ? AppColors.primary : AppColors.error,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openTransferDialog(BuildContext context) {
     String from = FamilyFinanceRepository.defaultWallets[1]; // Bank
     String to = FamilyFinanceRepository.defaultWallets[2]; // bKash
@@ -151,10 +309,25 @@ class FamilyWalletsTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        ElevatedButton.icon(
-          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-          label: Text(context.tr('এক ওয়ালেট থেকে অন্য ওয়ালেটে ট্রান্সফার', 'Transfer Between Wallets')),
-          onPressed: () => _openTransferDialog(context),
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.teal, foregroundColor: Colors.white),
+                icon: const Icon(Icons.atm_rounded, size: 17),
+                label: Text(context.tr('ATM উত্তোলন', 'ATM Split')),
+                onPressed: () => _openAtmWithdrawalDialog(context),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                label: Text(context.tr('ট্রান্সফার', 'Transfer')),
+                onPressed: () => _openTransferDialog(context),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         ...FamilyFinanceRepository.defaultWallets.map((w) {
@@ -162,12 +335,13 @@ class FamilyWalletsTab extends StatelessWidget {
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
+              onTap: () => _openWalletLedgerSheet(context, w),
               leading: CircleAvatar(
                 backgroundColor: AppColors.primaryLight,
                 child: Icon(
                   w.contains('ব্যাংক')
                       ? Icons.account_balance_rounded
-                      : w.contains('নগদ (Cash)')
+                      : w.contains('পকেট') || w.contains('নগদ (Family')
                           ? Icons.payments_outlined
                           : Icons.phone_android_rounded,
                   color: AppColors.primary,
@@ -176,7 +350,7 @@ class FamilyWalletsTab extends StatelessWidget {
               ),
               title: Text(w, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               subtitle: Text(
-                context.tr('শুরুর ব্যালেন্স বদলাতে এডিট ট্যাপ করুন', 'Tap edit to set opening balance'),
+                context.tr('আলাদা খাতা দেখতে ট্যাপ করুন', 'Tap to view wallet ledger'),
                 style: AppTextStyles.bodySmall,
               ),
               trailing: Row(
@@ -225,27 +399,12 @@ class FamilyReportsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        // Charity & Office Reimbursement Quick Cards
-        Row(
-          children: [
-            Expanded(
-              child: _HighlightTile(
-                icon: Icons.volunteer_activism_outlined,
-                color: const Color(0xFF059669),
-                label: context.tr('দান / সাদাকাহ', 'Charity / Zakat'),
-                value: '৳${repo.totalCharitySpent.toStringAsFixed(0)}',
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _HighlightTile(
-                icon: Icons.work_outline_rounded,
-                color: const Color(0xFFD97706),
-                label: context.tr('অফিস পাওনা', 'Office Due'),
-                value: '৳${repo.pendingReimbursementTotal.toStringAsFixed(0)}',
-              ),
-            ),
-          ],
+        // Charity / Zakat Summary Card
+        _HighlightTile(
+          icon: Icons.volunteer_activism_outlined,
+          color: const Color(0xFF059669),
+          label: context.tr('মোট দান / সাদাকাহ / যাকাত', 'Total Charity / Zakat'),
+          value: '৳${repo.totalCharitySpent.toStringAsFixed(0)}',
         ),
         const SizedBox(height: 14),
 

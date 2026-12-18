@@ -16,7 +16,10 @@ class FamilyTransaction {
   final String item; // পণ্য/আইটেম (যেমন: চাল, মাছ, ওষুধ)
   final double? quantity; // পরিমাণ
   final String unit; // একক (কেজি, লিটার, পিস, ডজন)
+  final double? unitPrice; // একক দর
   final String eventName; // বিশেষ অনুষ্ঠান / সফর ট্যাগ
+  final String accountingMonth; // আয়ের প্রযোজ্য মাস (YYYY-MM)
+  final bool isMegaBazar; // মাসিক বড় বাজার কিনা
   final bool isReimbursable; // অফিস/অন্যের কাছ থেকে ফেরতযোগ্য কিনা
   final bool isReimbursed; // ফেরত পাওয়া গেছে কিনা
 
@@ -27,12 +30,15 @@ class FamilyTransaction {
     required this.amount,
     required this.note,
     required this.date,
-    this.paidBy = 'নগদ (Cash)',
+    this.paidBy = 'আমার পকেট (My Pocket)',
     this.forWhom = 'পরিবার (Family)',
     this.item = '',
     this.quantity,
     this.unit = '',
+    this.unitPrice,
     this.eventName = '',
+    this.accountingMonth = '',
+    this.isMegaBazar = false,
     this.isReimbursable = false,
     this.isReimbursed = false,
   });
@@ -49,7 +55,10 @@ class FamilyTransaction {
         item: item,
         quantity: quantity,
         unit: unit,
+        unitPrice: unitPrice,
         eventName: eventName,
+        accountingMonth: accountingMonth,
+        isMegaBazar: isMegaBazar,
         isReimbursable: isReimbursable,
         isReimbursed: isReimbursed ?? this.isReimbursed,
       );
@@ -66,7 +75,10 @@ class FamilyTransaction {
         'item': item,
         'quantity': quantity,
         'unit': unit,
+        'unitPrice': unitPrice,
         'eventName': eventName,
+        'accountingMonth': accountingMonth,
+        'isMegaBazar': isMegaBazar,
         'isReimbursable': isReimbursable,
         'isReimbursed': isReimbursed,
       };
@@ -78,12 +90,15 @@ class FamilyTransaction {
         amount: (json['amount'] as num?)?.toDouble() ?? 0,
         note: json['note'] as String? ?? '',
         date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
-        paidBy: json['paidBy'] as String? ?? 'নগদ (Cash)',
+        paidBy: json['paidBy'] as String? ?? 'আমার পকেট (My Pocket)',
         forWhom: json['forWhom'] as String? ?? 'পরিবার (Family)',
         item: json['item'] as String? ?? '',
         quantity: (json['quantity'] as num?)?.toDouble(),
         unit: json['unit'] as String? ?? '',
+        unitPrice: (json['unitPrice'] as num?)?.toDouble(),
         eventName: json['eventName'] as String? ?? '',
+        accountingMonth: json['accountingMonth'] as String? ?? '',
+        isMegaBazar: json['isMegaBazar'] as bool? ?? false,
         isReimbursable: json['isReimbursable'] as bool? ?? false,
         isReimbursed: json['isReimbursed'] as bool? ?? false,
       );
@@ -270,8 +285,8 @@ class FamilyCreditCard {
       );
 }
 
-/// Credit Card transaction types: purchase, cashAdvance, payment.
-enum CreditCardTxType { purchase, cashAdvance, payment }
+/// Credit Card transaction types: purchase, cashAdvance, payment, reward, charge.
+enum CreditCardTxType { purchase, cashAdvance, payment, reward, charge }
 
 class CreditCardTx {
   final String id;
@@ -342,31 +357,39 @@ class FamilyFinanceRepository extends ChangeNotifier {
   static const String _storageKey = 'tolate_family_finance_v1';
 
   static const List<String> expenseCategories = [
-    'বাজার ও খাবার',
+    'বাজার ও মুদি (Grocery)',
+    'সবজি ও ফল',
+    'মাছ ও মাংস',
+    'চাল / তেল / পেঁয়াজ',
     'বাসা ভাড়া',
-    'বিদ্যুৎ / গ্যাস / পানি',
-    'স্কুল ও পড়াশোনা',
-    'চিকিৎসা',
-    'যাতায়াত',
-    'ইন্টারনেট / WiFi',
-    'দান / সাদাকাহ',
-    'ক্রেডিট কার্ড',
-    'বিশেষ অনুষ্ঠান',
+    'বিদ্যুৎ / গ্যাস / পানি / WiFi',
+    'যাতায়াত ও টিকেট (Transport)',
+    'বাইক / জ্বালানি (Bike & Fuel)',
+    'মোবাইল রিচার্জ (Recharge)',
+    'স্কুল ও পড়াশোনা (Education)',
+    'চিকিৎসা ও ওষুধ (Medicine)',
+    'শিশু ও প্যাম্পারস (Baby Care)',
+    'খাবার ও চা/নাস্তা (Food)',
+    'কাপড় ও শপিং (Clothing)',
+    'দান / সাদাকাহ / যাকাত',
+    'ক্রেডিট কার্ড ও ব্যাংক চার্জ',
     'অন্যান্য',
   ];
 
   static const List<String> incomeCategories = [
     'বেতন (Salary)',
-    'ব্যবসা',
+    'বোনাস (Bonus)',
+    'ব্যবসা (Business)',
     'বাসা ভাড়া আয়',
+    'ভাতা / টিফিন / TDA',
     'ফ্রিল্যান্সিং',
-    'অফিস রিইম্বার্সমেন্ট',
     'অন্যান্য আয়',
   ];
 
   static const List<String> defaultWallets = [
-    'নগদ (Cash)',
-    'ব্যাংক অ্যাকাউন্ট',
+    'আমার পকেট (My Pocket)',
+    'পরিবারের নগদ (Family Cash)',
+    'ব্যাংক অ্যাকাউন্ট (Bank)',
     'বিকাশ (bKash)',
     'নগদ (Nagad)',
     'রকেট (Rocket)',
@@ -401,13 +424,15 @@ class FamilyFinanceRepository extends ChangeNotifier {
   final List<FamilyCreditCard> _creditCards = [];
   final List<CreditCardTx> _cardTransactions = [];
   final Map<String, double> _walletOpeningBalances = {
-    'নগদ (Cash)': 0.0,
-    'ব্যাংক অ্যাকাউন্ট': 0.0,
+    'আমার পকেট (My Pocket)': 0.0,
+    'পরিবারের নগদ (Family Cash)': 0.0,
+    'ব্যাংক অ্যাকাউন্ট (Bank)': 0.0,
     'বিকাশ (bKash)': 0.0,
     'নগদ (Nagad)': 0.0,
     'রকেট (Rocket)': 0.0,
   };
   final List<String> _customMembers = [];
+  final List<String> _customIncomeSources = [];
 
   FamilyFinanceRepository() {
     _load();
@@ -421,11 +446,15 @@ class FamilyFinanceRepository extends ChangeNotifier {
   List<CreditCardTx> get cardTransactions => List.unmodifiable(_cardTransactions);
 
   List<String> get forWhomOptions => [...defaultForWhomList, ..._customMembers];
+  List<String> get incomeSourceOptions => [...incomeCategories, ..._customIncomeSources];
 
   List<String> get paymentSourceOptions => [
         ...defaultWallets,
         ..._creditCards.map((c) => c.name),
       ];
+
+  List<FamilyTransaction> transactionsForWallet(String walletName) =>
+      _transactions.where((t) => t.paidBy == walletName).toList();
 
   double walletBalance(String walletName) {
     final opening = _walletOpeningBalances[walletName] ?? 0.0;
@@ -573,12 +602,15 @@ class FamilyFinanceRepository extends ChangeNotifier {
     required double amount,
     required String note,
     DateTime? date,
-    String paidBy = 'নগদ (Cash)',
+    String paidBy = 'আমার পকেট (My Pocket)',
     String forWhom = 'পরিবার (Family)',
     String item = '',
     double? quantity,
     String unit = '',
+    double? unitPrice,
     String eventName = '',
+    String accountingMonth = '',
+    bool isMegaBazar = false,
     bool isReimbursable = false,
   }) async {
     final txDate = date ?? DateTime.now();
@@ -596,7 +628,10 @@ class FamilyFinanceRepository extends ChangeNotifier {
         item: item.trim(),
         quantity: quantity,
         unit: unit.trim(),
+        unitPrice: unitPrice,
         eventName: eventName.trim(),
+        accountingMonth: accountingMonth.trim(),
+        isMegaBazar: isMegaBazar,
         isReimbursable: isReimbursable,
       ),
     );
@@ -685,6 +720,95 @@ class FamilyFinanceRepository extends ChangeNotifier {
     _customMembers.add(trimmed);
     notifyListeners();
     await _save();
+  }
+
+  Future<void> addCustomIncomeSource(String source) async {
+    final trimmed = source.trim();
+    if (trimmed.isEmpty || incomeSourceOptions.contains(trimmed)) return;
+    _customIncomeSources.add(trimmed);
+    notifyListeners();
+    await _save();
+  }
+
+  /// ATM Withdrawal with optional Split between My Pocket and Family Cash (Paribarik Khoroch).
+  Future<void> recordAtmWithdrawal({
+    required String fromBank,
+    required double toPocketAmount,
+    required double toFamilyCashAmount,
+    String note = '',
+  }) async {
+    final total = toPocketAmount + toFamilyCashAmount;
+    if (total <= 0) return;
+    final now = DateTime.now();
+    final suffix = note.trim().isNotEmpty ? ' (${note.trim()})' : '';
+
+    _transactions.insert(
+      0,
+      FamilyTransaction(
+        id: const Uuid().v4(),
+        isIncome: false,
+        category: 'ATM উত্তোলন',
+        amount: total,
+        note: 'ATM উত্তোলন$suffix',
+        date: now,
+        paidBy: fromBank,
+        forWhom: 'নিজের জন্য',
+      ),
+    );
+    if (toPocketAmount > 0) {
+      _transactions.insert(
+        0,
+        FamilyTransaction(
+          id: const Uuid().v4(),
+          isIncome: true,
+          category: 'ATM উত্তোলন',
+          amount: toPocketAmount,
+          note: '$fromBank → আমার পকেট$suffix',
+          date: now,
+          paidBy: defaultWallets[0],
+          forWhom: 'নিজের জন্য',
+        ),
+      );
+    }
+    if (toFamilyCashAmount > 0) {
+      _transactions.insert(
+        0,
+        FamilyTransaction(
+          id: const Uuid().v4(),
+          isIncome: true,
+          category: 'ATM উত্তোলন',
+          amount: toFamilyCashAmount,
+          note: '$fromBank → পরিবারের নগদ$suffix',
+          date: now,
+          paidBy: defaultWallets[1],
+          forWhom: 'পরিবার (Family)',
+        ),
+      );
+    }
+    notifyListeners();
+    await _save();
+  }
+
+  /// Yearly Reward Points vs Bank Service Charge summary for a Credit Card.
+  ({double rewards, double charges, double net, int rewardCount, int chargeCount})
+      cardBenefitSummary(String cardId, {int? year}) {
+    final txs = _cardTransactions.where((t) {
+      if (t.cardId != cardId) return false;
+      if (year != null && t.date.year != year) return false;
+      return t.type == CreditCardTxType.reward || t.type == CreditCardTxType.charge;
+    }).toList();
+    double r = 0, c = 0;
+    int rCnt = 0, cCnt = 0;
+    for (final tx in txs) {
+      if (tx.type == CreditCardTxType.reward) {
+        r += tx.amount;
+        rCnt++;
+      } else {
+        c += tx.amount;
+        cCnt++;
+      }
+    }
+    return (rewards: r, charges: c, net: r - c, rewardCount: rCnt, chargeCount: cCnt);
   }
 
   Future<void> setCategoryBudget(String category, double limitAmount) async {
