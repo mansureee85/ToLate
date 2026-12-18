@@ -328,6 +328,11 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                                           title: context.trRead('কমেন্ট মুখে বলুন', 'Speak Comment'),
                                           exampleHint: context.trRead('আপনার মতামত বা প্রশ্ন বলুন', 'Speak your comment'),
                                           fieldHint: 'Public comment on a property post',
+                                          samplePhrases: const [
+                                            'ফ্ল্যাটটি কি এখনো খালি আছে?',
+                                            'গ্যাস ও সার্ভিস চার্জ কত পড়বে?',
+                                            'বাসাটি সরাসরি দেখতে কবে আসা যাবে?',
+                                          ],
                                         );
                                         if (spoken != null && spoken.isNotEmpty && mounted) {
                                           setState(() {

@@ -7,6 +7,8 @@ import 'package:tolate/core/services/gemini_voice_service.dart';
 import 'package:tolate/core/services/push_notification_service.dart';
 import 'package:tolate/data/models/property_listing_model.dart';
 import 'package:tolate/data/repositories/community_hub_repository.dart';
+import 'package:tolate/data/repositories/family_finance_repository.dart';
+import 'package:tolate/data/repositories/mess_meal_repository.dart';
 import 'package:tolate/data/repositories/property_repository.dart';
 import 'package:tolate/data/repositories/referral_repository.dart';
 import 'package:tolate/data/repositories/rent_ledger_repository.dart';
@@ -468,6 +470,87 @@ void main() {
       );
       expect(community.wifiProviders.first.avgSpeed, 5.0);
       expect(community.wifiProviders.first.avgSupport, 4.5);
+    });
+
+    test('MessMealRepository computes auto meal rate & boarder refund/due accurately, and FamilyFinanceRepository tracks balance, budgets, loans & reminders', () async {
+      // 1. Mess Meal Manager math
+      final mess = MessMealRepository();
+      final b1 = await mess.addBoarder(name: 'তানভীর', fixedMonthlyCost: 500);
+      final b2 = await mess.addBoarder(name: 'রহিম', fixedMonthlyCost: 500);
+      await mess.addMealEntry(boarderId: b1.id, mealCount: 20);
+      await mess.addMealEntry(boarderId: b2.id, mealCount: 30);
+      await mess.addBazar(buyerName: 'রহিম', amount: 2500, itemsNote: 'চাল ও মুরগি');
+      await mess.addDeposit(boarderId: b1.id, amount: 2000);
+      await mess.addDeposit(boarderId: b2.id, amount: 1500);
+
+      // Meal rate = 2500 / 50 = 50.0
+      expect(mess.mealRate, 50.0);
+      final s1 = mess.boarderSummaries.firstWhere((s) => s.boarder.id == b1.id);
+      final s2 = mess.boarderSummaries.firstWhere((s) => s.boarder.id == b2.id);
+      // b1: 20*50 + 500 = 1500 payable, 2000 paid -> +500 refund
+      expect(s1.netBalance, 500.0);
+      // b2: 30*50 + 500 = 2000 payable, 1500 paid -> -500 due
+      expect(s2.netBalance, -500.0);
+      expect(mess.generateWhatsAppReport(), contains('মিল রেট: ৳50.00'));
+
+      // 2. Family Finance (Paribarik Khoroch) math
+      final fam = FamilyFinanceRepository();
+      await fam.addTransaction(isIncome: true, category: 'বেতন (Salary)', amount: 40000, note: 'মাসিক বেতন');
+      await fam.addTransaction(isIncome: false, category: 'বাজার ও খাবার', amount: 12000, note: 'মাসিক বাজার');
+      await fam.setCategoryBudget('বাজার ও খাবার', 10000);
+      await fam.addLoan(personName: 'কামাল', amount: 3000, isPayable: true, note: 'ধার');
+      await fam.addBillReminder(title: 'স্কুল ফি', amount: 2500, dueDayOfMonth: 10);
+
+      expect(fam.netBalance, 28000.0);
+      expect(fam.spentForCategory('বাজার ও খাবার'), 12000.0);
+      expect(fam.totalPayableLoans, 3000.0);
+      await fam.toggleLoanSettled(fam.loans.first.id);
+      expect(fam.totalPayableLoans, 0.0);
+      expect(fam.reminders.length, 1);
+
+      // 3. Family Credit Cards & FIFO Billing Cycle
+      final card = await fam.addCreditCard(
+        name: 'BRAC Bank Visa',
+        creditLimit: 100000,
+        openingOutstanding: 5000,
+        statementDay: 15,
+        dueDay: 30,
+      );
+      await fam.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.purchase,
+        amount: 10000,
+        note: 'সুপারশপ বাজার',
+        date: DateTime(2026, 12, 10),
+      );
+      await fam.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.cashAdvance,
+        amount: 3000,
+        note: 'জরুরি ক্যাশ',
+        date: DateTime(2026, 12, 17),
+      );
+      await fam.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.payment,
+        amount: 8000,
+        note: 'আংশিক বিল পরিশোধ',
+        date: DateTime(2026, 12, 18),
+      );
+
+      final updatedCard = fam.creditCards.firstWhere((c) => c.id == card.id);
+      // 5000 + 10000 + 3000 - 8000 = 10000
+      expect(updatedCard.totalOutstanding, 10000.0);
+      expect(updatedCard.availableLimit, 90000.0);
+
+      final summary = fam.calculateBillingSummary(
+        updatedCard,
+        referenceDate: DateTime(2026, 12, 18),
+      );
+      // FIFO: 8000 pays 5000 opening + 3000 of 10000 billed -> 7000 billed due, 3000 next unbilled
+      expect(summary.currentBilledDue, 7000.0);
+      expect(summary.nextCycleUnbilled, 3000.0);
+      expect(fam.generateMonthlySummaryText(), contains('ক্রেডিট কার্ড বকেয়া: ৳10000'));
     });
   });
 }

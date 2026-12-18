@@ -27,7 +27,9 @@ import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/referral_screen.dart';
 import '../features/profile/presentation/settings_privacy_screen.dart';
 import '../features/profile/presentation/verify_phone_screen.dart';
+import '../features/services/presentation/family_finance_screen.dart';
 import '../features/services/presentation/kindergarten_hub_screen.dart';
+import '../features/services/presentation/mess_meal_manager_screen.dart';
 import '../features/services/presentation/shifting_services_screen.dart';
 import '../features/services/presentation/wifi_isp_hub_screen.dart';
 import '../features/properties/presentation/compare_properties_screen.dart';
@@ -174,6 +176,16 @@ class AppRouter {
         path: RouteNames.wifiIspHub,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const WifiIspHubScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.messMealManager,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const MessMealManagerScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.familyFinance,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const FamilyFinanceScreen(),
       ),
       GoRoute(
         path: RouteNames.settings,

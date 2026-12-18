@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../app/app_colors.dart';
 import '../../data/repositories/location_repository.dart';
@@ -36,6 +39,64 @@ class AreaAutocompleteField extends StatefulWidget {
 class _AreaAutocompleteFieldState extends State<AreaAutocompleteField> {
   final FocusNode _focusNode = FocusNode();
   bool _showSuggestions = false;
+  Timer? _osmDebounce;
+  List<AreaSuggestionItem> _liveMapSuggestions = const [];
+  String _lastOsmQuery = '';
+
+  void _scheduleLiveMapLookup(String rawQuery) {
+    _osmDebounce?.cancel();
+    final q = rawQuery.trim();
+    if (q.length < 3) {
+      if (_liveMapSuggestions.isNotEmpty) {
+        setState(() => _liveMapSuggestions = const []);
+      }
+      return;
+    }
+    if (q == _lastOsmQuery) return;
+    _osmDebounce = Timer(const Duration(milliseconds: 500), () => _fetchOsmPlaces(q));
+  }
+
+  Future<void> _fetchOsmPlaces(String q) async {
+    _lastOsmQuery = q;
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': '$q, Bangladesh',
+        'countrycodes': 'bd',
+        'format': 'jsonv2',
+        'limit': '6',
+        'accept-language': 'bn,en',
+      });
+      final res = await http.get(
+        uri,
+        headers: const {'User-Agent': 'ToLateBangladeshApp/1.0 (support@tolate.bd)'},
+      ).timeout(const Duration(seconds: 3));
+      if (res.statusCode != 200 || !mounted) return;
+      final list = jsonDecode(res.body) as List<dynamic>;
+      final parsed = <AreaSuggestionItem>[];
+      final seen = <String>{};
+      for (final raw in list) {
+        final map = raw as Map<String, dynamic>;
+        final primary = (map['name'] as String? ?? '').trim();
+        final display = (map['display_name'] as String? ?? '').trim();
+        final label = primary.isNotEmpty
+            ? primary
+            : (display.split(',').first.trim());
+        if (label.isEmpty || !seen.add(label.toLowerCase())) continue;
+        parsed.add(
+          AreaSuggestionItem(
+            nameBn: label,
+            nameEn: display.length > 60 ? '${display.substring(0, 60)}...' : display,
+            isUserSaved: false,
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() => _liveMapSuggestions = parsed);
+      }
+    } catch (_) {
+      // Offline or rate-limited: keep local suggestions seamlessly.
+    }
+  }
 
   @override
   void initState() {
@@ -63,6 +124,7 @@ class _AreaAutocompleteFieldState extends State<AreaAutocompleteField> {
 
   @override
   void dispose() {
+    _osmDebounce?.cancel();
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     super.dispose();
@@ -71,7 +133,7 @@ class _AreaAutocompleteFieldState extends State<AreaAutocompleteField> {
   @override
   Widget build(BuildContext context) {
     final locRepo = context.watch<LocationRepository>();
-    final suggestions = _showSuggestions
+    final localSuggestions = _showSuggestions
         ? locRepo.getAreaSuggestions(
             query: widget.controller.text,
             districtId: widget.districtId,
@@ -80,6 +142,17 @@ class _AreaAutocompleteFieldState extends State<AreaAutocompleteField> {
             limit: 30,
           )
         : const <AreaSuggestionItem>[];
+
+    // Merge offline suggestions + live OpenStreetMap Bangladesh places (deduplicated)
+    final suggestions = <AreaSuggestionItem>[...localSuggestions];
+    if (_showSuggestions && _liveMapSuggestions.isNotEmpty) {
+      final existing = localSuggestions.map((e) => e.nameBn.toLowerCase()).toSet();
+      for (final live in _liveMapSuggestions) {
+        if (existing.add(live.nameBn.toLowerCase())) {
+          suggestions.add(live);
+        }
+      }
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +166,8 @@ class _AreaAutocompleteFieldState extends State<AreaAutocompleteField> {
               setState(() => _showSuggestions = true);
             }
           },
-          onChanged: (_) {
+          onChanged: (val) {
+            _scheduleLiveMapLookup(val);
             if (!_showSuggestions) {
               setState(() => _showSuggestions = true);
             } else {
@@ -185,6 +259,12 @@ class _AreaAutocompleteFieldState extends State<AreaAutocompleteField> {
                       widget.controller.text = item.nameBn;
                       widget.controller.selection = TextSelection.fromPosition(
                         TextPosition(offset: item.nameBn.length),
+                      );
+                      locRepo.learnAndSaveArea(
+                        areaName: item.nameBn,
+                        districtId: widget.districtId,
+                        upazilaThanaId: widget.upazilaId,
+                        unionWardId: widget.unionWardId,
                       );
                       setState(() => _showSuggestions = false);
                       _focusNode.unfocus();

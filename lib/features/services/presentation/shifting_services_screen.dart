@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/ai_config_service.dart';
 import '../../../core/services/contact_share_helper.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
+import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/shifting_service_ad_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/shifting_service_repository.dart';
@@ -194,6 +196,29 @@ class _ShiftingServicesScreenState extends State<ShiftingServicesScreen> {
                     maxLines: 3,
                     decoration: AppLabeledField.decoration(
                       hint: ctx.tr('যেমন: খুব যত্ন করে ফ্রিজ ও আলমারি নামিয়েছে', 'e.g. Handled furniture very carefully'),
+                    ).copyWith(
+                      suffixIcon: ctx.read<AiConfigService>().isVoiceEnabled
+                          ? IconButton(
+                              icon: const Icon(Icons.mic_rounded, color: AppColors.accent, size: 19),
+                              onPressed: () async {
+                                final spoken = await VoiceInputSheet.dictateText(
+                                  ctx,
+                                  title: ctx.trRead('ভ্যান টিম সম্পর্কে অভিজ্ঞতা বলুন', 'Speak Crew Review'),
+                                  exampleHint: ctx.trRead('আচরণ ও মালামাল ওঠানামার যত্ন সম্পর্কে বলুন', 'Share behavior & goods handling'),
+                                  fieldHint: 'Shifting van and labor crew review',
+                                  samplePhrases: const [
+                                    'টিমের ব্যবহার খুব ভালো, ফ্রিজ ও আলমারি যত্ন করে নামিয়েছে',
+                                    'সময়মতো এসেছে এবং বাড়তি কোনো ভাড়া চায়নি',
+                                  ],
+                                );
+                                if (spoken != null && spoken.isNotEmpty) {
+                                  commentCtrl.text = commentCtrl.text.trim().isEmpty
+                                      ? spoken
+                                      : '${commentCtrl.text.trim()} $spoken';
+                                }
+                              },
+                            )
+                          : null,
                     ),
                   ),
                 ),

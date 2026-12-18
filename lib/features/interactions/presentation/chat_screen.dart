@@ -222,6 +222,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                     title: context.trRead('বার্তা মুখে বলুন', 'Speak Message'),
                                     exampleHint: context.trRead('আপনার প্রশ্ন বা বার্তা বলুন', 'Speak your message'),
                                     fieldHint: 'Chat message in Bangladesh property rental app',
+                                    samplePhrases: const [
+                                      'আসসালামু আলাইকুম, এই বাসার পরিবেশ ও পানি-গ্যাস কেমন?',
+                                      'মালিকের ব্যবহার কেমন এবং ভাড়া কি আলোচনা সাপেক্ষ?',
+                                    ],
                                   );
                                   if (text != null && text.isNotEmpty && mounted) {
                                     setState(() {

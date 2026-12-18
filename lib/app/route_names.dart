@@ -21,6 +21,8 @@ class RouteNames {
   static const String shiftingServices = '/services/shifting';
   static const String kindergartenHub = '/services/kindergartens';
   static const String wifiIspHub = '/services/wifi-isp';
+  static const String messMealManager = '/tools/mess-meal';
+  static const String familyFinance = '/tools/family-finance';
   static const String settings = '/profile/settings';
 
   // Property Details & Flow

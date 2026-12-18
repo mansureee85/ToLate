@@ -12,8 +12,10 @@ import 'package:tolate/data/models/property_listing_model.dart';
 import 'package:tolate/data/repositories/admin_repository.dart';
 import 'package:tolate/data/repositories/auth_repository.dart';
 import 'package:tolate/data/repositories/community_hub_repository.dart';
+import 'package:tolate/data/repositories/family_finance_repository.dart';
 import 'package:tolate/data/repositories/interaction_repository.dart';
 import 'package:tolate/data/repositories/location_repository.dart';
+import 'package:tolate/data/repositories/mess_meal_repository.dart';
 import 'package:tolate/data/repositories/property_repository.dart';
 import 'package:tolate/data/repositories/referral_repository.dart';
 import 'package:tolate/data/repositories/rent_ledger_repository.dart';
@@ -47,7 +49,10 @@ import 'package:tolate/features/reviews/presentation/listing_reviews_sheet.dart'
 import 'package:tolate/features/reviews/presentation/write_review_sheet.dart';
 import 'package:tolate/features/search/presentation/saved_searches_screen.dart';
 import 'package:tolate/features/search/presentation/search_wizard_screen.dart';
+import 'package:tolate/features/services/presentation/family_finance_screen.dart';
+import 'package:tolate/features/services/presentation/widgets/family_credit_cards_tab.dart';
 import 'package:tolate/features/services/presentation/kindergarten_hub_screen.dart';
+import 'package:tolate/features/services/presentation/mess_meal_manager_screen.dart';
 import 'package:tolate/features/services/presentation/shifting_services_screen.dart';
 import 'package:tolate/features/services/presentation/wifi_isp_hub_screen.dart';
 
@@ -56,6 +61,9 @@ Widget _wrapWithProviders(
   PropertyRepository? propertyRepo,
   AuthRepository? authRepo,
   InteractionRepository? interactionRepo,
+  MessMealRepository? messRepo,
+  FamilyFinanceRepository? familyRepo,
+  CommunityHubRepository? communityRepo,
 }) {
   final aiConfig = AiConfigService();
   final pRepo = propertyRepo ?? PropertyRepository();
@@ -74,7 +82,9 @@ Widget _wrapWithProviders(
       ChangeNotifierProvider.value(value: aiConfig),
       ChangeNotifierProvider(create: (_) => SettingsPreferencesService()),
       ChangeNotifierProvider(create: (_) => SocialPostRepository()),
-      ChangeNotifierProvider(create: (_) => CommunityHubRepository()),
+      ChangeNotifierProvider.value(value: communityRepo ?? CommunityHubRepository()),
+      ChangeNotifierProvider.value(value: messRepo ?? MessMealRepository()),
+      ChangeNotifierProvider.value(value: familyRepo ?? FamilyFinanceRepository()),
       ChangeNotifierProvider(create: (_) => SpeechInputService(aiConfig: aiConfig)),
     ],
     child: MaterialApp(
@@ -232,6 +242,12 @@ void main() {
       await _pumpAtNarrowPhone(tester, _wrapWithProviders(const ShiftingServicesScreen()));
       await _pumpAtNarrowPhone(tester, _wrapWithProviders(const KindergartenHubScreen()));
       await _pumpAtNarrowPhone(tester, _wrapWithProviders(const WifiIspHubScreen()));
+      await _pumpAtNarrowPhone(tester, _wrapWithProviders(const MessMealManagerScreen()));
+      await _pumpAtNarrowPhone(tester, _wrapWithProviders(const FamilyFinanceScreen()));
+      await _pumpAtNarrowPhone(
+        tester,
+        _wrapWithProviders(const Scaffold(body: FamilyCreditCardsTab())),
+      );
       await _pumpAtNarrowPhone(tester, _wrapWithProviders(const PropertyWizardStartScreen()));
       await _pumpAtNarrowPhone(tester, _wrapWithProviders(const MyBuildingsScreen()));
       await _pumpAtNarrowPhone(tester, _wrapWithProviders(const BuildingSetupScreen()));
@@ -303,6 +319,134 @@ void main() {
       await prefs.setLanguage('bn');
       await tester.pumpAndSettle();
       expect(find.text('সেটিংস ও নিরাপত্তা'), findsOneWidget);
+    });
+
+    testWidgets('Populated MessMealManager & FamilyFinance (all 5 tabs incl. Credit Cards) at 360x640 and 320x568', (tester) async {
+      // Populate MessMealRepository with long Bengali names
+      final messRepo = MessMealRepository();
+      final b1 = await messRepo.addBoarder(
+        name: 'মোঃ তানভীর আহমেদ চৌধুরী (রুম ৩০২)',
+        fixedMonthlyCost: 650,
+      );
+      final b2 = await messRepo.addBoarder(
+        name: 'আব্দুর রহিম ইসলাম (রুম ৩০৪)',
+        fixedMonthlyCost: 500,
+      );
+      await messRepo.addMealEntry(boarderId: b1.id, mealCount: 24.5);
+      await messRepo.addMealEntry(boarderId: b2.id, mealCount: 31.0);
+      await messRepo.addBazar(buyerName: b1.name, amount: 4250, itemsNote: 'চাল, ডাল, মুরগি, তেল ও কাঁচাবাজার');
+      await messRepo.addDeposit(boarderId: b1.id, amount: 3000);
+      await messRepo.addDeposit(boarderId: b2.id, amount: 1800);
+
+      // Populate FamilyFinanceRepository with Transactions, Credit Cards, Budgets, Loans, Reminders
+      final famRepo = FamilyFinanceRepository();
+      await famRepo.addTransaction(
+        isIncome: true,
+        category: 'বেতন (Salary)',
+        amount: 65000,
+        note: 'মাসিক অফিসের বেতন ও বোনাস',
+      );
+      await famRepo.addTransaction(
+        isIncome: false,
+        category: 'বাজার ও খাবার',
+        amount: 14500,
+        note: 'মাসিক কাঁচাবাজার ও সুপারশপ',
+      );
+      await famRepo.setCategoryBudget('বাজার ও খাবার', 12000);
+      await famRepo.addLoan(
+        personName: 'মোঃ কামাল হোসেন (অফিস সহকর্মী)',
+        amount: 8500,
+        isPayable: true,
+        note: 'জরুরি চিকিৎসার জন্য নেওয়া ধার',
+      );
+      await famRepo.addBillReminder(
+        title: 'সন্তানের স্কুল ফি ও প্রাইভেট বেতন',
+        amount: 4500,
+        dueDayOfMonth: 10,
+      );
+      final card = await famRepo.addCreditCard(
+        name: 'BRAC Bank Platinum Visa Credit Card',
+        creditLimit: 150000,
+        openingOutstanding: 12000,
+        statementDay: 15,
+        dueDay: 30,
+      );
+      await famRepo.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.purchase,
+        amount: 18500,
+        note: 'স্বপ্ন সুপারশপ ও বাচ্চার পোশাক কেনাকাটা',
+      );
+      await famRepo.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.cashAdvance,
+        amount: 5000,
+        note: 'জরুরি ক্যাশ উত্তোলন',
+      );
+      await famRepo.recordCardTransaction(
+        cardId: card.id,
+        type: CreditCardTxType.payment,
+        amount: 10000,
+        note: 'মাসিক আংশিক বিল পরিশোধ',
+      );
+
+      for (final size in const [Size(360, 640), Size(320, 568)]) {
+        // Mess Meal Manager (all 3 tabs)
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(const MessMealManagerScreen(), messRepo: messRepo),
+          size: size,
+        );
+        for (final tabLabel in const ['মিল', 'বাজার', 'হিসাব']) {
+          final finder = find.text(tabLabel);
+          if (finder.evaluate().isNotEmpty) {
+            await tester.tap(finder.first);
+            await tester.pumpAndSettle();
+          }
+        }
+
+        // Family Finance (all 5 tabs including populated Credit Cards)
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(const FamilyFinanceScreen(), familyRepo: famRepo),
+          size: size,
+        );
+        for (final tabLabel in const ['ক্রেডিট কার্ড', 'বাজেট', 'ঋণ/ধার-দেনা', 'বিল রিমাইন্ডার']) {
+          final finder = find.text(tabLabel);
+          if (finder.evaluate().isNotEmpty) {
+            await tester.ensureVisible(finder.first);
+            await tester.pumpAndSettle();
+            await tester.tap(finder.first);
+            await tester.pumpAndSettle();
+          }
+        }
+
+        // Populated Credit Cards tab directly + scroll to expand Statement Transactions + open Add Card dialog
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(const Scaffold(body: FamilyCreditCardsTab()), familyRepo: famRepo),
+          size: size,
+        );
+        final stmtTile = find.textContaining('স্টেটমেন্ট লেনদেন');
+        if (stmtTile.evaluate().isNotEmpty) {
+          await tester.scrollUntilVisible(stmtTile.first, 200);
+          await tester.pumpAndSettle();
+          await tester.tap(stmtTile.first);
+          await tester.pumpAndSettle();
+        }
+        final addCardBtn = find.text('নতুন ক্রেডিট কার্ড যুক্ত করুন');
+        if (addCardBtn.evaluate().isNotEmpty) {
+          await tester.scrollUntilVisible(addCardBtn.first, -200);
+          await tester.pumpAndSettle();
+          await tester.tap(addCardBtn.first);
+          await tester.pumpAndSettle();
+          final cancelBtn = find.text('বাতিল');
+          if (cancelBtn.evaluate().isNotEmpty) {
+            await tester.tap(cancelBtn.first);
+            await tester.pumpAndSettle();
+          }
+        }
+      }
     });
   });
 }

@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/ai_config_service.dart';
 import '../../../core/services/contact_share_helper.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
+import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/community_hub_repository.dart';
 import '../../feed/presentation/widgets/post_comments_sheet.dart';
@@ -159,6 +161,29 @@ class _WifiIspHubScreenState extends State<WifiIspHubScreen> {
                     maxLines: 2,
                     decoration: AppLabeledField.decoration(
                       hint: ctx.tr('যেমন: রাতে স্পিড ভালো থাকে, কল দিলে ১ ঘণ্টায় ঠিক করে দেয়', 'e.g. Stable speed at night, quick support'),
+                    ).copyWith(
+                      suffixIcon: ctx.read<AiConfigService>().isVoiceEnabled
+                          ? IconButton(
+                              icon: const Icon(Icons.mic_rounded, color: AppColors.accent, size: 19),
+                              onPressed: () async {
+                                final spoken = await VoiceInputSheet.dictateText(
+                                  ctx,
+                                  title: ctx.trRead('WiFi সার্ভিস সম্পর্কে বলুন', 'Speak WiFi Review'),
+                                  exampleHint: ctx.trRead('গতি ও সাপোর্ট কেমন তা বলুন', 'Describe speed and customer support'),
+                                  fieldHint: 'WiFi ISP service review in Bangladesh',
+                                  samplePhrases: const [
+                                    'রাতে স্পিড ভালো থাকে, লাইন কাটলে দ্রুত ঠিক করে দেয়',
+                                    'দাম অনুযায়ী গতি ভালো, তবে বৃষ্টির সময় একটু স্লো হয়',
+                                  ],
+                                );
+                                if (spoken != null && spoken.isNotEmpty) {
+                                  commentCtrl.text = commentCtrl.text.trim().isEmpty
+                                      ? spoken
+                                      : '${commentCtrl.text.trim()} $spoken';
+                                }
+                              },
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -227,6 +252,23 @@ class _WifiIspHubScreenState extends State<WifiIspHubScreen> {
                   'এলাকা বা WiFi কোম্পানির নাম খুঁজুন...',
                   'Search by area or WiFi provider name...',
                 ),
+                suffixIcon: context.watch<AiConfigService>().isVoiceEnabled
+                    ? IconButton(
+                        icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                        onPressed: () async {
+                          final spoken = await VoiceInputSheet.dictateText(
+                            context,
+                            title: context.trRead('এলাকা বা WiFi কোম্পানির নাম বলুন', 'Speak Area or WiFi Provider'),
+                            exampleHint: context.trRead('এলাকা বা ISP-এর নাম বলুন', 'Say area or ISP name'),
+                            fieldHint: 'Search WiFi ISP by area',
+                            samplePhrases: const ['উপশহর', 'লক্ষ্মীপুর', 'মিরপুর', 'পদ্মা নেট'],
+                          );
+                          if (spoken != null && spoken.isNotEmpty && mounted) {
+                            setState(() => _searchCtrl.text = spoken.trim());
+                          }
+                        },
+                      )
+                    : null,
                 filled: true,
                 fillColor: AppColors.surfaceVariant,
                 border: OutlineInputBorder(

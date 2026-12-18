@@ -266,6 +266,16 @@ class ProfileScreen extends StatelessWidget {
                         onPressed: () => context.push(RouteNames.compareProperties),
                       ),
                       ActionChip(
+                        avatar: const Icon(Icons.restaurant_menu_rounded, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('মেস মিল ম্যানেজার', 'Mess Meal Manager')),
+                        onPressed: () => context.push(RouteNames.messMealManager),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.account_balance_wallet_outlined, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('পারিবারিক খরচ', 'Family Finance')),
+                        onPressed: () => context.push(RouteNames.familyFinance),
+                      ),
+                      ActionChip(
                         avatar: const Icon(Icons.school_outlined, size: 17, color: AppColors.primary),
                         label: Text(context.tr('কিন্ডারগার্টেন আলোচনা', 'Kindergartens')),
                         onPressed: () => context.push(RouteNames.kindergartenHub),

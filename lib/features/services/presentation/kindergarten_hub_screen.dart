@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/ai_config_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
+import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/community_hub_repository.dart';
 import '../../feed/presentation/widgets/post_comments_sheet.dart';
@@ -150,6 +152,29 @@ class _KindergartenHubScreenState extends State<KindergartenHubScreen> {
                     maxLines: 2,
                     decoration: AppLabeledField.decoration(
                       hint: ctx.tr('যেমন: শিক্ষকরা যত্নশীল, পরিবেশ নিরাপদ', 'e.g. Caring teachers, safe campus'),
+                    ).copyWith(
+                      suffixIcon: ctx.read<AiConfigService>().isVoiceEnabled
+                          ? IconButton(
+                              icon: const Icon(Icons.mic_rounded, color: AppColors.accent, size: 19),
+                              onPressed: () async {
+                                final spoken = await VoiceInputSheet.dictateText(
+                                  ctx,
+                                  title: ctx.trRead('কিন্ডারগার্টেনের ভালো দিক বলুন', 'Speak Good Points (Pros)'),
+                                  exampleHint: ctx.trRead('শিক্ষক, পড়াশোনা বা পরিবেশ নিয়ে বলুন', 'Share teachers, safety, or study quality'),
+                                  fieldHint: 'Kindergarten pros review by parent',
+                                  samplePhrases: const [
+                                    'শিক্ষকরা খুবই যত্নশীল এবং পরিবেশ নিরাপদ',
+                                    'ইংরেজি ও বাংলা দুইটাই সুন্দরভাবে শেখায়',
+                                  ],
+                                );
+                                if (spoken != null && spoken.isNotEmpty) {
+                                  prosCtrl.text = prosCtrl.text.trim().isEmpty
+                                      ? spoken
+                                      : '${prosCtrl.text.trim()} $spoken';
+                                }
+                              },
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -161,6 +186,29 @@ class _KindergartenHubScreenState extends State<KindergartenHubScreen> {
                     maxLines: 2,
                     decoration: AppLabeledField.decoration(
                       hint: ctx.tr('যেমন: খেলার মাঠ ছোট বা ফি কিছুটা বেশি', 'e.g. Small playground or higher fees'),
+                    ).copyWith(
+                      suffixIcon: ctx.read<AiConfigService>().isVoiceEnabled
+                          ? IconButton(
+                              icon: const Icon(Icons.mic_rounded, color: AppColors.accent, size: 19),
+                              onPressed: () async {
+                                final spoken = await VoiceInputSheet.dictateText(
+                                  ctx,
+                                  title: ctx.trRead('কিন্ডারগার্টেনের মন্দ দিক বলুন', 'Speak Cons / Improvements'),
+                                  exampleHint: ctx.trRead('কোনো অসুবিধা বা উন্নতির জায়গা বলুন', 'Mention any issues or areas to improve'),
+                                  fieldHint: 'Kindergarten cons review by parent',
+                                  samplePhrases: const [
+                                    'খেলার মাঠ একটু ছোট এবং যানজট থাকে',
+                                    'মাসিক ফি তুলনামূলক কিছুটা বেশি',
+                                  ],
+                                );
+                                if (spoken != null && spoken.isNotEmpty) {
+                                  consCtrl.text = consCtrl.text.trim().isEmpty
+                                      ? spoken
+                                      : '${consCtrl.text.trim()} $spoken';
+                                }
+                              },
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -229,6 +277,23 @@ class _KindergartenHubScreenState extends State<KindergartenHubScreen> {
                   'এলাকা বা কিন্ডারগার্টেনের নাম খুঁজুন...',
                   'Search by area or kindergarten name...',
                 ),
+                suffixIcon: context.watch<AiConfigService>().isVoiceEnabled
+                    ? IconButton(
+                        icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                        onPressed: () async {
+                          final spoken = await VoiceInputSheet.dictateText(
+                            context,
+                            title: context.trRead('এলাকা বা কিন্ডারগার্টেনের নাম বলুন', 'Speak Area or Kindergarten Name'),
+                            exampleHint: context.trRead('এলাকার নাম বলুন', 'Say neighborhood or school name'),
+                            fieldHint: 'Search kindergarten by area in Bangladesh',
+                            samplePhrases: const ['উপশহর', 'সাহেব বাজার', 'মিরপুর ১০', 'ধানমন্ডি'],
+                          );
+                          if (spoken != null && spoken.isNotEmpty && mounted) {
+                            setState(() => _searchCtrl.text = spoken.trim());
+                          }
+                        },
+                      )
+                    : null,
                 filled: true,
                 fillColor: AppColors.surfaceVariant,
                 border: OutlineInputBorder(
