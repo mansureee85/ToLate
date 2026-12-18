@@ -21,6 +21,8 @@ class FamilyTransactionEntrySheet extends StatefulWidget {
   static Future<void> show(BuildContext context, {required bool isIncome}) {
     return showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
@@ -132,16 +134,18 @@ class _FamilyTransactionEntrySheetState extends State<FamilyTransactionEntryShee
     final forWhomOptions = repo.forWhomOptions;
     final voiceEnabled = context.read<AiConfigService>().isVoiceEnabled;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 14,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 18,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
-        child: SingleChildScrollView(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 12,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 18,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.84),
+          child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -198,6 +202,11 @@ class _FamilyTransactionEntrySheetState extends State<FamilyTransactionEntryShee
                               hintText: '0',
                               hintStyle: TextStyle(color: Colors.white54, fontSize: 28, fontWeight: FontWeight.bold),
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(vertical: 4),
                               filled: false,
                             ),
                           ),
@@ -265,7 +274,9 @@ class _FamilyTransactionEntrySheetState extends State<FamilyTransactionEntryShee
 
               // 4. ক্যাটাগরি ও পণ্যের বিবরণ (Category, Item, Qty, Unit, Note)
               _SectionBox(
-                title: context.tr('ক্যাটাগরি ও পণ্যের বিবরণ', 'Category & Item Details'),
+                title: widget.isIncome
+                    ? context.tr('আয়ের উৎস ও বিবরণ', 'Income Source & Details')
+                    : context.tr('ক্যাটাগরি ও পণ্যের বিবরণ', 'Category & Item Details'),
                 icon: Icons.category_outlined,
                 color: AppColors.primary,
                 child: Column(
@@ -433,6 +444,7 @@ class _FamilyTransactionEntrySheetState extends State<FamilyTransactionEntryShee
             ],
           ),
         ),
+      ),
       ),
     );
   }
