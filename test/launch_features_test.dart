@@ -601,6 +601,48 @@ void main() {
       expect(ben.rewards, 1500.0);
       expect(ben.charges, 500.0);
       expect(ben.net, 1000.0);
+
+      // 5. Exact user voice scenario: Transport route + Credit Card even with empty card list!
+      final vTransport = FamilyVoiceParser.parse(
+        rawText: 'আজকে রাজশাহী কোর্ট স্টেশন থেকে রহনপুর গেলাম ট্রেনে ভাড়া লেগেছে ৬৫ টাকা ক্রেডিট কার্ড থেকে',
+        forWhomOptions: fam.forWhomOptions,
+        paymentSourceOptions: FamilyFinanceRepository.defaultWallets, // NO cards added yet!
+      );
+      expect(vTransport.intent, FamilyVoiceIntent.transport);
+      expect(vTransport.fromLocation, 'রাজশাহী কোর্ট স্টেশন');
+      expect(vTransport.toLocation, 'রহনপুর');
+      expect(vTransport.transportMode, FamilyTransportMode.train);
+      expect(vTransport.amount, 65.0);
+      expect(vTransport.isCreditCardPayment, isTrue);
+      expect(vTransport.paidBy, FamilyVoiceParser.genericCreditCardLabel);
+
+      // 6. Transfer, Loan & Card Benefit voice intents
+      final vAtm = FamilyVoiceParser.parse(
+        rawText: 'ব্যাংক থেকে ২০ হাজার টাকা এটিএম থেকে তুললাম',
+        forWhomOptions: fam.forWhomOptions,
+        paymentSourceOptions: fam.paymentSourceOptions,
+      );
+      expect(vAtm.intent, FamilyVoiceIntent.transfer);
+      expect(vAtm.amount, 20000.0);
+
+      final vLoan = FamilyVoiceParser.parse(
+        rawText: 'কামালকে ৩০০০ টাকা ধার দিলাম',
+        forWhomOptions: fam.forWhomOptions,
+        paymentSourceOptions: fam.paymentSourceOptions,
+      );
+      expect(vLoan.intent, FamilyVoiceIntent.loan);
+      expect(vLoan.loanPersonName, 'কামাল');
+      expect(vLoan.isLoanPayable, isFalse);
+      expect(vLoan.amount, 3000.0);
+
+      final vReward = FamilyVoiceParser.parse(
+        rawText: 'ব্র্যাক কার্ডে ১৫০০ টাকা রিওয়ার্ড পয়েন্ট পেলাম',
+        forWhomOptions: fam.forWhomOptions,
+        paymentSourceOptions: fam.paymentSourceOptions,
+      );
+      expect(vReward.intent, FamilyVoiceIntent.cardBenefit);
+      expect(vReward.isCardReward, isTrue);
+      expect(vReward.amount, 1500.0);
     });
   });
 }
