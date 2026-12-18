@@ -52,6 +52,7 @@ import 'package:tolate/features/search/presentation/search_wizard_screen.dart';
 import 'package:tolate/features/services/presentation/family_finance_screen.dart';
 import 'package:tolate/features/services/presentation/widgets/family_credit_cards_tab.dart';
 import 'package:tolate/features/services/presentation/widgets/family_transaction_entry_sheet.dart';
+import 'package:tolate/features/services/presentation/widgets/family_voice_smart_entry_sheet.dart';
 import 'package:tolate/features/services/presentation/kindergarten_hub_screen.dart';
 import 'package:tolate/features/services/presentation/mess_meal_manager_screen.dart';
 import 'package:tolate/features/services/presentation/shifting_services_screen.dart';
@@ -427,11 +428,19 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
-        // Paribarik Khoroch Full Expense Entry Sheet
+        // Paribarik Khoroch Full Expense Entry Sheet & All-in-One Voice Smart Entry Sheet
         await _pumpAtNarrowPhone(
           tester,
           _wrapWithProviders(
             const Scaffold(body: FamilyTransactionEntrySheet(isIncome: false)),
+            familyRepo: famRepo,
+          ),
+          size: size,
+        );
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(
+            const Scaffold(body: FamilyVoiceSmartEntrySheet()),
             familyRepo: famRepo,
           ),
           size: size,

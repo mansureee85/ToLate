@@ -148,25 +148,26 @@ class FamilyVoiceParser {
       }
     }
 
-    // 3. For Whom (কার উদ্দেশ্যে)
+    // 3. For Whom (কার উদ্দেশ্যে) — handle both composed (য়) & decomposed (য+়) Bengali Unicode
+    final normalizedLower = lower.replaceAll('য়', 'য়').replaceAll('ড়', 'ড়').replaceAll('ঢ়', 'ঢ়');
     String forWhom = 'পরিবার (Family)';
-    if (lower.contains('অফিস') || lower.contains('office')) {
+    if (normalizedLower.contains('অফিস') || normalizedLower.contains('office')) {
       forWhom = 'অফিস (Office)';
-    } else if (lower.contains('স্ত্রী') || lower.contains('বউ') || lower.contains('স্বামী') || lower.contains('wife')) {
+    } else if (normalizedLower.contains('স্ত্রী') || normalizedLower.contains('বউ') || normalizedLower.contains('স্বামী') || normalizedLower.contains('wife')) {
       forWhom = 'স্ত্রী / স্বামী';
-    } else if (lower.contains('বাচ্চা') || lower.contains('বাবু') || lower.contains('সন্তান') || lower.contains('ছেলে') || lower.contains('মেয়ে') || lower.contains('kids')) {
+    } else if (normalizedLower.contains('বাচ্চা') || normalizedLower.contains('বাবু') || normalizedLower.contains('সন্তান') || normalizedLower.contains('ছেলে') || normalizedLower.contains('মেয়ে') || normalizedLower.contains('kids')) {
       forWhom = 'সন্তান';
-    } else if (lower.contains('বাবা') || lower.contains('আব্বা') || lower.contains('মা') || lower.contains('আম্মা') || lower.contains('parents')) {
+    } else if (normalizedLower.contains('বাবা') || normalizedLower.contains('আব্বা') || normalizedLower.contains('মা') || normalizedLower.contains('আম্মা') || normalizedLower.contains('parents')) {
       forWhom = 'বাবা-মা';
-    } else if (lower.contains('নিজের') || lower.contains('আমার জন্য') || lower.contains('self')) {
+    } else if (normalizedLower.contains('নিজের') || normalizedLower.contains('আমার জন্য') || normalizedLower.contains('self')) {
       forWhom = 'নিজের জন্য';
-    } else if (lower.contains('অতিথি') || lower.contains('মেহমান') || lower.contains('আত্মীয়') || lower.contains('guest')) {
+    } else if (normalizedLower.contains('অতিথি') || normalizedLower.contains('মেহমান') || normalizedLower.contains('আত্মীয়') || normalizedLower.contains('guest')) {
       forWhom = 'অতিথি / আত্মীয়';
-    } else if (lower.contains('দান') || lower.contains('সাদাকাহ') || lower.contains('যাকাত') || lower.contains('মসজিদ') || lower.contains('charity')) {
+    } else if (normalizedLower.contains('দান') || normalizedLower.contains('সাদাকাহ') || normalizedLower.contains('যাকাত') || normalizedLower.contains('মসজিদ') || normalizedLower.contains('charity')) {
       forWhom = 'দান / সাদাকাহ';
     } else {
       for (final m in forWhomOptions) {
-        if (lower.contains(m.toLowerCase())) {
+        if (normalizedLower.contains(m.toLowerCase())) {
           forWhom = m;
           break;
         }
