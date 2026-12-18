@@ -5,114 +5,23 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/services/ai_config_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
-import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/family_finance_repository.dart';
 import 'widgets/family_credit_cards_tab.dart';
+import 'widgets/family_transaction_entry_sheet.dart';
+import 'widgets/family_wallets_and_reports_tabs.dart';
 
-/// Complete Family Expense & Finance Tracker (Paribarik Khoroch) integrated into ToLate.
-class FamilyFinanceScreen extends StatelessWidget {
+/// Complete Family Expense & Finance Tracker (Paribarik Khoroch full theme & modules) inside ToLate.
+class FamilyFinanceScreen extends StatefulWidget {
   const FamilyFinanceScreen({super.key});
 
-  void _openAddTransactionDialog(BuildContext context, {required bool isIncome}) {
-    final categories = isIncome
-        ? FamilyFinanceRepository.incomeCategories
-        : FamilyFinanceRepository.expenseCategories;
-    String selectedCategory = categories.first;
-    final amountCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
+  @override
+  State<FamilyFinanceScreen> createState() => _FamilyFinanceScreenState();
+}
 
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(
-            isIncome
-                ? ctx.tr('নতুন আয় যুক্ত করুন', 'Add Income')
-                : ctx.tr('নতুন পারিবারিক খরচ যুক্ত করুন', 'Add Family Expense'),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppLabeledField(
-                  label: ctx.tr('ক্যাটাগরি', 'Category'),
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: selectedCategory,
-                    decoration: AppLabeledField.decoration(),
-                    items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                    onChanged: (v) => setDialogState(() => selectedCategory = v ?? selectedCategory),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                AppLabeledField(
-                  label: ctx.tr('টাকার পরিমাণ (৳)', 'Amount (BDT)'),
-                  child: TextField(
-                    controller: amountCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: AppLabeledField.decoration(hint: '1500'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                AppLabeledField(
-                  label: ctx.tr('বিবরণ / নোট', 'Note'),
-                  child: TextField(
-                    controller: noteCtrl,
-                    maxLines: 2,
-                    decoration: AppLabeledField.decoration(
-                      hint: ctx.tr('যেমন: কাঁচাবাজার ও মাছ কেনা', 'e.g. Grocery & fish'),
-                    ).copyWith(
-                      suffixIcon: ctx.read<AiConfigService>().isVoiceEnabled
-                          ? IconButton(
-                              icon: const Icon(Icons.mic_rounded, color: AppColors.accent, size: 19),
-                              onPressed: () async {
-                                final spoken = await VoiceInputSheet.dictateText(
-                                  ctx,
-                                  title: ctx.trRead('খরচ বা আয়ের বিবরণ বলুন', 'Speak Transaction Note'),
-                                  exampleHint: ctx.trRead('কী বাবদ খরচ/আয় হয়েছে বলুন', 'Say what this was for'),
-                                  fieldHint: 'Family expense or income note',
-                                  samplePhrases: const [
-                                    'মাসিক বাজার ও সবজি কেনা',
-                                    'বাচ্চার স্কুলের মাসিক বেতন',
-                                    'বিদ্যুৎ ও গ্যাস বিল পরিশোধ',
-                                  ],
-                                );
-                                if (spoken != null && spoken.isNotEmpty) {
-                                  noteCtrl.text = spoken;
-                                }
-                              },
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('বাতিল', 'Cancel'))),
-            ElevatedButton(
-              onPressed: () async {
-                final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
-                if (amt <= 0) return;
-                await context.read<FamilyFinanceRepository>().addTransaction(
-                      isIncome: isIncome,
-                      category: selectedCategory,
-                      amount: amt,
-                      note: noteCtrl.text,
-                    );
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: Text(ctx.tr('সংরক্ষণ', 'Save')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+class _FamilyFinanceScreenState extends State<FamilyFinanceScreen> {
+  String _selectedPersonFilter = 'সব';
 
   void _openSetBudgetDialog(BuildContext context) {
     String selectedCategory = FamilyFinanceRepository.expenseCategories.first;
@@ -197,10 +106,10 @@ class FamilyFinanceScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 AppLabeledField(
-                  label: ctx.tr('ব্যক্তির নাম', 'Person Name'),
+                  label: ctx.tr('ব্যক্তি / ব্যাংকের নাম', 'Person / Bank Name'),
                   child: TextField(
                     controller: personCtrl,
-                    decoration: AppLabeledField.decoration(hint: ctx.tr('যেমন: কামাল ভাই', 'e.g. Kamal')),
+                    decoration: AppLabeledField.decoration(hint: ctx.tr('যেমন: কামাল / ব্যাংক লোন', 'e.g. Kamal / Bank Loan')),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -214,10 +123,10 @@ class FamilyFinanceScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 AppLabeledField(
-                  label: ctx.tr('মন্তব্য (ঐচ্ছিক)', 'Note (Optional)'),
+                  label: ctx.tr('বিবরণ (ঐচ্ছিক)', 'Note (Optional)'),
                   child: TextField(
                     controller: noteCtrl,
-                    decoration: AppLabeledField.decoration(hint: ctx.tr('কবে ফেরত দেওয়া হবে', 'Due date / note')),
+                    decoration: AppLabeledField.decoration(hint: ctx.tr('যেমন: জরুরি প্রয়োজন', 'e.g. Emergency')),
                   ),
                 ),
               ],
@@ -237,7 +146,7 @@ class FamilyFinanceScreen extends StatelessWidget {
                     );
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: Text(ctx.tr('সংরক্ষণ', 'Save')),
+              child: Text(ctx.tr('যুক্ত করুন', 'Add')),
             ),
           ],
         ),
@@ -311,9 +220,12 @@ class FamilyFinanceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isEn = context.isEnglish;
     final repo = context.watch<FamilyFinanceRepository>();
+    final visibleTxs = _selectedPersonFilter == 'সব'
+        ? repo.transactions
+        : repo.transactions.where((t) => t.forWhom == _selectedPersonFilter).toList();
 
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.tr('পারিবারিক খরচ হিসাব', 'Family Expense Tracker')),
@@ -333,12 +245,13 @@ class FamilyFinanceScreen extends StatelessWidget {
           ],
           bottom: TabBar(
             isScrollable: true,
-            labelColor: AppColors.primary,
-            indicatorColor: AppColors.primary,
+            labelColor: const Color(0xFF3F51B5),
+            indicatorColor: const Color(0xFF3F51B5),
             tabs: [
-              Tab(text: context.tr('আয় ও ব্যয়', 'Income/Expense')),
+              Tab(text: context.tr('হিসাব', 'Ledger')),
+              Tab(text: context.tr('ওয়ালেট', 'Wallets')),
               Tab(text: context.tr('ক্রেডিট কার্ড', 'Credit Cards')),
-              Tab(text: context.tr('বাজেট', 'Budgets')),
+              Tab(text: context.tr('বিশ্লেষণ ও বাজেট', 'Reports & Budget')),
               Tab(text: context.tr('ঋণ/ধার-দেনা', 'Loans')),
               Tab(text: context.tr('বিল রিমাইন্ডার', 'Bill Reminders')),
             ],
@@ -346,7 +259,7 @@ class FamilyFinanceScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            // TAB 1: Dashboard + Income/Expense
+            // TAB 1: Paribarik Khoroch Indigo Dashboard + Rich Ledger
             ListView(
               padding: const EdgeInsets.all(14),
               children: [
@@ -354,42 +267,52 @@ class FamilyFinanceScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [AppColors.primaryDark, AppColors.primary],
+                      colors: [Color(0xFF283593), Color(0xFF3F51B5), Color(0xFF5C6BC0)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF3F51B5).withValues(alpha: 0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         context.tr(
-                          'পারিবারিক আয়-ব্যয়, ক্রেডিট কার্ড ও বাজেট হিসাব-নিকাশ',
-                          'Track daily family income, expenses, credit cards & budgets',
+                          'পারিবারিক আয়-ব্যয়, ওয়ালেট, ক্রেডিট কার্ড ও বাজেট',
+                          'Family income, expenses, wallets, credit cards & budgets',
                         ),
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        style: const TextStyle(color: Colors.white70, fontSize: 11.5),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '৳ ${repo.netBalance.toStringAsFixed(0)}',
-                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+                        style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 10),
-                      Row(
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 6,
                         children: [
-                          Expanded(
-                            child: Text(
-                              context.tr('মোট আয়: ৳${repo.totalIncome.toStringAsFixed(0)}', 'Income: ৳${repo.totalIncome.toStringAsFixed(0)}'),
-                              style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.w700, fontSize: 12.5),
-                            ),
+                          Text(
+                            context.tr('আয়: ৳${repo.totalIncome.toStringAsFixed(0)}', 'Income: ৳${repo.totalIncome.toStringAsFixed(0)}'),
+                            style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.w700, fontSize: 12.5),
                           ),
-                          Expanded(
-                            child: Text(
-                              context.tr('মোট ব্যয়: ৳${repo.totalExpense.toStringAsFixed(0)}', 'Expense: ৳${repo.totalExpense.toStringAsFixed(0)}'),
-                              style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w700, fontSize: 12.5),
-                            ),
+                          Text(
+                            context.tr('ব্যয়: ৳${repo.totalExpense.toStringAsFixed(0)}', 'Expense: ৳${repo.totalExpense.toStringAsFixed(0)}'),
+                            style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w700, fontSize: 12.5),
                           ),
+                          if (repo.totalCreditCardOutstanding > 0)
+                            Text(
+                              context.tr('কার্ড বকেয়া: ৳${repo.totalCreditCardOutstanding.toStringAsFixed(0)}', 'Card Due: ৳${repo.totalCreditCardOutstanding.toStringAsFixed(0)}'),
+                              style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.w700, fontSize: 12),
+                            ),
                         ],
                       ),
                     ],
@@ -400,114 +323,152 @@ class FamilyFinanceScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF3F51B5),
+                          foregroundColor: Colors.white,
+                        ),
                         icon: const Icon(Icons.remove_circle_outline, size: 17),
                         label: Text(context.tr('খরচ যোগ', 'Add Expense')),
-                        onPressed: () => _openAddTransactionDialog(context, isIncome: false),
+                        onPressed: () => FamilyTransactionEntrySheet.show(context, isIncome: false),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                        ),
                         icon: const Icon(Icons.add_circle_outline, size: 17),
                         label: Text(context.tr('আয় যোগ', 'Add Income')),
-                        onPressed: () => _openAddTransactionDialog(context, isIncome: true),
+                        onPressed: () => FamilyTransactionEntrySheet.show(context, isIncome: true),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                if (repo.transactions.isEmpty)
+                const SizedBox(height: 10),
+
+                // Quick filter by কার উদ্দেশ্যে (For Whom)
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: ['সব', ...repo.forWhomOptions].map((p) {
+                      final selected = _selectedPersonFilter == p;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          selected: selected,
+                          label: Text(p, style: const TextStyle(fontSize: 11.5)),
+                          onSelected: (_) => setState(() => _selectedPersonFilter = p),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                if (visibleTxs.isEmpty)
                   AppEmptyState(
                     icon: Icons.account_balance_wallet_outlined,
                     title: context.tr('এখনো কোনো হিসাব নেই', 'No Transactions Yet'),
                     message: context.tr(
-                      'উপরের বাটন চেপে আপনার পরিবারের প্রতিদিনের আয় ও খরচ (ভয়েসসহ) সংরক্ষণ করুন।',
-                      'Tap above to record daily family income and expenses (with voice input).',
+                      'উপরের বাটন চেপে কার উদ্দেশ্যে, কিভাবে (Cash/bKash/Bank/Card) ও পণ্যের পরিমাণসহ খরচ সংরক্ষণ করুন।',
+                      'Tap Add Expense/Income to record for whom, payment source, item quantity & notes.',
                     ),
                   )
                 else
-                  ...repo.transactions.map((t) => Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: t.isIncome ? AppColors.primaryLight : Colors.red.shade50,
-                            child: Icon(
-                              t.isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                              color: t.isIncome ? AppColors.primary : AppColors.error,
-                              size: 18,
-                            ),
-                          ),
-                          title: Text(t.category, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                          subtitle: Text(
-                            '${t.note.isNotEmpty ? "${t.note} • " : ""}${t.date.day}/${t.date.month}/${t.date.year}',
-                            style: AppTextStyles.bodySmall,
-                          ),
-                          trailing: Text(
-                            '${t.isIncome ? "+" : "-"}৳${t.amount.toStringAsFixed(0)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: t.isIncome ? AppColors.primary : AppColors.error,
-                            ),
-                          ),
-                        ),
-                      )),
-              ],
-            ),
-
-            // TAB 2: Credit Cards (ক্রেডিট কার্ড — Limit, Billing Cycle, Purchase, Payment)
-            const FamilyCreditCardsTab(),
-
-            // TAB 3: Category Budgets
-            ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.pie_chart_outline_rounded, size: 18),
-                  label: Text(context.tr('ক্যাটাগরি বাজেট সেট করুন', 'Set Category Budget')),
-                  onPressed: () => _openSetBudgetDialog(context),
-                ),
-                const SizedBox(height: 12),
-                if (repo.categoryBudgets.isEmpty)
-                  AppEmptyState(
-                    icon: Icons.savings_outlined,
-                    title: context.tr('কোনো বাজেট সেট করা হয়নি', 'No Budgets Set'),
-                    message: context.tr('বাজার, বিদ্যুৎ বা স্কুল ফির মাসিক বাজেট নির্ধারণ করে খরচ নিয়ন্ত্রণে রাখুন।', 'Set monthly limits per category to stay on budget.'),
-                  )
-                else
-                  ...repo.categoryBudgets.entries.map((entry) {
-                    final spent = repo.spentForCategory(entry.key);
-                    final ratio = (spent / entry.value).clamp(0.0, 1.0);
-                    final isOver = spent > entry.value;
+                  ...visibleTxs.map((tx) {
+                    final qtyText = (tx.quantity != null && tx.quantity! > 0)
+                        ? ' (${tx.quantity!.toStringAsFixed(tx.quantity! % 1 == 0 ? 0 : 1)}${tx.unit.isNotEmpty ? " ${tx.unit}" : ""})'
+                        : '';
+                    final titleText = tx.item.isNotEmpty
+                        ? '${tx.item}$qtyText • ${tx.category}'
+                        : tx.category;
                     return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(11),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Expanded(child: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w700))),
+                                CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: tx.isIncome
+                                      ? AppColors.primaryLight
+                                      : const Color(0xFF3F51B5).withValues(alpha: 0.12),
+                                  child: Icon(
+                                    tx.isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                                    color: tx.isIncome ? AppColors.primary : const Color(0xFF3F51B5),
+                                    size: 16,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    titleText,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
                                 Text(
-                                  '৳${spent.toStringAsFixed(0)} / ৳${entry.value.toStringAsFixed(0)}',
+                                  '${tx.isIncome ? "+" : "-"}৳${tx.amount.toStringAsFixed(0)}',
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: isOver ? AppColors.error : AppColors.primary,
-                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 14,
+                                    color: tx.isIncome ? AppColors.primary : AppColors.error,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            LinearProgressIndicator(
-                              value: ratio,
-                              minHeight: 8,
-                              borderRadius: BorderRadius.circular(6),
-                              color: isOver ? AppColors.error : AppColors.primary,
-                              backgroundColor: AppColors.surfaceVariant,
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                if (!tx.isIncome)
+                                  _TagPill(
+                                    icon: Icons.person_outline,
+                                    label: tx.forWhom,
+                                    color: const Color(0xFF6D28D9),
+                                  ),
+                                _TagPill(
+                                  icon: Icons.account_balance_wallet_outlined,
+                                  label: tx.paidBy,
+                                  color: const Color(0xFF1D4ED8),
+                                ),
+                                if (tx.eventName.isNotEmpty)
+                                  _TagPill(
+                                    icon: Icons.celebration_outlined,
+                                    label: tx.eventName,
+                                    color: const Color(0xFFD97706),
+                                  ),
+                                if (tx.isReimbursable)
+                                  InkWell(
+                                    onTap: () => repo.toggleReimbursed(tx.id),
+                                    child: _TagPill(
+                                      icon: tx.isReimbursed ? Icons.check_circle : Icons.pending_actions,
+                                      label: tx.isReimbursed
+                                          ? context.tr('অফিস ফেরত পেয়েছি', 'Reimbursed')
+                                          : context.tr('অফিস থেকে ফেরত পাব', 'Pending Reimb.'),
+                                      color: tx.isReimbursed ? AppColors.primary : AppColors.error,
+                                    ),
+                                  ),
+                              ],
                             ),
+                            if (tx.note.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                '${tx.note} • ${tx.date.day}/${tx.date.month}/${tx.date.year}',
+                                style: AppTextStyles.bodySmall,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -516,7 +477,16 @@ class FamilyFinanceScreen extends StatelessWidget {
               ],
             ),
 
-            // TAB 3: Loans (পাওনা / দেনা)
+            // TAB 2: Wallets (Cash, Bank, bKash, Nagad, Rocket + Transfer)
+            const FamilyWalletsTab(),
+
+            // TAB 3: Credit Cards (Limit, FIFO Billing Cycle, Purchase, Cash Advance, Payment)
+            const FamilyCreditCardsTab(),
+
+            // TAB 4: Reports & Budgets (By Person, By Source, Events, Charity, Budget Guard)
+            FamilyReportsTab(onSetBudget: () => _openSetBudgetDialog(context)),
+
+            // TAB 5: Loans (পাওনা / দেনা)
             ListView(
               padding: const EdgeInsets.all(14),
               children: [
@@ -556,7 +526,7 @@ class FamilyFinanceScreen extends StatelessWidget {
               ],
             ),
 
-            // TAB 4: Recurring Bill Reminders (School Fee, Internet, Credit Card, Installment)
+            // TAB 6: Recurring Bill Reminders
             ListView(
               padding: const EdgeInsets.all(14),
               children: [
@@ -591,6 +561,36 @@ class FamilyFinanceScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TagPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _TagPill({required this.icon, required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+          ),
+        ],
       ),
     );
   }

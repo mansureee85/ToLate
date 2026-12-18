@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-/// A single family income or expense transaction (inspired by Paribarik Khoroch).
+/// A single family income or expense transaction (full Paribarik Khoroch model).
 class FamilyTransaction {
   final String id;
   final bool isIncome;
@@ -11,6 +11,14 @@ class FamilyTransaction {
   final double amount;
   final String note;
   final DateTime date;
+  final String paidBy; // কিভাবে / কোন মাধ্যম (Cash, Bank, bKash, Nagad, Rocket, Credit Card)
+  final String forWhom; // কার উদ্দেশ্যে (পরিবার, নিজের জন্য, স্ত্রী/স্বামী, সন্তান, বাবা-মা, অফিস, দান)
+  final String item; // পণ্য/আইটেম (যেমন: চাল, মাছ, ওষুধ)
+  final double? quantity; // পরিমাণ
+  final String unit; // একক (কেজি, লিটার, পিস, ডজন)
+  final String eventName; // বিশেষ অনুষ্ঠান / সফর ট্যাগ
+  final bool isReimbursable; // অফিস/অন্যের কাছ থেকে ফেরতযোগ্য কিনা
+  final bool isReimbursed; // ফেরত পাওয়া গেছে কিনা
 
   const FamilyTransaction({
     required this.id,
@@ -19,7 +27,32 @@ class FamilyTransaction {
     required this.amount,
     required this.note,
     required this.date,
+    this.paidBy = 'নগদ (Cash)',
+    this.forWhom = 'পরিবার (Family)',
+    this.item = '',
+    this.quantity,
+    this.unit = '',
+    this.eventName = '',
+    this.isReimbursable = false,
+    this.isReimbursed = false,
   });
+
+  FamilyTransaction copyWith({bool? isReimbursed}) => FamilyTransaction(
+        id: id,
+        isIncome: isIncome,
+        category: category,
+        amount: amount,
+        note: note,
+        date: date,
+        paidBy: paidBy,
+        forWhom: forWhom,
+        item: item,
+        quantity: quantity,
+        unit: unit,
+        eventName: eventName,
+        isReimbursable: isReimbursable,
+        isReimbursed: isReimbursed ?? this.isReimbursed,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -28,6 +61,14 @@ class FamilyTransaction {
         'amount': amount,
         'note': note,
         'date': date.toIso8601String(),
+        'paidBy': paidBy,
+        'forWhom': forWhom,
+        'item': item,
+        'quantity': quantity,
+        'unit': unit,
+        'eventName': eventName,
+        'isReimbursable': isReimbursable,
+        'isReimbursed': isReimbursed,
       };
 
   factory FamilyTransaction.fromJson(Map<String, dynamic> json) => FamilyTransaction(
@@ -37,6 +78,14 @@ class FamilyTransaction {
         amount: (json['amount'] as num?)?.toDouble() ?? 0,
         note: json['note'] as String? ?? '',
         date: DateTime.tryParse(json['date'] as String? ?? '') ?? DateTime.now(),
+        paidBy: json['paidBy'] as String? ?? 'নগদ (Cash)',
+        forWhom: json['forWhom'] as String? ?? 'পরিবার (Family)',
+        item: json['item'] as String? ?? '',
+        quantity: (json['quantity'] as num?)?.toDouble(),
+        unit: json['unit'] as String? ?? '',
+        eventName: json['eventName'] as String? ?? '',
+        isReimbursable: json['isReimbursable'] as bool? ?? false,
+        isReimbursed: json['isReimbursed'] as bool? ?? false,
       );
 }
 
@@ -311,7 +360,38 @@ class FamilyFinanceRepository extends ChangeNotifier {
     'ব্যবসা',
     'বাসা ভাড়া আয়',
     'ফ্রিল্যান্সিং',
+    'অফিস রিইম্বার্সমেন্ট',
     'অন্যান্য আয়',
+  ];
+
+  static const List<String> defaultWallets = [
+    'নগদ (Cash)',
+    'ব্যাংক অ্যাকাউন্ট',
+    'বিকাশ (bKash)',
+    'নগদ (Nagad)',
+    'রকেট (Rocket)',
+  ];
+
+  static const List<String> defaultForWhomList = [
+    'পরিবার (Family)',
+    'নিজের জন্য',
+    'স্ত্রী / স্বামী',
+    'সন্তান',
+    'বাবা-মা',
+    'অফিস (Office)',
+    'অতিথি / আত্মীয়',
+    'দান / সাদাকাহ',
+  ];
+
+  static const List<String> commonUnits = [
+    '',
+    'কেজি',
+    'গ্রাম',
+    'লিটার',
+    'পিস',
+    'ডজন',
+    'প্যাকেট',
+    'হালি',
   ];
 
   final List<FamilyTransaction> _transactions = [];
@@ -320,6 +400,14 @@ class FamilyFinanceRepository extends ChangeNotifier {
   final List<FamilyBillReminder> _reminders = [];
   final List<FamilyCreditCard> _creditCards = [];
   final List<CreditCardTx> _cardTransactions = [];
+  final Map<String, double> _walletOpeningBalances = {
+    'নগদ (Cash)': 0.0,
+    'ব্যাংক অ্যাকাউন্ট': 0.0,
+    'বিকাশ (bKash)': 0.0,
+    'নগদ (Nagad)': 0.0,
+    'রকেট (Rocket)': 0.0,
+  };
+  final List<String> _customMembers = [];
 
   FamilyFinanceRepository() {
     _load();
@@ -331,6 +419,69 @@ class FamilyFinanceRepository extends ChangeNotifier {
   List<FamilyBillReminder> get reminders => List.unmodifiable(_reminders);
   List<FamilyCreditCard> get creditCards => List.unmodifiable(_creditCards);
   List<CreditCardTx> get cardTransactions => List.unmodifiable(_cardTransactions);
+
+  List<String> get forWhomOptions => [...defaultForWhomList, ..._customMembers];
+
+  List<String> get paymentSourceOptions => [
+        ...defaultWallets,
+        ..._creditCards.map((c) => c.name),
+      ];
+
+  double walletBalance(String walletName) {
+    final opening = _walletOpeningBalances[walletName] ?? 0.0;
+    double delta = 0.0;
+    for (final tx in _transactions) {
+      if (tx.paidBy == walletName) {
+        delta += tx.isIncome ? tx.amount : -tx.amount;
+      }
+    }
+    return opening + delta;
+  }
+
+  double get totalWalletBalance =>
+      defaultWallets.fold(0.0, (s, w) => s + walletBalance(w));
+
+  Map<String, double> get expenseByPerson {
+    final map = <String, double>{};
+    for (final tx in _transactions.where((t) => !t.isIncome)) {
+      map[tx.forWhom] = (map[tx.forWhom] ?? 0) + tx.amount;
+    }
+    return map;
+  }
+
+  Map<String, double> get expenseBySource {
+    final map = <String, double>{};
+    for (final tx in _transactions.where((t) => !t.isIncome)) {
+      map[tx.paidBy] = (map[tx.paidBy] ?? 0) + tx.amount;
+    }
+    return map;
+  }
+
+  Map<String, double> get expenseByCategory {
+    final map = <String, double>{};
+    for (final tx in _transactions.where((t) => !t.isIncome)) {
+      map[tx.category] = (map[tx.category] ?? 0) + tx.amount;
+    }
+    return map;
+  }
+
+  Map<String, double> get expenseByEvent {
+    final map = <String, double>{};
+    for (final tx in _transactions.where((t) => !t.isIncome && t.eventName.isNotEmpty)) {
+      map[tx.eventName] = (map[tx.eventName] ?? 0) + tx.amount;
+    }
+    return map;
+  }
+
+  double get totalCharitySpent => _transactions
+      .where((t) =>
+          !t.isIncome &&
+          (t.category.contains('দান') || t.forWhom.contains('দান')))
+      .fold(0.0, (s, t) => s + t.amount);
+
+  double get pendingReimbursementTotal => _transactions
+      .where((t) => !t.isIncome && t.isReimbursable && !t.isReimbursed)
+      .fold(0.0, (s, t) => s + t.amount);
 
   double get totalCreditCardOutstanding =>
       _creditCards.fold(0.0, (s, c) => s + c.totalOutstanding);
@@ -386,6 +537,13 @@ class FamilyFinanceRepository extends ChangeNotifier {
         ..clear()
         ..addAll((map['cardTransactions'] as List<dynamic>? ?? [])
             .map((e) => CreditCardTx.fromJson(e as Map<String, dynamic>)));
+      final savedWallets = map['walletOpenings'] as Map<String, dynamic>? ?? {};
+      savedWallets.forEach((k, v) {
+        _walletOpeningBalances[k] = (v as num).toDouble();
+      });
+      _customMembers
+        ..clear()
+        ..addAll((map['customMembers'] as List<dynamic>? ?? []).map((e) => e.toString()));
       notifyListeners();
     } catch (_) {}
   }
@@ -402,6 +560,8 @@ class FamilyFinanceRepository extends ChangeNotifier {
           'reminders': _reminders.map((e) => e.toJson()).toList(),
           'creditCards': _creditCards.map((e) => e.toJson()).toList(),
           'cardTransactions': _cardTransactions.map((e) => e.toJson()).toList(),
+          'walletOpenings': _walletOpeningBalances,
+          'customMembers': _customMembers,
         }),
       );
     } catch (_) {}
@@ -413,7 +573,15 @@ class FamilyFinanceRepository extends ChangeNotifier {
     required double amount,
     required String note,
     DateTime? date,
+    String paidBy = 'নগদ (Cash)',
+    String forWhom = 'পরিবার (Family)',
+    String item = '',
+    double? quantity,
+    String unit = '',
+    String eventName = '',
+    bool isReimbursable = false,
   }) async {
+    final txDate = date ?? DateTime.now();
     _transactions.insert(
       0,
       FamilyTransaction(
@@ -422,9 +590,99 @@ class FamilyFinanceRepository extends ChangeNotifier {
         category: category,
         amount: amount,
         note: note.trim(),
-        date: date ?? DateTime.now(),
+        date: txDate,
+        paidBy: paidBy,
+        forWhom: forWhom,
+        item: item.trim(),
+        quantity: quantity,
+        unit: unit.trim(),
+        eventName: eventName.trim(),
+        isReimbursable: isReimbursable,
       ),
     );
+
+    // If paid via a tracked Credit Card, also update the Credit Card's purchase outstanding!
+    if (!isIncome) {
+      final cardIdx = _creditCards.indexWhere((c) => c.name == paidBy);
+      if (cardIdx != -1) {
+        final card = _creditCards[cardIdx];
+        _creditCards[cardIdx] = card.copyWith(
+          purchasesOutstanding: card.purchasesOutstanding + amount,
+        );
+        _cardTransactions.insert(
+          0,
+          CreditCardTx(
+            id: const Uuid().v4(),
+            cardId: card.id,
+            type: CreditCardTxType.purchase,
+            amount: amount,
+            note: item.trim().isNotEmpty ? '${item.trim()} ($forWhom)' : '$category ($forWhom)',
+            date: txDate,
+          ),
+        );
+      }
+    }
+
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> toggleReimbursed(String txId) async {
+    final idx = _transactions.indexWhere((t) => t.id == txId);
+    if (idx == -1) return;
+    _transactions[idx] = _transactions[idx].copyWith(isReimbursed: !_transactions[idx].isReimbursed);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setWalletOpeningBalance(String walletName, double balance) async {
+    _walletOpeningBalances[walletName] = balance;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> transferBetweenWallets({
+    required String fromWallet,
+    required String toWallet,
+    required double amount,
+    String note = '',
+  }) async {
+    if (fromWallet == toWallet || amount <= 0) return;
+    final now = DateTime.now();
+    _transactions.insert(
+      0,
+      FamilyTransaction(
+        id: const Uuid().v4(),
+        isIncome: true,
+        category: 'ওয়ালেট ট্রান্সফার',
+        amount: amount,
+        note: '$fromWallet → $toWallet${note.trim().isNotEmpty ? " (${note.trim()})" : ""}',
+        date: now,
+        paidBy: toWallet,
+        forWhom: 'নিজের জন্য',
+      ),
+    );
+    _transactions.insert(
+      0,
+      FamilyTransaction(
+        id: const Uuid().v4(),
+        isIncome: false,
+        category: 'ওয়ালেট ট্রান্সফার',
+        amount: amount,
+        note: '$fromWallet → $toWallet${note.trim().isNotEmpty ? " (${note.trim()})" : ""}',
+        date: now,
+        paidBy: fromWallet,
+        forWhom: 'নিজের জন্য',
+      ),
+    );
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> addFamilyMember(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || forWhomOptions.contains(trimmed)) return;
+    _customMembers.add(trimmed);
     notifyListeners();
     await _save();
   }

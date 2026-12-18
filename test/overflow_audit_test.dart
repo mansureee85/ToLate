@@ -51,6 +51,7 @@ import 'package:tolate/features/search/presentation/saved_searches_screen.dart';
 import 'package:tolate/features/search/presentation/search_wizard_screen.dart';
 import 'package:tolate/features/services/presentation/family_finance_screen.dart';
 import 'package:tolate/features/services/presentation/widgets/family_credit_cards_tab.dart';
+import 'package:tolate/features/services/presentation/widgets/family_transaction_entry_sheet.dart';
 import 'package:tolate/features/services/presentation/kindergarten_hub_screen.dart';
 import 'package:tolate/features/services/presentation/mess_meal_manager_screen.dart';
 import 'package:tolate/features/services/presentation/shifting_services_screen.dart';
@@ -351,6 +352,12 @@ void main() {
         category: 'বাজার ও খাবার',
         amount: 14500,
         note: 'মাসিক কাঁচাবাজার ও সুপারশপ',
+        paidBy: 'বিকাশ (bKash)',
+        forWhom: 'পরিবার (Family)',
+        item: 'মিনিকেট চাল ও মাছ',
+        quantity: 25,
+        unit: 'কেজি',
+        eventName: 'মাসিক বাজার',
       );
       await famRepo.setCategoryBudget('বাজার ও খাবার', 12000);
       await famRepo.addLoan(
@@ -405,13 +412,13 @@ void main() {
           }
         }
 
-        // Family Finance (all 5 tabs including populated Credit Cards)
+        // Family Finance (all 6 tabs including Wallets, Credit Cards, Reports & Budget)
         await _pumpAtNarrowPhone(
           tester,
           _wrapWithProviders(const FamilyFinanceScreen(), familyRepo: famRepo),
           size: size,
         );
-        for (final tabLabel in const ['ক্রেডিট কার্ড', 'বাজেট', 'ঋণ/ধার-দেনা', 'বিল রিমাইন্ডার']) {
+        for (final tabLabel in const ['ওয়ালেট', 'ক্রেডিট কার্ড', 'বিশ্লেষণ ও বাজেট', 'ঋণ/ধার-দেনা', 'বিল রিমাইন্ডার']) {
           final finder = find.text(tabLabel);
           if (finder.evaluate().isNotEmpty) {
             await tester.ensureVisible(finder.first);
@@ -420,6 +427,15 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
+        // Paribarik Khoroch Full Expense Entry Sheet
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(
+            const Scaffold(body: FamilyTransactionEntrySheet(isIncome: false)),
+            familyRepo: famRepo,
+          ),
+          size: size,
+        );
 
         // Populated Credit Cards tab directly + scroll to expand Statement Transactions + open Add Card dialog
         await _pumpAtNarrowPhone(
