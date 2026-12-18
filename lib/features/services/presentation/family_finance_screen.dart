@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/services/ai_config_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../data/repositories/family_finance_repository.dart';
@@ -233,15 +232,24 @@ class _FamilyFinanceScreenState extends State<FamilyFinanceScreen> {
     return DefaultTabController(
       length: 6,
       child: Scaffold(
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: AppColors.accent,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.mic_rounded),
+          label: Text(
+            context.tr('ভয়েসে এন্ট্রি', 'Voice Entry'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          onPressed: () => _openVoiceSmartEntry(context),
+        ),
         appBar: AppBar(
           title: Text(context.tr('পারিবারিক খরচ হিসাব', 'Family Expense Tracker')),
           actions: [
-            if (context.watch<AiConfigService>().isVoiceEnabled)
-              IconButton(
-                icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
-                tooltip: context.tr('ভয়েসে অটো এন্ট্রি', 'Voice Smart Entry'),
-                onPressed: () => _openVoiceSmartEntry(context),
-              ),
+            IconButton(
+              icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+              tooltip: context.tr('ভয়েসে অটো এন্ট্রি', 'Voice Smart Entry'),
+              onPressed: () => _openVoiceSmartEntry(context),
+            ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: context.tr('রিপোর্ট শেয়ার করুন', 'Share Summary'),

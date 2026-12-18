@@ -428,11 +428,19 @@ void main() {
             await tester.pumpAndSettle();
           }
         }
-        // Paribarik Khoroch Full Expense Entry Sheet & All-in-One Voice Smart Entry Sheet
+        // Paribarik Khoroch Full Expense Entry Screen & All-in-One Voice Smart Entry Sheet
         await _pumpAtNarrowPhone(
           tester,
           _wrapWithProviders(
-            const Scaffold(body: FamilyTransactionEntrySheet(isIncome: false)),
+            const FamilyTransactionEntrySheet(isIncome: false),
+            familyRepo: famRepo,
+          ),
+          size: size,
+        );
+        await _pumpAtNarrowPhone(
+          tester,
+          _wrapWithProviders(
+            const FamilyTransactionEntrySheet(isIncome: true),
             familyRepo: famRepo,
           ),
           size: size,
