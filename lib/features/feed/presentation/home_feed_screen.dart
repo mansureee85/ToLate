@@ -369,67 +369,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ),
           const SizedBox(height: 6),
 
-          // University, Metro & Office Quick Search Strip
+          // University, Metro & Office Quick Search Strip (with 1,200+ All Areas Directory)
           const LandmarkQuickSearchBar(),
           const SizedBox(height: 10),
-
-          // Local Community & Services 4-Tile Quick Grid (Pathao / bKash Style)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr('এলাকার সার্ভিসসমূহ', 'Local Services'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _LocalServiceTile(
-                        icon: Icons.local_shipping_outlined,
-                        color: const Color(0xFFEA580C),
-                        label: context.tr('বাসা বদল', 'Shifting'),
-                        onTap: () => context.push(RouteNames.shiftingServices),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LocalServiceTile(
-                        icon: Icons.school_outlined,
-                        color: const Color(0xFF0F766E),
-                        label: context.tr('কিন্ডারগার্টেন', 'Schools'),
-                        onTap: () => context.push(RouteNames.kindergartenHub),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LocalServiceTile(
-                        icon: Icons.wifi_rounded,
-                        color: const Color(0xFF0284C7),
-                        label: context.tr('WiFi / ISP', 'WiFi / ISP'),
-                        onTap: () => context.push(RouteNames.wifiIspHub),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LocalServiceTile(
-                        icon: Icons.compare_arrows_rounded,
-                        color: const Color(0xFF7C3AED),
-                        label: context.tr('বাসা তুলনা', 'Compare'),
-                        onTap: () => context.push(RouteNames.compareProperties),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
                 ],
               ),
             ),
@@ -535,64 +477,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LocalServiceTile extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label;
-  final VoidCallback onTap;
-
-  const _LocalServiceTile({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 19),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
