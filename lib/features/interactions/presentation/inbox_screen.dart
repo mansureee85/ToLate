@@ -250,65 +250,60 @@ class _InboxScreenState extends State<InboxScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(
-          context.tr('মেসেজ ও চ্যাট', 'Chats'),
+          context.tr('মেসেজ', 'Messages'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_square, color: AppColors.primary),
-            tooltip: context.tr('নতুন চ্যাট', 'New Chat'),
-            onPressed: () => _openNewChatSheet(context),
-          ),
+          if (allConversations.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.add_comment_outlined, color: AppColors.primary),
+              tooltip: context.tr('মেসেজ পাঠান', 'New Message'),
+              onPressed: () => _openNewChatSheet(context),
+            ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.chat_rounded, size: 20),
-        label: Text(context.tr('নতুন চ্যাট', 'New Chat')),
-        onPressed: () => _openNewChatSheet(context),
       ),
       body: Column(
         children: [
-          // Messenger-style Search Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: context.tr('নাম বা বাসা খুঁজুন...', 'Search chats...'),
-                prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.textMuted),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: const Color(0xFFF1F5F9),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+          // Messenger-style Search Bar (only shown once conversations exist)
+          if (allConversations.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: context.tr('নাম বা বাসা খুঁজুন...', 'Search chats...'),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.textMuted),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: const Color(0xFFF1F5F9),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
-          ),
           Expanded(
             child: conversations.isEmpty
                 ? AppEmptyState(
-                    icon: Icons.forum_outlined,
-                    title: context.tr('কোনো চ্যাট নেই', 'No chats yet'),
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: context.tr('এখনো কোনো কথোপকথন নেই', 'No conversations yet'),
                     message: context.tr(
-                      'নিচের "নতুন চ্যাট" বাটন চেপে অথবা যেকোনো বিজ্ঞাপন/রিভিউ থেকে "বার্তা দিন" চেপে সরাসরি কথা বলা শুরু করুন।',
-                      'Tap "New Chat" below or "Message" on any listing or review to start chatting.',
+                      'যেকোনো বাসার মালিক বা ভাড়াটিয়ার সাথে সরাসরি কথা বলতে নিচের বাটনে ট্যাপ করুন।',
+                      'Tap below to message a property owner or tenant directly.',
                     ),
-                    actionLabel: context.tr('নতুন চ্যাট শুরু করুন', 'Start New Chat'),
+                    actionLabel: context.tr('চ্যাট শুরু করুন', 'Start Chat'),
                     onAction: () => _openNewChatSheet(context),
                   )
                 : ListView.separated(
