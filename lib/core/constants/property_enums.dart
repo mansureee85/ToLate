@@ -3,6 +3,7 @@ enum PropertyIntent {
   houseRent,
   roomRent,
   sublet,
+  houseWanted,
   messSeat,
   flatRent,
   flatSale,
@@ -23,7 +24,9 @@ enum PropertyIntent {
       case PropertyIntent.roomRent:
         return 'Room Rent';
       case PropertyIntent.sublet:
-        return 'Sublet';
+        return 'Sublet / Roommate';
+      case PropertyIntent.houseWanted:
+        return 'House Wanted';
       case PropertyIntent.messSeat:
         return 'Mess / Hostel Seat';
       case PropertyIntent.flatRent:
@@ -58,7 +61,9 @@ enum PropertyIntent {
       case PropertyIntent.roomRent:
         return 'রুম ভাড়া';
       case PropertyIntent.sublet:
-        return 'সাবলেট';
+        return 'সাবলেট / রুমমেট';
+      case PropertyIntent.houseWanted:
+        return 'বাসা চাই (House Wanted)';
       case PropertyIntent.messSeat:
         return 'মেস / হোস্টেল সিট';
       case PropertyIntent.flatRent:
@@ -108,7 +113,9 @@ enum PropertyIntent {
       case PropertyIntent.messSeat:
         return 'ছাত্র-ছাত্রী বা চাকরিজীবীদের জন্য ডেডিকেটেড মেস বা হোস্টেলের সিট/রুম';
       case PropertyIntent.sublet:
-        return 'অন্য পরিবার বা ভাড়াটিয়ার বাসার ভেতরে একটি আলাদা রুম ভাড়া';
+        return 'অন্য পরিবার বা ভাড়াটিয়ার বাসার ভেতরে একটি আলাদা রুম বা রুমমেট ভাড়া';
+      case PropertyIntent.houseWanted:
+        return 'ভাড়াটিয়া বা মেস বর্ডার হিসেবে পছন্দের এলাকা ও বাজেটে বাসা/ফ্ল্যাট/সিট খুঁজছেন';
       case PropertyIntent.roomRent:
         return 'স্বতন্ত্র একক রুম (একজন বা ব্যাচেলরের থাকার উপযোগী)';
       case PropertyIntent.flatSale:

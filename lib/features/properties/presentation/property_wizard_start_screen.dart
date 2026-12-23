@@ -438,28 +438,99 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     }
   }
 
-  // STEP 0: Category (with 1-line Bangla definitions + 1-click Quick Rent from Saved Buildings)
+  // STEP 0: Category (role-aware: tenant-only users can post House Wanted & Sublet/Roommate)
   Widget _step0Category() {
     final user = context.watch<AuthRepository>().currentUser;
-    final myBuildings = user != null
+    final canPostOwnerListings = user == null ||
+        user.roles.contains(UserRole.owner) ||
+        user.roles.contains(UserRole.landlord) ||
+        user.roles.contains(UserRole.seller) ||
+        user.roles.contains(UserRole.agent);
+
+    final myBuildings = user != null && canPostOwnerListings
         ? context.watch<PropertyRepository>().getBuildingsForOwner(user.id)
         : const [];
-    final intents = [
-      PropertyIntent.flatRent,
-      PropertyIntent.houseRent,
-      PropertyIntent.messSeat,
-      PropertyIntent.sublet,
-      PropertyIntent.roomRent,
-      PropertyIntent.flatSale,
-      PropertyIntent.houseSale,
-      PropertyIntent.landSale,
-      PropertyIntent.officeRent,
-      PropertyIntent.shopRent,
-    ];
+
+    final intents = canPostOwnerListings
+        ? [
+            PropertyIntent.flatRent,
+            PropertyIntent.houseRent,
+            PropertyIntent.messSeat,
+            PropertyIntent.sublet,
+            PropertyIntent.houseWanted,
+            PropertyIntent.roomRent,
+            PropertyIntent.flatSale,
+            PropertyIntent.houseSale,
+            PropertyIntent.landSale,
+            PropertyIntent.officeRent,
+            PropertyIntent.shopRent,
+          ]
+        : [
+            PropertyIntent.houseWanted,
+            PropertyIntent.sublet,
+          ];
+
+    if (!intents.contains(_intent)) {
+      _intent = intents.first;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (!canPostOwnerListings)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          'ভাড়াটিয়া অ্যাকাউন্ট — সাবলেট ও বাসা চাই পোস্ট',
+                          'Tenant Account — Sublet & House Wanted Posts',
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr(
+                    'ভাড়াটিয়া হিসেবে আপনি "বাসা চাই" ও "সাবলেট / রুমমেট" পোস্ট দিতে পারবেন। পুরো বাসা ভাড়া বা জমি-ফ্ল্যাট বিক্রি পোস্ট করতে সেটিংস থেকে মালিক/বিক্রেতা রোল চালু করুন।',
+                    'As a tenant, you can post House Wanted & Sublet/Roommate listings. To post full rentals or sales, enable Owner/Seller role in Settings.',
+                  ),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                  ),
+                  icon: const Icon(Icons.badge_outlined, size: 15),
+                  label: Text(
+                    context.tr('সেটিংসে রোল পরিবর্তন করুন', 'Change Role in Settings'),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  onPressed: () => context.push(RouteNames.settings),
+                ),
+              ],
+            ),
+          )
+        else
         // 1-Click Quick Rent Banner for Landlords / Mess Owners
         Container(
           width: double.infinity,

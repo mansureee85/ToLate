@@ -22,6 +22,7 @@ class CategoryChipsBar extends StatelessWidget {
       PropertyIntent.houseRent,
       PropertyIntent.messSeat,
       PropertyIntent.sublet,
+      PropertyIntent.houseWanted,
       PropertyIntent.roomRent,
       PropertyIntent.flatSale,
       PropertyIntent.landSale,

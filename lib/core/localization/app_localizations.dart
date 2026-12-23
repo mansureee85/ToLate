@@ -46,7 +46,9 @@ extension PropertyIntentL10n on PropertyIntent {
       case PropertyIntent.messSeat:
         return 'Dedicated student or working bachelor mess / hostel seat or room';
       case PropertyIntent.sublet:
-        return 'A separate room rented inside an existing family or tenant flat';
+        return 'A separate room or roommate rented inside an existing family or tenant flat';
+      case PropertyIntent.houseWanted:
+        return 'Post your preferred area & budget as a tenant looking for a home or seat';
       case PropertyIntent.roomRent:
         return 'Independent single room suitable for one person or bachelor';
       case PropertyIntent.flatSale:
