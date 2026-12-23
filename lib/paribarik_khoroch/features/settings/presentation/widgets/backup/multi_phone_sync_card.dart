@@ -36,7 +36,7 @@ class MultiPhoneSyncCard extends StatelessWidget {
               controller: controller,
               decoration: InputDecoration(
                 labelText: 'Family Sync Code',
-                hintText: 'e.g. family_mansur_2026',
+                hintText: 'e.g. my_family_2026',
                 prefixIcon: const Icon(Icons.group, size: 20),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.save, color: AppColors.primary),

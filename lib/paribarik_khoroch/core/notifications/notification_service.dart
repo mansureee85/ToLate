@@ -43,7 +43,7 @@ class NotificationService {
     const android = AndroidNotificationDetails(
       'school_fee_alarm_channel',
       'School Fee Alarm',
-      channelDescription: 'Hourly alarm for Samia & Saria school fee (1st-7th, 8 AM - 12 PM)',
+      channelDescription: 'Hourly alarm for monthly school/tuition fee (1st-10th, 8 AM - 12 PM)',
       importance: Importance.max,
       priority: Priority.max,
       playSound: true,
@@ -76,8 +76,8 @@ class NotificationService {
       isPaidThisMonth: isPaidThisMonth,
       paidMonthKeys: paidMonthKeys,
     );
-    const title = 'স্কুল ফি অ্যালার্ম: সামিয়া ও সারিয়া';
-    const body = 'সামিয়া ও সারিয়ার স্কুল ফি দিয়েছেন কি না? ১ থেকে ১০ তারিখের মধ্যে পরিশোধ করুন।';
+    const title = 'স্কুল / টিউশন ফি অ্যালার্ম';
+    const body = 'এই মাসের স্কুল বা টিউশন ফি দিয়েছেন কি? ১ থেকে ১০ তারিখের মধ্যে পরিশোধ করুন।';
 
     for (final slot in slots) {
       _scheduledNotifications.add({

@@ -119,7 +119,7 @@ class ReportsScreen extends StatelessWidget {
               _buildNavTile(
                 context,
                 title: 'Family Profiles (সদস্যদের প্রোফাইল ও PDF)',
-                subtitle: 'সামিয়া, সারমিন, সারিয়া ও মানসুর রহমানের দিন/সপ্তাহ/মাসের খরচ ও স্টেটমেন্ট PDF',
+                subtitle: 'পরিবারের প্রতিটি সদস্যের দিন/সপ্তাহ/মাসের খরচ ও স্টেটমেন্ট PDF',
                 icon: Icons.badge_outlined,
                 color: Colors.teal,
                 onTap: () => Navigator.pushNamed(context, AppRoutes.familyProfiles),
@@ -129,7 +129,7 @@ class ReportsScreen extends StatelessWidget {
             _buildNavTile(
               context,
               title: 'Person-wise Comparison',
-              subtitle: 'Sarmin, Samia, Saria, Mansur, Mayaz, Abba, Vatija breakdown',
+              subtitle: 'পরিবারের প্রতিটি সদস্যের আলাদা হিসাব ও তুলনা',
               icon: Icons.people,
               color: AppColors.secondary,
               onTap: () => Navigator.pushNamed(context, AppRoutes.personComparison),
@@ -138,7 +138,7 @@ class ReportsScreen extends StatelessWidget {
             _buildNavTile(
               context,
               title: 'Payment Source & Method Analysis',
-              subtitle: 'Cash vs Pubali Bank vs BRAC/Meghna card vs Sarmin',
+              subtitle: 'নগদ, ব্যাংক, মোবাইল ওয়ালেট ও ক্রেডিট কার্ড বিশ্লেষণ',
               icon: Icons.credit_card,
               color: AppColors.cardIndigo,
               onTap: () => Navigator.pushNamed(context, AppRoutes.sourceAnalysis),

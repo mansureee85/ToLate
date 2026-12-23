@@ -1,5 +1,3 @@
-import '../../app/constants/app_constants.dart';
-
 class CreditCardModel {
   final String id;
   final String name;

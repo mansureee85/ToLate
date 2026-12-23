@@ -48,7 +48,7 @@ class ExpenseHubScreen extends StatelessWidget {
           _buildHubCard(
             context,
             title: 'পারিবারিক ও ব্যক্তিগত খরচ',
-            subtitle: 'Family ও প্রতিটি সদস্যের (সামিয়া, সারিয়া, সারমিন...) খরচ',
+            subtitle: 'পরিবার ও প্রতিটি সদস্যের দৈনন্দিন খরচ',
             amount: finance.thisMonthRegularExpense,
             icon: Icons.family_restroom,
             color: AppColors.expenseRed,

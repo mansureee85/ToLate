@@ -38,7 +38,7 @@ class PrimaryFinancialCards extends StatelessWidget {
           amount: balance,
           color: AppColors.balanceBlue,
           icon: Icons.account_balance_wallet,
-          subtitle: 'Bank + Mansur Pocket + Sarmin',
+          subtitle: 'ব্যাংক + আমার পকেট + নগদ',
           onTap: () => Navigator.pushNamed(context, AppRoutes.balance),
         ),
         const SizedBox(height: 12),

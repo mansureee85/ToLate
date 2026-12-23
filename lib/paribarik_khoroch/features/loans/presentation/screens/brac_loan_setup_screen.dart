@@ -59,7 +59,7 @@ class _BracLoanSetupScreenState extends State<BracLoanSetupScreen> {
     await finance.updateLoan(updated);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('BRAC Bank Loan setup updated successfully')),
+        const SnackBar(content: Text('ব্যাংক ঋণের কিস্তি সেটআপ আপডেট হয়েছে')),
       );
       Navigator.pop(context);
     }
@@ -68,7 +68,7 @@ class _BracLoanSetupScreenState extends State<BracLoanSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('BRAC Loan Auto-Deduction Setup')),
+      appBar: AppBar(title: const Text('ব্যাংক ঋণ অটো-ডিডাকশন সেটআপ')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -86,10 +86,10 @@ class _BracLoanSetupScreenState extends State<BracLoanSetupScreen> {
                 child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Section 31 & 31.1 Mandate:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text('মাসিক কিস্তি অটো-ডিডাকশন:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     SizedBox(height: 4),
                     Text(
-                      'Salary is deposited into Pubali Bank. BRAC Bank loan deduction is linked to this account.\nYou must choose either Auto Post or Confirm Before Post.',
+                      'নির্ধারিত তারিখে আপনার ব্যাংক অ্যাকাউন্ট থেকে কিস্তি অটো-পোস্ট বা কনফার্মেশন নোটিফিকেশন সেট করুন।',
                       style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
@@ -98,7 +98,7 @@ class _BracLoanSetupScreenState extends State<BracLoanSetupScreen> {
               const SizedBox(height: 16),
               AmountField(
                 controller: _installmentController,
-                label: 'Monthly Installment (৳, default 21,078)',
+                label: 'মাসিক কিস্তি (৳)',
                 validator: FinancialValidator.validateAmount,
               ),
               const SizedBox(height: 16),
@@ -136,7 +136,7 @@ class _BracLoanSetupScreenState extends State<BracLoanSetupScreen> {
               RadioListTile<LoanRecordingMode>(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Auto Post'),
-                subtitle: const Text('Automatically records Pubali Bank → BRAC Loan Payment deduction on the scheduled date.'),
+                subtitle: const Text('নির্ধারিত তারিখে স্বয়ংক্রিয়ভাবে ব্যাংক থেকে কিস্তি কেটে নেবে।'),
                 value: LoanRecordingMode.autoPost,
                 groupValue: _recordingMode,
                 onChanged: (val) => setState(() => _recordingMode = val!),

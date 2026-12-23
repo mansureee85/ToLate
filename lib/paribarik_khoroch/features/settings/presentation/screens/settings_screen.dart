@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
           _buildTile(
             context,
             title: 'Notification Reminders',
-            subtitle: 'BRAC loan due, credit card due, reimbursement and meal reminders',
+            subtitle: 'ঋণের কিস্তি, ক্রেডিট কার্ড বিল, রিফান্ড ও মাসিক রিমাইন্ডার',
             icon: Icons.notifications_active,
             color: Colors.amber.shade900,
             route: AppRoutes.notificationsSettings,
@@ -53,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
             _buildTile(
               context,
               title: 'Family Profiles (সদস্যদের প্রোফাইল ও PDF)',
-              subtitle: 'সামিয়া, শারমিন, সারিয়া ও মানসুর রহমানের ব্যক্তিগত ও অফিস খরচ এবং PDF রিপোর্ট',
+              subtitle: 'পরিবারের প্রতিটি সদস্যের ব্যক্তিগত ও অফিস খরচ এবং PDF রিপোর্ট',
               icon: Icons.badge_outlined,
               color: Colors.teal,
               route: AppRoutes.familyProfiles,

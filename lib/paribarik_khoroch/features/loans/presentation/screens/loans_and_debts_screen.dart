@@ -22,7 +22,9 @@ class LoansAndDebtsScreen extends StatelessWidget {
 
   void _showReceiveDialog(BuildContext context, ReceivableModel rec) {
     final amountController = TextEditingController(text: rec.remainingAmount.toStringAsFixed(0));
-    String receivedTo = 'Mansur Pocket';
+    final finance = context.read<FinanceProvider>();
+    final walletOptions = finance.accounts.map((a) => a.name).toList();
+    String receivedTo = walletOptions.isNotEmpty ? walletOptions.first : 'My Pocket (আমার পকেট)';
     DateTime receivedDate = DateTime.now();
 
     showDialog(
@@ -78,12 +80,10 @@ class LoansAndDebtsScreen extends StatelessWidget {
               DropdownButtonFormField<String>(
                 initialValue: receivedTo,
                 decoration: const InputDecoration(labelText: 'Received To (Wallet)'),
-                items: const [
-                  DropdownMenuItem(value: 'Mansur Pocket', child: Text('Mansur Pocket')),
-                  DropdownMenuItem(value: 'Pubali Bank', child: Text('Pubali Bank')),
-                  DropdownMenuItem(value: 'Sarmin', child: Text('Sarmin')),
-                ],
-                onChanged: (val) => setDialogState(() => receivedTo = val ?? 'Mansur Pocket'),
+                items: walletOptions
+                    .map((w) => DropdownMenuItem(value: w, child: Text(w)))
+                    .toList(),
+                onChanged: (val) => setDialogState(() => receivedTo = val ?? receivedTo),
               ),
             ],
           ),

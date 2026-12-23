@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../../app/constants/app_constants.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../shared/controllers/finance_provider.dart';
 import '../../dashboard/presentation/screens/dashboard_screen.dart';
-import '../../dashboard/presentation/screens/sarmin_dashboard_screen.dart';
 import '../../reports/presentation/screens/reports_screen.dart';
 import '../../settings/presentation/screens/settings_screen.dart';
 import '../../ai/smart_entry/screens/smart_add_sheet.dart';

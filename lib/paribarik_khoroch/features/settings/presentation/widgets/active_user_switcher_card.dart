@@ -30,7 +30,7 @@ class ActiveUserSwitcherCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Sarmin Khatun', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    Text('পারিবারিক সদস্য (Family Member)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                     SizedBox(height: 2),
                     Text('পারিবারিক ব্যবহারকারী (Family Access)', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
                   ],

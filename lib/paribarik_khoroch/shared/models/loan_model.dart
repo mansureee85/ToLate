@@ -149,7 +149,7 @@ class LoanModel {
       openingBalance: (map['openingBalance'] ?? 0.0).toDouble(),
       paidAmount: (map['paidAmount'] ?? 0.0).toDouble(),
       monthlyInstallment: (map['monthlyInstallment'] ?? 0.0).toDouble(),
-      deductionFrom: map['deductionFrom'] ?? 'Pubali Bank',
+      deductionFrom: map['deductionFrom'] ?? 'Bank Account (ব্যাংক)',
       deductionDayOfMonth: (map['deductionDayOfMonth'] ?? 1).toInt(),
       recordingMode: LoanRecordingMode.values.firstWhere(
         (e) => e.name == map['recordingMode'],
@@ -168,42 +168,19 @@ class LoanModel {
   }
 
   static LoanModel get defaultBracBankLoan => LoanModel(
-    id: 'brac_loan',
-    lender: 'BRAC Bank',
+    id: 'bank_loan',
+    lender: 'Bank Loan',
     loanType: 'Bank Loan',
-    originalAmount: 1000000.0,
-    openingBalance: 316170.0, // 15 remaining installments * 21,078
-    monthlyInstallment: 21078.0,
-    deductionFrom: 'Pubali Bank',
-    deductionDayOfMonth: 8,
+    originalAmount: 0.0,
+    openingBalance: 0.0,
+    monthlyInstallment: 0.0,
+    deductionFrom: 'Bank Account (ব্যাংক)',
+    deductionDayOfMonth: 1,
     recordingMode: LoanRecordingMode.confirmBeforePost,
-    isRecurring: true,
-    isActive: true,
-    startDate: DateTime(2023, 3, 8),
-    tenure: '5 Years',
-    totalInstallments: 60,
-    initialPaidInstallments: 45,
-    notes: 'Monthly salary deduction from Pubali Bank',
+    isRecurring: false,
+    isActive: false,
   );
 
-  static List<LoanModel> get defaultInitialLoans => [
-    defaultBracBankLoan,
-    LoanModel(
-      id: 'debt_aihan',
-      lender: 'Hosenabibar Aihan',
-      loanType: 'Personal Debt',
-      originalAmount: 42000.0,
-      openingBalance: 42000.0,
-      isActive: true,
-    ),
-    LoanModel(
-      id: 'debt_big_sister',
-      lender: 'Big Sister / Boro Apa',
-      loanType: 'Personal Debt',
-      originalAmount: 100000.0,
-      openingBalance: 100000.0,
-      isActive: true,
-    ),
-  ];
+  static List<LoanModel> get defaultInitialLoans => const [];
 }
 

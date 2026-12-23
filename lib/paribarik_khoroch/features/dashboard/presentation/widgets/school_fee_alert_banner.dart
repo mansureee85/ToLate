@@ -53,7 +53,7 @@ class SchoolFeeAlertBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'স্কুল ফি অ্যালার্ম: সামিয়া ও সারিয়া',
+                      'স্কুল ফি অ্যালার্ম (School Fee)',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
@@ -62,7 +62,7 @@ class SchoolFeeAlertBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     const Text(
-                      'সামিয়া ও সারিয়ার স্কুল ফি দিয়েছেন কি? • ১–১০ তারিখ (সকাল ৮টা–১২টা)',
+                      'এই মাসের স্কুল/টিউশন ফি দিয়েছেন কি? • ১–১০ তারিখ',
                       style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                     ),
                   ],

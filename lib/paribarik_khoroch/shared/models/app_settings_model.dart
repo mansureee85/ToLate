@@ -37,7 +37,7 @@ class AppSettingsModel {
     this.customPaymentMethods = const [],
     this.customIncomeSources = const [],
     this.lastBackupDate,
-    this.activeUser = 'Mansur Rahman',
+    this.activeUser = 'Self (নিজের জন্য)',
     this.adminPin = '1234',
   });
 
@@ -130,7 +130,7 @@ class AppSettingsModel {
       customPaymentMethods: List<String>.from(map['customPaymentMethods'] ?? []),
       customIncomeSources: List<String>.from(map['customIncomeSources'] ?? []),
       lastBackupDate: map['lastBackupDate'],
-      activeUser: map['activeUser'] ?? 'Mansur Rahman',
+      activeUser: map['activeUser'] ?? 'Self (নিজের জন্য)',
       adminPin: map['adminPin'] ?? '1234',
     );
   }

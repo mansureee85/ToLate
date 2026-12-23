@@ -24,7 +24,9 @@ class _OfficeExpenseScreenState extends State<OfficeExpenseScreen> {
 
   void _showSettlementDialog(BuildContext context, TransactionModel tx) {
     final amountController = TextEditingController(text: tx.pendingReimbursementAmount.toStringAsFixed(2));
-    String destinationAccount = 'Mansur Pocket';
+    final finance = context.read<FinanceProvider>();
+    final walletOptions = finance.accounts.map((a) => a.name).toList();
+    String destinationAccount = walletOptions.isNotEmpty ? walletOptions.first : 'My Pocket (আমার পকেট)';
 
     showDialog(
       context: context,
@@ -47,12 +49,10 @@ class _OfficeExpenseScreenState extends State<OfficeExpenseScreen> {
             DropdownButtonFormField<String>(
               initialValue: destinationAccount,
               decoration: const InputDecoration(labelText: 'Received To'),
-              items: const [
-                DropdownMenuItem(value: 'Mansur Pocket', child: Text('Mansur Pocket')),
-                DropdownMenuItem(value: 'Pubali Bank', child: Text('Pubali Bank')),
-                DropdownMenuItem(value: 'Sarmin', child: Text('Sarmin')),
-              ],
-              onChanged: (val) => destinationAccount = val ?? 'Mansur Pocket',
+              items: walletOptions
+                  .map((w) => DropdownMenuItem(value: w, child: Text(w)))
+                  .toList(),
+              onChanged: (val) => destinationAccount = val ?? destinationAccount,
             ),
           ],
         ),

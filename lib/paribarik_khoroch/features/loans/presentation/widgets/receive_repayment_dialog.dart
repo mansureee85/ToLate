@@ -11,7 +11,9 @@ import '../../../../shared/models/transaction_model.dart';
 class ReceiveRepaymentDialog {
   static void show(BuildContext context, ReceivableModel rec) {
     final amountCtrl = TextEditingController(text: rec.remainingAmount.toStringAsFixed(0));
-    String receivedTo = 'Mansur Pocket';
+    final finance = context.read<FinanceProvider>();
+    final walletOptions = finance.accounts.map((a) => a.name).toList();
+    String receivedTo = walletOptions.isNotEmpty ? walletOptions.first : 'My Pocket (আমার পকেট)';
     DateTime receivedDate = DateTime.now();
 
     showDialog(
@@ -49,12 +51,10 @@ class ReceiveRepaymentDialog {
               DropdownButtonFormField<String>(
                 initialValue: receivedTo,
                 decoration: const InputDecoration(labelText: 'কোন অ্যাকাউন্টে পেলেন'),
-                items: const [
-                  DropdownMenuItem(value: 'Mansur Pocket', child: Text('Mansur Pocket')),
-                  DropdownMenuItem(value: 'Pubali Bank', child: Text('Pubali Bank')),
-                  DropdownMenuItem(value: 'Sarmin', child: Text('Sarmin')),
-                ],
-                onChanged: (v) => setState(() => receivedTo = v ?? 'Mansur Pocket'),
+                items: walletOptions
+                    .map((w) => DropdownMenuItem(value: w, child: Text(w)))
+                    .toList(),
+                onChanged: (v) => setState(() => receivedTo = v ?? receivedTo),
               ),
             ],
           ),

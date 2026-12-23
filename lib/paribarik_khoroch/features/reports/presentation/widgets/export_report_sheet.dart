@@ -32,11 +32,10 @@ class ExportReportSheet extends StatefulWidget {
 class _ExportReportSheetState extends State<ExportReportSheet> {
   ReportPeriod _period = ReportPeriod.selectedMonth;
   ReportScope _scope = ReportScope.all;
-  String _person = 'Mansur';
+  String _person = 'Family';
   DateTime _customStart = DateTime.now().subtract(const Duration(days: 30));
   DateTime _customEnd = DateTime.now();
   bool _busy = false;
-  static const _people = ['Mansur', 'Sarmin Khatun', 'Samia Rahman', 'Saria Rahman', 'Family', 'Manjarul (Vatija)', 'Abba', 'Mayaz'];
 
   @override
   Widget build(BuildContext context) {
@@ -92,12 +91,19 @@ class _ExportReportSheetState extends State<ExportReportSheet> {
               ]),
               if (_scope == ReportScope.personWise) ...[
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: _person,
-                  decoration: const InputDecoration(labelText: 'ব্যক্তি সিলেক্ট করুন', isDense: true),
-                  items: _people.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                  onChanged: (v) => setState(() => _person = v ?? 'Mansur'),
-                ),
+                Builder(builder: (_) {
+                  final peopleList = <String>{
+                    'Family',
+                    ...finance.familyMembers.map((m) => m.name),
+                  }.toList();
+                  final safePerson = peopleList.contains(_person) ? _person : peopleList.first;
+                  return DropdownButtonFormField<String>(
+                    initialValue: safePerson,
+                    decoration: const InputDecoration(labelText: 'ব্যক্তি সিলেক্ট করুন', isDense: true),
+                    items: peopleList.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                    onChanged: (v) => setState(() => _person = v ?? 'Family'),
+                  );
+                }),
               ],
               const SizedBox(height: 12),
               Text('পাওয়া গেছে: ${data.transactions.length}টি লেনদেন', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),

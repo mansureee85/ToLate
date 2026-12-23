@@ -18,9 +18,9 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
-  final TextEditingController _emailController = TextEditingController(text: 'admin@tolate.bd');
-  final TextEditingController _passwordController = TextEditingController(text: 'ToLateSecure2026!');
-  final TextEditingController _keyController = TextEditingController(text: 'BD_ADMIN_AUTHORIZED');
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _keyController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
   String? _errorMessage;

@@ -171,9 +171,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     AppTextField(
                       controller: _otpController,
                       label: context.tr('ওটিপি কোড (OTP)', 'OTP Code'),
-                      hint: '123456',
+                      hint: context.tr('৬ ডিজিটের কোড লিখুন', 'Enter 6-digit code'),
                       keyboardType: TextInputType.number,
-                      helperText: context.tr('টেস্টিং কোড: 123456', 'Test code: 123456'),
                     ),
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 14),

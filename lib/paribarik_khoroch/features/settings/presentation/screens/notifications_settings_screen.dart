@@ -31,31 +31,31 @@ class NotificationsSettingsScreen extends StatelessWidget {
             child: Text('Reminder Events (Section 31.2 & 50)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textSecondary)),
           ),
           SwitchListTile(
-            title: const Text('BRAC Bank Loan Due Reminder'),
-            subtitle: const Text('Remind before monthly installment deduction'),
+            title: const Text('ব্যাংক ঋণের কিস্তি রিমাইন্ডার (Loan Due)'),
+            subtitle: const Text('মাসিক কিস্তি কাটার আগে অ্যালার্ম'),
             value: settings.loanReminderEnabled,
             onChanged: settings.notificationsEnabled
                 ? (val) => finance.updateSettings(settings.copyWith(loanReminderEnabled: val))
                 : null,
           ),
           SwitchListTile(
-            title: const Text('ক্রেডিট কার্ড বিল অ্যালার্ম (মেঘনা ও ব্র্যাক)'),
-            subtitle: const Text('বিল জেনারেট (২১/২২ তারিখ) + ঠিক ১৫ দিন পর শেষ তারিখে ব্যাকগ্রাউন্ড অ্যালার্ম'),
+            title: const Text('ক্রেডিট কার্ড বিল অ্যালার্ম'),
+            subtitle: const Text('স্টেটমেন্ট তারিখ ও বিল পরিশোধের শেষ তারিখে ব্যাকগ্রাউন্ড অ্যালার্ম'),
             value: settings.cardReminderEnabled,
             onChanged: settings.notificationsEnabled
                 ? (val) => finance.updateSettings(settings.copyWith(cardReminderEnabled: val))
                 : null,
           ),
           SwitchListTile(
-            title: const Text('স্কুল ফি অ্যালার্ম (সামিয়া ও সারিয়া)'),
-            subtitle: const Text('প্রতি মাসের ১–১০ তারিখ, সকাল ৮টা থেকে দুপুর ১২টা (১ ঘণ্টা পর পর)'),
+            title: const Text('স্কুল / টিউশন ফি অ্যালার্ম'),
+            subtitle: const Text('প্রতি মাসের ১–১০ তারিখ, সকাল ৮টা থেকে দুপুর ১২টা'),
             value: settings.schoolFeeAlarmEnabled,
             onChanged: settings.notificationsEnabled
                 ? (val) => finance.updateSettings(settings.copyWith(schoolFeeAlarmEnabled: val))
                 : null,
           ),
           SwitchListTile(
-            title: const Text('ইন্টারনেট / ওয়াইফাই বিল অ্যালার্ম (৳৫০০)'),
+            title: const Text('ইন্টারনেট / ওয়াইফাই বিল অ্যালার্ম'),
             subtitle: const Text('প্রতি মাসের ১–৫ তারিখ, নিয়মিত ব্যাকগ্রাউন্ড অ্যালার্ম (সকাল ৯টা, দুপুর ১টা, সন্ধ্যা ৭টা)'),
             value: settings.internetBillAlarmEnabled,
             onChanged: settings.notificationsEnabled

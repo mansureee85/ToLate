@@ -1,20 +1,20 @@
 class BrandMessages {
-  // Section 12: Notification Text
-  static const String bracLoanDueTitle = 'Paribarik Khoroch';
-  static const String bracLoanDueBody = 'BRAC Bank ঋণের কিস্তি আগামীকাল (২১,০০০৳)। এখনই কনফার্ম করুন।';
+  // Notification Text
+  static const String bracLoanDueTitle = 'ToLate খরচ হিসাব';
+  static const String bracLoanDueBody = 'আপনার ব্যাংক ঋণের মাসিক কিস্তির তারিখ আসন্ন। এখনই কনফার্ম করুন।';
 
-  static const String creditCardDueTitle = 'Paribarik Khoroch';
-  static const String creditCardDueBody = 'BRAC ক্রেডিট কার্ডের বিল ৫ দিনের মধ্যে দিতে হবে (২৫,০০০৳)।';
+  static const String creditCardDueTitle = 'ToLate খরচ হিসাব';
+  static const String creditCardDueBody = 'আপনার ক্রেডিট কার্ডের বিল পরিশোধের তারিখ আসন্ন।';
 
-  static const String reimbursementTitle = 'Paribarik Khoroch';
-  static const String reimbursementBody = 'আপনার অফিস রিইমবার্সমেন্ট ৮০০৳ এখনো বাকি।';
+  static const String reimbursementTitle = 'ToLate খরচ হিসাব';
+  static const String reimbursementBody = 'আপনার অফিস রিইমবার্সমেন্ট পাওনা বাকি রয়েছে।';
 
-  static const String monthlyReminderTitle = 'Paribarik Khoroch';
+  static const String monthlyReminderTitle = 'ToLate খরচ হিসাব';
   static const String monthlyReminderBody = 'নতুন মাস শুরু! আয় ও ব্যয়ের হিসাব আপডেট করুন।';
 
-  // Section 14: Error Messages
+  // Error Messages
   static const String generalErrorTitle = 'Oops!';
-  static const String generalErrorBody = 'Paribarik Khoroch একটি সমস্যায় পড়েছে। আবার চেষ্টা করুন।';
+  static const String generalErrorBody = 'একটি সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।';
 
   static const String networkErrorTitle = 'ইন্টারনেট নেই';
   static const String networkErrorBody = 'অনুগ্রহ করে আপনার ইন্টারনেট সংযোগ চেক করুন।';

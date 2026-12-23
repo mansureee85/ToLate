@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../app/constants/app_constants.dart';
+import '../../../../shared/controllers/finance_provider.dart';
 
 class PaidBySelector extends StatelessWidget {
   final String selectedPaidBy;
   final ValueChanged<String> onSelected;
 
   static const List<String> standardOptions = [
-    'Mansur Pocket',
-    'Pubali Bank',
-    'Sarmin',
-    'BRAC Credit Card',
-    'Meghna Credit Card',
+    AppConstants.accountMansurPocket,
+    AppConstants.accountPubaliBank,
+    AppConstants.accountSarminMoney,
     'Other',
   ];
 
@@ -22,9 +22,10 @@ class PaidBySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final finance = context.watch<FinanceProvider>();
     final options = AppConstants.isSarminLockedBuild
         ? <String>[AppConstants.accountSarminMoney]
-        : standardOptions;
+        : finance.getActivePaymentOptions(includeCards: true, includeOther: true);
     final safeVal = options.contains(selectedPaidBy) ? selectedPaidBy : options.first;
     return DropdownButtonFormField<String>(
       initialValue: safeVal,

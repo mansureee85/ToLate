@@ -26,7 +26,7 @@ class WithdrawalDestinationSelector extends StatelessWidget {
         ),
         RadioListTile<String>(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Mansur Pocket'),
+          title: const Text('My Pocket (আমার পকেট)'),
           value: 'Mansur Pocket',
           groupValue: destination,
           onChanged: (val) {
@@ -35,7 +35,7 @@ class WithdrawalDestinationSelector extends StatelessWidget {
         ),
         RadioListTile<String>(
           contentPadding: EdgeInsets.zero,
-          title: const Text("Sarmin's Money"),
+          title: const Text('Family Cash (বাসার নগদ)'),
           value: 'Sarmin',
           groupValue: destination,
           onChanged: (val) {
@@ -44,7 +44,7 @@ class WithdrawalDestinationSelector extends StatelessWidget {
         ),
         RadioListTile<String>(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Split between Pocket & Sarmin'),
+          title: const Text('দুই ভাগে ভাগ করুন (পকেট ও বাসার নগদ)'),
           value: 'Split',
           groupValue: destination,
           onChanged: (val) {
@@ -58,7 +58,7 @@ class WithdrawalDestinationSelector extends StatelessWidget {
               Expanded(
                 child: CustomTextField(
                   controller: pocketAmountController,
-                  label: 'Mansur Pocket (৳)',
+                  label: 'My Pocket (৳)',
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 ),
               ),
@@ -66,7 +66,7 @@ class WithdrawalDestinationSelector extends StatelessWidget {
               Expanded(
                 child: CustomTextField(
                   controller: sarminAmountController,
-                  label: 'Sarmin (৳)',
+                  label: 'Family Cash (৳)',
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 ),
               ),
