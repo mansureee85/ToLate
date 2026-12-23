@@ -40,10 +40,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    final activeUser = context.watch<FinanceProvider>().settings.activeUser.toLowerCase();
-    if (AppConstants.isSarminLockedBuild || activeUser.contains('sarmin') || activeUser.contains('sharmin')) {
-      return const SarminDashboardScreen();
-    }
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,

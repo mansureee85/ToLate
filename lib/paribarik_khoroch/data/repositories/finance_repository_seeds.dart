@@ -2,48 +2,8 @@ part of 'finance_repository_impl.dart';
 
 extension _FinanceRepositorySeeds on FinanceRepositoryImpl {
   Future<void> _ensureUserInitialSeeds(SharedPreferences prefs) async {
-    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
-    bool changed = false;
-    if (!(prefs.getBool('mfs_wallets_seeded_v1') ?? false)) {
-      void ensureWallet(String id, String name, double initialBal) {
-        final idx = _accounts.indexWhere((a) => a.id == id || a.name.toLowerCase() == name.toLowerCase());
-        if (idx == -1) {
-          _accounts.add(AccountModel(id: id, name: name, openingBalance: initialBal, currentBalance: initialBal, isDefault: true));
-          changed = true;
-        } else if (_accounts[idx].openingBalance == 0 && _accounts[idx].currentBalance == 0 && initialBal > 0) {
-          _accounts[idx] = _accounts[idx].copyWith(openingBalance: initialBal, currentBalance: initialBal);
-          changed = true;
-        }
-      }
-      ensureWallet('bkash', 'bKash', 24.0);
-      ensureWallet('nagad', 'Nagad', 34.0);
-      ensureWallet('rocket', 'Rocket', 56.0);
-      await prefs.setBool('mfs_wallets_seeded_v1', true);
-    }
-    if (!(prefs.getBool('brac_real_loan_seeded_v1') ?? false)) {
-      final hasBrac = _loans.any((l) => l.id == 'brac_loan' || l.lender.toLowerCase().contains('brac'));
-      if (!hasBrac) {
-        _loans.add(LoanModel.defaultBracBankLoan);
-        changed = true;
-      }
-      await prefs.setBool('brac_real_loan_seeded_v1', true);
-    }
-    if (!(prefs.getBool('fix_fuler_chara_840_v1') ?? false)) {
-      final txIdx = _transactions.indexWhere(
-        (t) =>
-            t.type == TransactionType.expense &&
-            t.amount == 840.0 &&
-            (t.item?.contains('ফুলের চারা') ?? false) &&
-            t.paidBy.toLowerCase().contains('pocket'),
-      );
-      if (txIdx != -1) {
-        _transactions[txIdx] = _transactions[txIdx].copyWith(paidBy: 'Prior Payment');
-        _adjustAccountBalance('mansur_pocket', 840.0);
-        changed = true;
-      }
-      await prefs.setBool('fix_fuler_chara_840_v1', true);
-    }
-    if (changed) await _persist();
+    // Clean Play Store build: zero pre-seeded balances, zero personal loans, zero personal data.
+    return;
   }
 
   void _cleanupLegacySeeds() {

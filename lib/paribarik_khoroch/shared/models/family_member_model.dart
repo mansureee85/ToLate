@@ -28,13 +28,10 @@ class FamilyMemberModel {
   }
 
   static List<FamilyMemberModel> get defaultMembers => [
-    FamilyMemberModel(id: 'sarmin_khatun', name: 'Sarmin Khatun', isDefault: true),
-    FamilyMemberModel(id: 'samia_rahman', name: 'Samia Rahman', isDefault: true),
-    FamilyMemberModel(id: 'saria_rahman', name: 'Saria Rahman', isDefault: true),
-    FamilyMemberModel(id: 'mansur_rahman', name: 'Mansur Rahman', isDefault: true),
-    FamilyMemberModel(id: 'mayaz_rahman', name: 'Mayaz Rahman', isDefault: true),
-    FamilyMemberModel(id: 'majibur_rahman', name: 'Majibur Rahman (Abba)', isDefault: true),
-    FamilyMemberModel(id: 'manjarul', name: 'Manjarul (Vatija)', isDefault: true),
+    FamilyMemberModel(id: 'self', name: 'Self (নিজের জন্য)', isDefault: true),
+    FamilyMemberModel(id: 'spouse', name: 'Spouse (স্ত্রী / স্বামী)', isDefault: true),
+    FamilyMemberModel(id: 'children', name: 'Children (সন্তান)', isDefault: true),
+    FamilyMemberModel(id: 'parents', name: 'Parents (বাবা-মা)', isDefault: true),
   ];
 }
 

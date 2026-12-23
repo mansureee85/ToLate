@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../shared/models/transaction_model.dart';
@@ -9,33 +10,39 @@ class CloudSyncService {
   static final CloudSyncService instance = CloudSyncService._();
   CloudSyncService._();
 
-  static const String _prefFamilyCode = 'paribarik_sync_family_code';
-  static const String _prefDeletedIds = 'paribarik_sync_deleted_ids_v1';
-  static const String _defaultFamilyCode = 'family_mansur_2026';
+  static const String _prefFamilyCode = 'tolate_finance_sync_code_v2';
+  static const String _prefDeletedIds = 'tolate_finance_deleted_ids_v2';
 
   FirebaseFirestore? _firestore;
   bool _isFirebaseAvailable = false;
-  String _familyCode = _defaultFamilyCode;
+  String _familyCode = '';
   final Set<String> _deletedIds = {};
   StreamSubscription? _transactionSubscription;
 
-  bool get isAvailable => _isFirebaseAvailable;
+  bool get isAvailable => _isFirebaseAvailable && _familyCode.isNotEmpty;
   String get familyCode => _familyCode;
   bool isDeletedLocally(String id) => _deletedIds.contains(id);
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _familyCode = prefs.getString(_prefFamilyCode) ?? _defaultFamilyCode;
     _deletedIds.addAll(prefs.getStringList(_prefDeletedIds) ?? const []);
 
     try {
       if (Firebase.apps.isNotEmpty) {
-        _firestore = FirebaseFirestore.instance;
-        _firestore!.settings = const Settings(
-          persistenceEnabled: true,
-          cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-        );
-        _isFirebaseAvailable = true;
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null && uid.isNotEmpty) {
+          _familyCode = prefs.getString(_prefFamilyCode) ?? 'tolate_user_$uid';
+          _firestore = FirebaseFirestore.instance;
+          _firestore!.settings = const Settings(
+            persistenceEnabled: true,
+            cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+          );
+          _isFirebaseAvailable = true;
+        } else {
+          // Local-only until signed in — NEVER sync to any shared family code!
+          _familyCode = '';
+          _isFirebaseAvailable = false;
+        }
       }
     } catch (_) {
       _isFirebaseAvailable = false;

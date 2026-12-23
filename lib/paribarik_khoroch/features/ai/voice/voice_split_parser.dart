@@ -22,13 +22,10 @@ class VoiceSplitItem {
 
 class VoiceSplitParser {
   static const Map<String, List<String>> _memberAliases = {
-    'Samia Rahman': ['সামিয়া', 'সামিয়া', 'samia'],
-    'Saria Rahman': ['সারিয়া', 'সারিয়া', 'শারিয়া', 'শারিয়া', 'শারিয়ান', 'সারিয়ান', 'saria', 'sharia', 'sarian', 'sharian'],
-    'Manjarul (Vatija)': ['মঞ্জারুল', 'মনজারুল', 'মঞ্জুরুল', 'ভাতিজা', 'manjarul', 'manjurul', 'monjarul', 'vatija'],
-    'Sarmin Khatun': ['শারমিন', 'সারমিন', 'সারমীন', 'শারমীন', 'sarmin', 'sharmin'],
-    'Mayaz Rahman': ['মায়াজ', 'মায়াজ', 'mayaz'],
-    'Majibur Rahman (Abba)': ['আব্বা', 'মজিবুর', 'abba', 'majibur'],
-    'Mansur Rahman': ['মনসুর', 'mansur'],
+    'Self (নিজের জন্য)': ['নিজের', 'আমার', 'self'],
+    'Spouse (স্ত্রী / স্বামী)': ['স্ত্রী', 'বউ', 'স্বামী', 'wife', 'spouse'],
+    'Children (সন্তান)': ['বাচ্চা', 'বাবু', 'সন্তান', 'ছেলে', 'মেয়ে', 'মেয়ে', 'kids'],
+    'Parents (বাবা-মা)': ['আব্বা', 'বাবা', 'আম্মা', 'মা', 'parents'],
   };
 
   static String normalizeMemberName(String rawName) {

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 class BrandColors {
-  // 3.1 Primary Colors
-  static const Color primary = Color(0xFF3F51B5); // Deep Indigo
-  static const Color accent = Color(0xFFFFB300); // Bengali Gold
+  // 3.1 Primary Colors (ToLate Emerald Theme)
+  static const Color primary = Color(0xFF0F766E);
+  static const Color accent = Color(0xFFEA580C);
 
   // 3.2 Background & Surface
   static const Color background = Color(0xFFFFFFFF);

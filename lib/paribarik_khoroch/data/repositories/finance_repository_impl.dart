@@ -23,7 +23,7 @@ part 'finance_repository_seeds.dart';
 part 'finance_repository_ledger.dart';
 class FinanceRepositoryImpl implements FinanceRepository {
   static final FinanceRepositoryImpl sharedInstance = FinanceRepositoryImpl();
-  static const String _prefKeyData = 'paribarik_khoroch_master_data_v1';
+  static const String _prefKeyData = 'tolate_finance_master_data_v2';
   final _uuid = const Uuid();
 
   List<AccountModel> _accounts = [];

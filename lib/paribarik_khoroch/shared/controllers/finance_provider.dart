@@ -134,7 +134,24 @@ class FinanceProvider extends ChangeNotifier {
   void _notify() => notifyListeners();
 
   // Actions
+  Future<void> _ensureFamilyMemberExists(String? rawForWhom) async {
+    final name = (rawForWhom ?? '').trim();
+    if (name.isEmpty) return;
+    const reserved = {'family', 'office', 'other', 'personal', 'পরিবার', 'অফিস', 'অন্যান্য'};
+    if (reserved.contains(name.toLowerCase())) return;
+    final exists = _repository
+        .getFamilyMembers()
+        .any((m) => m.name.trim().toLowerCase() == name.toLowerCase());
+    if (!exists) {
+      final id = 'member_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode.abs()}';
+      await _repository.addFamilyMember(
+        FamilyMemberModel(id: id, name: name, isDefault: false, isActive: true),
+      );
+    }
+  }
+
   Future<void> addTransaction(TransactionModel transaction) async {
+    await _ensureFamilyMemberExists(transaction.forWhom);
     await _repository.addTransaction(transaction);
     if (SchoolFeeAlarmScheduler.isSchoolFeeTransaction(transaction)) {
       await syncSchoolFeeAlarms();

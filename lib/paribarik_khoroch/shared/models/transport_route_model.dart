@@ -50,53 +50,6 @@ class TransportRouteModel {
     );
   }
 
-  static List<TransportRouteModel> get defaultSavedRoutes => [
-    TransportRouteModel(
-      id: 'route_a',
-      fromLocation: 'Court Station',
-      toLocation: 'Rohanpur Railway Station',
-      transportMode: TransportMode.train,
-      typicalFare: 35.0,
-      purpose: 'Office',
-      isFavorite: true,
-    ),
-    TransportRouteModel(
-      id: 'route_b',
-      fromLocation: 'Rohanpur Railway Station',
-      toLocation: 'Boalia',
-      transportMode: TransportMode.van,
-      typicalFare: 20.0,
-      purpose: 'Office',
-      isFavorite: true,
-    ),
-    TransportRouteModel(
-      id: 'route_c',
-      fromLocation: 'Boalia',
-      toLocation: 'Refugee Para',
-      transportMode: TransportMode.van,
-      typicalFare: 15.0,
-      purpose: 'Office',
-      isFavorite: true,
-    ),
-    TransportRouteModel(
-      id: 'route_d',
-      fromLocation: 'Rohanpur',
-      toLocation: 'Madrasa Mor',
-      intermediateStops: ['Gomostapur'],
-      transportMode: TransportMode.auto,
-      typicalFare: 40.0,
-      purpose: 'Office',
-      isFavorite: true,
-    ),
-    TransportRouteModel(
-      id: 'route_e',
-      fromLocation: 'Madrasa Mor',
-      toLocation: 'Refugee Para',
-      transportMode: TransportMode.van,
-      typicalFare: 20.0,
-      purpose: 'Office',
-      isFavorite: true,
-    ),
-  ];
+  static List<TransportRouteModel> get defaultSavedRoutes => [];
 }
 

@@ -1,30 +1,25 @@
 class FamilyMembers {
-  static const String sarmin = 'Sarmin Khatun';
-  static const String samia = 'Samia Rahman';
-  static const String saria = 'Saria Rahman';
-  static const String mansur = 'Mansur Rahman';
-  static const String mayaz = 'Mayaz Rahman';
-  static const String abba = 'Majibur Rahman (Abba)';
-  static const String manjarul = 'Manjarul (Vatija)';
+  static const String sarmin = 'Spouse (স্ত্রী / স্বামী)';
+  static const String samia = 'Children (সন্তান)';
+  static const String saria = 'Parents (বাবা-মা)';
+  static const String mansur = 'Self (নিজের জন্য)';
+  static const String mayaz = 'Children (সন্তান)';
+  static const String abba = 'Parents (বাবা-মা)';
+  static const String manjarul = 'Relatives (আত্মীয়)';
   static const String family = 'Family';
   static const String office = 'Office';
   static const String other = 'Other';
 
   static const List<String> allMembers = [
+    family,
+    mansur,
     sarmin,
     samia,
     saria,
-    mansur,
-    mayaz,
-    abba,
-    manjarul,
-    family,
     office,
     other,
   ];
 
-  /// Get members visible for a particular user/role.
-  /// SARMIN must NOT see "Office" in For Whom options.
   static List<String> getMembersForUser({required bool hasOfficeAccess}) {
     if (!hasOfficeAccess) {
       return allMembers.where((m) => m != office).toList();

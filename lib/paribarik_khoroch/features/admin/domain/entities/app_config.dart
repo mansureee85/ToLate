@@ -26,12 +26,12 @@ class BrandingConfig {
   });
 
   factory BrandingConfig.defaults() => const BrandingConfig(
-        appName: 'Paribarik Khoroch',
-        appNameBangla: 'পারিবারিক খরচ',
-        tagline: 'পরিবার, অফিস, ঋণ — সব হিসাব এক অ্যাপে।',
+        appName: 'খরচ হিসাব',
+        appNameBangla: 'খরচ হিসাব',
+        tagline: 'পরিবার, ঋণ, সঞ্চয় ও বাজেট — সব হিসাব ToLate-এ।',
         logoUrl: '',
         logoStoragePath: '',
-        splashBackgroundColor: '#3F51B5',
+        splashBackgroundColor: '#0F766E',
         splashDurationSeconds: 2,
         showTaglineOnSplash: true,
         version: 1,
@@ -116,8 +116,8 @@ class ThemeConfig {
   });
 
   factory ThemeConfig.defaults() => const ThemeConfig(
-        primaryColor: '#3F51B5',
-        accentColor: '#FFB300',
+        primaryColor: '#0F766E',
+        accentColor: '#EA580C',
         successColor: '#16A34A',
         dangerColor: '#DC2626',
         warningColor: '#F59E0B',

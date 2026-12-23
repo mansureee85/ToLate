@@ -162,33 +162,49 @@ class VoiceAiParser {
         detectedReason = 'Office General Expense detected';
       }
     } else {
-      // Family Member Check
-      if (lower.contains('শারমিন') || lower.contains('সারমিন') || lower.contains('sharmin') || lower.contains('sarmin') || lower.contains('বউ')) {
-        forWhom = AppConstants.userSarmin;
-        detectedReason = 'Matched member: Sarmin Khatun';
-      } else if (lower.contains('মনসুর') || lower.contains('মানসুর') || lower.contains('mansur') || lower.contains('নিজের') || lower.contains('আমার')) {
-        forWhom = AppConstants.userMansur;
-        detectedReason = 'Matched member: Mansur Rahman';
-      } else if (lower.contains('সামিয়া') || lower.contains('samia')) {
-        forWhom = 'Samia Rahman';
-        detectedReason = 'Matched member: Samia Rahman';
-      } else if (lower.contains('সারিয়া') || lower.contains('saria')) {
-        forWhom = 'Saria Rahman';
-        detectedReason = 'Matched member: Saria Rahman';
-      } else if (lower.contains('মায়াজ') || lower.contains('mayaz') || lower.contains('বাচ্চা') || lower.contains('বাবু')) {
-        forWhom = 'Mayaz Rahman';
-        detectedReason = 'Matched member: Mayaz Rahman';
-      } else if (lower.contains('আব্বা') || lower.contains('বাবা') || lower.contains('majibur')) {
-        forWhom = 'Majibur Rahman (Abba)';
-        detectedReason = 'Matched member: Majibur Rahman (Abba)';
-      } else {
-        // Dynamic search in family members
-        for (final m in familyMembers) {
-          if (lower.contains(m.name.toLowerCase())) {
-            forWhom = m.name;
-            detectedReason = 'Matched member: ${m.name}';
-            break;
+      // Dynamic search in user's own saved family members first
+      bool matchedSavedMember = false;
+      for (final m in familyMembers) {
+        final mLower = m.name.toLowerCase();
+        final firstWord = mLower.split(RegExp(r'[\s(]+')).first;
+        if (lower.contains(mLower) || (firstWord.length >= 3 && lower.contains(firstWord))) {
+          forWhom = m.name;
+          detectedReason = 'Matched member: ${m.name}';
+          matchedSavedMember = true;
+          break;
+        }
+      }
+
+      if (!matchedSavedMember) {
+        // Generic Bengali relation matching + auto-detect newly spoken member names ("রাইসার জন্য" -> "রাইসা")
+        final bnForMatch = RegExp(r'([^\s।,.!?]{2,20})(?:ের|র)\s+জন্য').firstMatch(rawText);
+        const relationSkip = {
+          'আমার', 'নিজের', 'বাসার', 'পরিবারের', 'বাড়ির', 'বাড়ির', 'অফিসের',
+          'মেয়ের', 'মেয়ের', 'ছেলের', 'বাচ্চার', 'বাবুর', 'বউয়ের', 'স্ত্রীর', 'স্বামীর', 'বাবার', 'মায়ের', 'মায়ের',
+        };
+        if (bnForMatch != null && !relationSkip.contains('${bnForMatch.group(1)}ের') && !relationSkip.contains('${bnForMatch.group(1)}র')) {
+          final extractedName = bnForMatch.group(1)!.trim();
+          if (extractedName.length >= 2) {
+            forWhom = extractedName;
+            detectedReason = 'Auto-detected new member: $extractedName';
+            matchedSavedMember = true;
           }
+        }
+      }
+
+      if (!matchedSavedMember) {
+        if (lower.contains('স্ত্রী') || lower.contains('বউ') || lower.contains('স্বামী') || lower.contains('wife') || lower.contains('spouse')) {
+          forWhom = AppConstants.userSarmin;
+          detectedReason = 'Matched: Spouse';
+        } else if (lower.contains('নিজের') || lower.contains('আমার জন্য') || lower.contains('self')) {
+          forWhom = AppConstants.userMansur;
+          detectedReason = 'Matched: Self';
+        } else if (lower.contains('বাচ্চা') || lower.contains('বাবু') || lower.contains('ছেলে') || lower.contains('মেয়ে') || lower.contains('মেয়ে') || lower.contains('সন্তান') || lower.contains('child') || lower.contains('kids')) {
+          forWhom = 'Children (সন্তান)';
+          detectedReason = 'Matched: Children';
+        } else if (lower.contains('আব্বা') || lower.contains('বাবা') || lower.contains('আম্মা') || lower.contains('মায়ের') || lower.contains('মায়ের') || lower.contains('parents')) {
+          forWhom = 'Parents (বাবা-মা)';
+          detectedReason = 'Matched: Parents';
         }
       }
 

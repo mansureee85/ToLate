@@ -51,7 +51,7 @@ class BalanceScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Pubali Bank + Pocket + Sarmin + bKash + Nagad + Rocket',
+                      'Bank + My Pocket + Family Cash + bKash + Nagad + Rocket',
                       style: TextStyle(color: Colors.white70, fontSize: 11.5),
                     ),
                   ],

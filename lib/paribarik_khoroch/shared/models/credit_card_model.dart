@@ -95,21 +95,6 @@ class CreditCardModel {
     );
   }
 
-  static List<CreditCardModel> get defaultCards => [
-    CreditCardModel(
-      id: 'meghna_card',
-      name: AppConstants.cardMeghna,
-      statementDay: 21,
-      dueDay: 6,
-      isDefault: true,
-    ),
-    CreditCardModel(
-      id: 'brac_card',
-      name: AppConstants.cardBrac,
-      statementDay: 22,
-      dueDay: 7,
-      isDefault: true,
-    ),
-  ];
+  static List<CreditCardModel> get defaultCards => [];
 }
 

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'brand_colors.dart';
 
 class AppColors {
-  static const Color primary = BrandColors.primary; // Deep Indigo #3F51B5
-  static const Color primaryLight = Color(0xFF5C6BC0);
+  static const Color primary = BrandColors.primary; // ToLate Emerald #0F766E
+  static const Color primaryLight = Color(0xFF14B8A6);
   static const Color secondary = BrandColors.accent;
   static const Color accent = BrandColors.accent; // Bengali Gold #FFB300
 
