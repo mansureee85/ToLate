@@ -167,9 +167,15 @@ class _ReferralScreenState extends State<ReferralScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF25D366),
                             foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                           ),
-                          icon: const Icon(Icons.chat_rounded, size: 18),
-                          label: Text(context.tr('WhatsApp ইনভাইট', 'WhatsApp Invite')),
+                          icon: const Icon(Icons.chat_rounded, size: 17),
+                          label: Text(
+                            context.tr('WhatsApp', 'WhatsApp'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
                           onPressed: () => launchUrl(
                             Uri.https('wa.me', '/', {'text': shareText}),
                             mode: LaunchMode.externalApplication,
@@ -179,8 +185,16 @@ class _ReferralScreenState extends State<ReferralScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(
-                          icon: const Icon(Icons.share_outlined, size: 18),
-                          label: Text(context.tr('লিংক কপি করুন', 'Copy Invite')),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                          ),
+                          icon: const Icon(Icons.share_outlined, size: 17),
+                          label: Text(
+                            context.tr('লিংক কপি', 'Copy Link'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
                           onPressed: () async {
                             await Clipboard.setData(ClipboardData(text: shareText));
                             if (context.mounted) {
