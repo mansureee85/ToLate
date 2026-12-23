@@ -16,6 +16,7 @@ import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/location_models.dart';
 import '../../../data/repositories/location_repository.dart';
 import '../../../data/repositories/property_repository.dart';
+import '../../feed/presentation/widgets/landmark_quick_search_bar.dart';
 
 class SearchWizardScreen extends StatefulWidget {
   const SearchWizardScreen({super.key});
@@ -236,6 +237,13 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
                   ),
                 ],
               ),
+            ),
+            const Divider(height: 1),
+
+            // Quick Popular Areas & Universities strip (moved here from Home)
+            const Padding(
+              padding: EdgeInsets.only(top: 8, bottom: 4),
+              child: LandmarkQuickSearchBar(),
             ),
             const Divider(height: 1),
 

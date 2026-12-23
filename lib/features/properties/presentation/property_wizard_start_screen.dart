@@ -125,12 +125,23 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     });
   }
 
+  bool get _skipOwnershipStep =>
+      _intent == PropertyIntent.houseWanted || _intent == PropertyIntent.sublet;
+
   void _generateDefaultTitleAndDescription() {
     final area = _areaName ?? _customAreaController.text.trim();
     final ward = _unionWard?.nameBn;
     final thana = _upazila?.nameBn ?? '';
     final intentName = _intent.displayNameBn;
     final locationText = [if (area.isNotEmpty) area, ?ward, if (thana.isNotEmpty) thana].join(', ');
+
+    if (_intent == PropertyIntent.houseWanted) {
+      final budget = _priceController.text.trim().isNotEmpty ? '৳${_priceController.text.trim()}' : 'আলোচনা সাপেক্ষ';
+      _titleController.text = '$locationText - $_bedrooms বেডরুমের বাসা চাই';
+      _descriptionController.text =
+          'পছন্দের এলাকা: $locationText। $_bedrooms বেডরুম, $_bathrooms বাথরুম ও $_balconies টি বারান্দাসহ বাসা/ফ্ল্যাট খুঁজছি। মাসিক বাজেট: $budget। প্রয়োজনীয় সুবিধা: ${_amenities.join(", ")}। আগ্রহী মালিকরা যোগাযোগ করুন।';
+      return;
+    }
 
     _titleController.text = '$locationText - $_bedrooms বেডরুমে মনোরম $intentName';
     _descriptionController.text =
@@ -365,7 +376,13 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                           child: AppButton(
                             label: 'পূর্ববর্তী',
                             isOutlined: true,
-                            onPressed: () => setState(() => _step--),
+                            onPressed: () => setState(() {
+                              if (_step == 2 && _skipOwnershipStep) {
+                                _step = 0;
+                              } else {
+                                _step--;
+                              }
+                            }),
                           ),
                         ),
                       ),
@@ -383,7 +400,13 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                               if (_step == 4) {
                                 _generateDefaultTitleAndDescription();
                               }
-                              setState(() => _step++);
+                              setState(() {
+                                if (_step == 0 && _skipOwnershipStep) {
+                                  _step = 2;
+                                } else {
+                                  _step++;
+                                }
+                              });
                             } else {
                               _submitListing();
                             }

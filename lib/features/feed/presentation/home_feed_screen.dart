@@ -19,7 +19,6 @@ import '../../../data/repositories/tenancy_repository.dart';
 import '../../../data/repositories/tenant_residence_repository.dart';
 import 'feed_filters_sheet.dart';
 import 'widgets/category_chips_bar.dart';
-import 'widgets/landmark_quick_search_bar.dart';
 import 'widgets/property_feed_card.dart';
 import 'widgets/shifting_service_ad_banner.dart';
 
@@ -377,10 +376,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             onIntentSelected: (intent) => setState(() => _selectedCategory = intent),
           ),
           const SizedBox(height: 6),
-
-          // University, Metro & Office Quick Search Strip (with 1,200+ All Areas Directory)
-          const LandmarkQuickSearchBar(),
-          const SizedBox(height: 10),
                 ],
               ),
             ),
