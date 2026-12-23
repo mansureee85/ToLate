@@ -562,12 +562,26 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                               // For Whom / Sector Dropdown (or Charity Purpose for donations)
                               Builder(builder: (_) {
                                 final isCharity = _parsedCategory == CharityCalculator.categoryName;
-                                final sectorOptions = isCharity ? CharityCalculator.purposes : allMemberOptions;
-                                final safeSector = sectorOptions.contains(_parsedForWhom) ? _parsedForWhom : sectorOptions.first;
+                                final baseSectors = isCharity ? CharityCalculator.purposes : allMemberOptions;
+                                final isNewMember = !isCharity &&
+                                    _parsedForWhom.trim().isNotEmpty &&
+                                    !baseSectors.contains(_parsedForWhom);
+                                final sectorOptions = <String>[
+                                  if (isNewMember) _parsedForWhom,
+                                  ...baseSectors,
+                                ];
+                                final safeSector = sectorOptions.contains(_parsedForWhom)
+                                    ? _parsedForWhom
+                                    : (sectorOptions.contains('Family') ? 'Family' : sectorOptions.first);
                                 return DropdownButtonFormField<String>(
                                   value: safeSector,
+                                  isExpanded: true,
                                   decoration: InputDecoration(
                                     labelText: isCharity ? 'দানের খাত (Charity Purpose)' : 'For Whom / খাত',
+                                    helperText: isNewMember
+                                        ? 'নতুন সদস্য "$_parsedForWhom" সেভ করলে অটোমেটিক ড্রপডাউনে যুক্ত হয়ে যাবে'
+                                        : null,
+                                    helperStyle: const TextStyle(color: Color(0xFF0F766E), fontWeight: FontWeight.w600),
                                     border: const OutlineInputBorder(),
                                   ),
                                   items: sectorOptions.map((m) {
@@ -578,8 +592,11 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                           if (m == 'Office') ...[
                                             const Icon(Icons.business, size: 18, color: Color(0xFF00897B)),
                                             const SizedBox(width: 6),
+                                          ] else if (isNewMember && m == _parsedForWhom) ...[
+                                            const Icon(Icons.person_add_alt_1, size: 18, color: Color(0xFF0F766E)),
+                                            const SizedBox(width: 6),
                                           ],
-                                          Text(m),
+                                          Expanded(child: Text(m, overflow: TextOverflow.ellipsis)),
                                         ],
                                       ),
                                     );
@@ -657,7 +674,11 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                               Builder(builder: (_) {
                                 final isCharity = _parsedCategory == CharityCalculator.categoryName;
                                 final payList = isCharity ? [CharityCalculator.inKindSource, ...allPayOptions] : allPayOptions;
-                                final safePay = payList.contains(_parsedPaidBy) ? _parsedPaidBy : payList.first;
+                                final safePay = payList.contains(_parsedPaidBy)
+                                    ? _parsedPaidBy
+                                    : (payList.contains(AppConstants.accountMansurPocket)
+                                        ? AppConstants.accountMansurPocket
+                                        : payList.first);
                                 return DropdownButtonFormField<String>(
                                   value: safePay,
                                   isExpanded: true,

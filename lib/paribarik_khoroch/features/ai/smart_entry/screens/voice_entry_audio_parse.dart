@@ -237,6 +237,7 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
                 result.amount,
                 _selectedDate,
                 splits: rawSplits,
+                defaultStudentName: _parsedForWhom,
               );
         _officeMealDraft = (isLoan || _isTransfer || _schoolFeeDraft != null)
             ? null

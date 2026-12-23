@@ -107,11 +107,11 @@ Available accounts: ${availableAccounts.join(', ')}.
 Extract structured JSON strictly with:
 1. "transcription": Exact words spoken by the user in Bengali script.
 2. "amount": Number (total money/taka).
-3. "forWhom": Member name, 'Office', or 'Family'. If related to office/daptorik/khata/pen/conveyance for office, set "forWhom": "Office".
+3. "forWhom": Exact person/member name spoken by the user (e.g., if user says "সামিয়ার জন্য" or "রাইসার জন্য", return "সামিয়া" or "রাইসা" even if not in Known family members yet!), or 'Office', or 'Family'. Only set "Office" if explicitly related to office/daptorik work.
 4. "category": Standard category (e.g., Office Personal, Office Meal, Office, Transport, Medicine, Grocery, Food, Salary, etc.). Note: Office tea/snacks/ছোলা/বুট/ছানা/নাস্তা = "Office Personal" (NOT "Office Meal").
 5. "subcategory": Specific subcategory if applicable.
 6. "item": Concise description of what was purchased or done. If colleagues/companions ate together (e.g. আমি আর পরাগ), include them concisely like "ছোলা বুট (আমি ও পরাগ)".
-7. "paidBy": Payment method or account. Default to 'Mansur Pocket' if cash/pocket or unspecified.
+7. "paidBy": Payment method or account from Available accounts. Default to 'My Pocket (আমার পকেট)' if cash/pocket or unspecified.
 8. "isOffice": true if related to office or office duties, otherwise false.
 9. "isReimbursable": true if reimbursable from office, otherwise false.
 10. "isIncome": true if salary, bonus, or income, otherwise false.
@@ -125,7 +125,7 @@ Return ONLY a valid JSON object without any code fences or markdown:
   "category": "Office Purchase",
   "subcategory": "Office Purchase",
   "item": "অফিসের খাতা ক্রয়",
-  "paidBy": "Mansur Pocket",
+  "paidBy": "My Pocket (আমার পকেট)",
   "isOffice": true,
   "isReimbursable": true,
   "isIncome": false
@@ -196,11 +196,11 @@ Your job is to analyze spoken or typed financial transaction sentences (in Benga
 
 Rules:
 1. "amount": Number (extract total taka/amount).
-2. "forWhom": Which family member or 'Office' or 'Family'. Known members: ${familyMembers.join(', ')}. If related to office/daptorik/khata/pen/conveyance for work, set "forWhom": "Office".
+2. "forWhom": Exact person/member name mentioned by the user (e.g., if user says "সামিয়ার জন্য" or "রাইসার জন্য", return "সামিয়া" or "রাইসা" even if not in Known members yet!), or 'Office', or 'Family'. Known members: ${familyMembers.join(', ')}. Only set "forWhom": "Office" if explicitly related to office/daptorik/khata/pen/conveyance for work.
 3. "category": Standard category (e.g., Office Personal, Office Meal, Office, Medicine, Grocery, Transport, Food, Education, Bills, Shopping, Electronics, Charity / Donation, Salary, Other). Note: Office tea/snacks/ছোলা/বুট/ছানা/নাস্তা = "Office Personal" (NOT "Office Meal").
 4. "subcategory": Specific subcategory if applicable (e.g. 'Office Purchase', 'Office Meal Bazar', 'Office Meal Payment', 'Official Travel', 'Bike Fuel', 'General').
 5. "item": Concise description of item/reason in Bengali or English. If colleagues/companions ate together (e.g. আমি আর পরাগ), include them concisely like "ছোলা বুট (আমি ও পরাগ)".
-6. "paidBy": Payment method or account from available options: ${availableAccounts.join(', ')}. Default to 'Mansur Pocket' or 'Cash' if not specified.
+6. "paidBy": Payment method or account from available options: ${availableAccounts.join(', ')}. Default to 'My Pocket (আমার পকেট)' if cash/pocket or not specified.
 7. "isOffice": true if related to office or office duties, otherwise false.
 8. "isReimbursable": true if office purchase/conveyance to be reimbursed from company.
 9. "isIncome": true if this is salary/bonus/incoming money, otherwise false.
@@ -215,7 +215,7 @@ Return ONLY a valid JSON object without markdown or code fences:
   "category": "Office Purchase",
   "subcategory": "Office Purchase",
   "item": "খাতা ক্রয়",
-  "paidBy": "Mansur Pocket",
+  "paidBy": "My Pocket (আমার পকেট)",
   "isOffice": true,
   "isReimbursable": true,
   "isIncome": false

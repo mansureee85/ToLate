@@ -129,7 +129,7 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
     if (_schoolFeeDraft != null) {
       final draft = _schoolFeeDraft!;
       final isCard = _parsedPaidBy.contains('Credit Card') || _parsedPaidBy.contains('Card');
-      final shortName = draft.studentName.contains('Saria') ? 'সারিয়া' : 'সামিয়া';
+      final shortName = draft.studentName;
       for (final m in draft.selectedMonths) {
         if (draft.monthlyFeeRate <= 0) continue;
         final mKey = DateFormatter.getMonthKey(m);
