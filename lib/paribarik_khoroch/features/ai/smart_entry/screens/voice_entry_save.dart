@@ -345,11 +345,7 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
 
       if (isCardLoan) {
         final purchaseAmt = double.tryParse(_cardPurchaseController.text.trim()) ?? 0.0;
-        final lenderLower = lender.toLowerCase();
-        final matchedCard = finance.creditCards.firstWhere(
-          (c) => c.name.toLowerCase().contains(lenderLower.split(' ').first),
-          orElse: () => finance.creditCards.first,
-        );
+        final matchedCard = await finance.ensureCreditCardByName(lender);
         final receivedTo = _parsedPaidBy != VoiceLoanParser.noBalanceImpactOption
             ? _parsedPaidBy
             : null;
@@ -488,11 +484,7 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
     if (_transactionType == TransactionType.creditCardPayment ||
         (_transactionType == TransactionType.loanRepayment &&
             _lenderController.text.trim().toLowerCase().contains('card'))) {
-      final lenderLower = _lenderController.text.trim().toLowerCase();
-      final matchedCard = finance.creditCards.firstWhere(
-        (c) => lenderLower.isNotEmpty && c.name.toLowerCase().contains(lenderLower.split(' ').first),
-        orElse: () => finance.creditCards.first,
-      );
+      final matchedCard = await finance.ensureCreditCardByName(_lenderController.text.trim());
       final isReward = _parsedCategory == 'Credit Card Reward' || _parsedPaidBy == 'Reward Points';
       final payAccount = isReward
           ? 'Reward Points'

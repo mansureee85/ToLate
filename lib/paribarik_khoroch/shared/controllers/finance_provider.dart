@@ -197,10 +197,40 @@ class FinanceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> addCreditCard(CreditCardModel card) async {
+    await _repository.addCreditCard(card);
+    await syncCreditCardAlarms();
+    notifyListeners();
+  }
+
   Future<void> updateCreditCard(CreditCardModel card) async {
     await _repository.updateCreditCard(card);
     await syncCreditCardAlarms();
     notifyListeners();
+  }
+
+  Future<void> deleteCreditCard(String id) async {
+    await _repository.deleteCreditCard(id);
+    await syncCreditCardAlarms();
+    notifyListeners();
+  }
+
+  /// Ensures at least one credit card exists with the given name (used by Voice/Loan/Quick flows).
+  Future<CreditCardModel> ensureCreditCardByName(String rawName) async {
+    final name = rawName.trim().isEmpty ? 'My Credit Card' : rawName.trim();
+    final existing = creditCards.where(
+      (c) => c.name.toLowerCase() == name.toLowerCase() || c.name.toLowerCase().contains(name.toLowerCase()),
+    );
+    if (existing.isNotEmpty) return existing.first;
+    final newCard = CreditCardModel(
+      id: 'card_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode.abs()}',
+      name: name,
+      creditLimit: 100000.0,
+      statementDay: 15,
+      dueDay: 30,
+    );
+    await addCreditCard(newCard);
+    return newCard;
   }
 
   Future<void> addLoan(LoanModel loan) async {

@@ -5,6 +5,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../../credit_card/presentation/screens/card_payment_screen.dart';
 import '../../../credit_card/presentation/screens/cash_advance_screen.dart';
+import '../../../credit_card/presentation/screens/credit_cards_screen.dart';
 import '../../../expense/presentation/screens/expense_entry_screen.dart';
 import '../../../office/presentation/screens/office_farming_screen.dart';
 import '../../../permissions/presentation/widgets/office_access_guard.dart';
@@ -153,6 +154,16 @@ class SmartAddSheet extends StatelessWidget {
             children: [
               const Text('ক্রেডিট কার্ড এন্ট্রি বেছে নিন', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5)),
               const SizedBox(height: 10),
+              if (cards.isEmpty)
+                ListTile(
+                  leading: const CircleAvatar(backgroundColor: Color(0xFFE8EAF6), child: Icon(Icons.add_card, color: AppColors.cardIndigo, size: 19)),
+                  title: const Text('নতুন ক্রেডিট কার্ড যুক্ত করুন', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('প্রথমে আপনার ব্যাংকের ক্রেডিট কার্ড যোগ করুন', style: TextStyle(fontSize: 12)),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await CreditCardsScreen.showAddCardDialog(context);
+                  },
+                ),
               ...cards.map((c) => ListTile(
                     leading: const CircleAvatar(backgroundColor: Color(0xFFE8EAF6), child: Icon(Icons.shopping_cart, color: AppColors.cardIndigo, size: 19)),
                     title: Text('${c.name} — খরচ লিখুন', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),

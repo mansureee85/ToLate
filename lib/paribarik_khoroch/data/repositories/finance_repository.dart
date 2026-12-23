@@ -19,7 +19,9 @@ abstract class FinanceRepository {
   Future<void> setOpeningBalance(String targetId, String targetType, double amount, String performedBy);
 
   List<CreditCardModel> getCreditCards();
+  Future<void> addCreditCard(CreditCardModel card);
   Future<void> updateCreditCard(CreditCardModel card);
+  Future<void> deleteCreditCard(String id);
 
   List<LoanModel> getLoans();
   Future<void> addLoan(LoanModel loan);

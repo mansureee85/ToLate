@@ -7,6 +7,7 @@ import '../../../../shared/models/credit_card_model.dart';
 import '../../../../shared/models/loan_model.dart';
 import '../../../credit_card/presentation/screens/card_payment_screen.dart';
 import '../../../credit_card/presentation/screens/cash_advance_screen.dart';
+import '../../../credit_card/presentation/screens/credit_cards_screen.dart';
 import '../../../expense/presentation/screens/expense_entry_screen.dart';
 import '../screens/add_loan_screen.dart';
 import '../screens/loan_repayment_screen.dart';
@@ -64,10 +65,16 @@ class LoanQuickActionsSheet {
     );
   }
 
-  /// Pick card (BRAC / Meghna) then show the exact same 4 card actions
-  static void showCreditCardFlow(BuildContext context, FinanceProvider finance) {
+  /// Pick card (or add first card if none exist) then show card actions
+  static Future<void> showCreditCardFlow(BuildContext context, FinanceProvider finance) async {
     final cards = finance.creditCards;
-    if (cards.isEmpty) return;
+    if (cards.isEmpty) {
+      final created = await CreditCardsScreen.showAddCardDialog(context);
+      if (created != null && context.mounted) {
+        showCardActions(context, created);
+      }
+      return;
+    }
     if (cards.length == 1) {
       showCardActions(context, cards.first);
       return;

@@ -144,13 +144,19 @@ class CreditCardLoanBottomActions extends StatelessWidget {
     );
   }
 
-  void _pickCardAndOpen(
+  Future<void> _pickCardAndOpen(
     BuildContext context,
     List<CreditCardModel> cards,
     String title,
     Widget Function(CreditCardModel) pageBuilder,
-  ) {
-    if (cards.isEmpty) return;
+  ) async {
+    if (cards.isEmpty) {
+      final created = await CreditCardsScreen.showAddCardDialog(context);
+      if (created != null && context.mounted) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => pageBuilder(created)));
+      }
+      return;
+    }
     if (cards.length == 1) {
       Navigator.push(context, MaterialPageRoute(builder: (_) => pageBuilder(cards.first)));
       return;

@@ -158,6 +158,12 @@ class FinanceRepositoryImpl implements FinanceRepository {
   List<CreditCardModel> getCreditCards() => List.unmodifiable(_creditCards);
 
   @override
+  Future<void> addCreditCard(CreditCardModel card) async {
+    _creditCards.add(card);
+    await _persist();
+  }
+
+  @override
   Future<void> updateCreditCard(CreditCardModel card) async {
     final idx = _creditCards.indexWhere((e) => e.id == card.id);
     if (idx != -1) {
@@ -165,6 +171,12 @@ class FinanceRepositoryImpl implements FinanceRepository {
     } else {
       _creditCards.add(card);
     }
+    await _persist();
+  }
+
+  @override
+  Future<void> deleteCreditCard(String id) async {
+    _creditCards.removeWhere((e) => e.id == id);
     await _persist();
   }
 

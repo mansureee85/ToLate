@@ -85,7 +85,38 @@ class _MemberProfileDetailScreenState extends State<MemberProfileDetailScreen> {
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 16),
                     itemCount: expenses.length,
-                    itemBuilder: (_, idx) => ProfileExpenseListTile(transaction: expenses[idx], onTap: () {}),
+                    itemBuilder: (_, idx) {
+                      final tx = expenses[idx];
+                      return ProfileExpenseListTile(
+                        transaction: tx,
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(tx.item?.isNotEmpty == true ? tx.item! : (tx.category ?? 'খরচের বিবরণ')),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('টাকা: ৳${tx.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 4),
+                                  Text('ক্যাটাগরি: ${tx.category ?? "-"}'),
+                                  Text('পেমেন্ট মাধ্যম: ${tx.paidBy}'),
+                                  Text('তারিখ: ${tx.date.day}/${tx.date.month}/${tx.date.year}'),
+                                  if (tx.note != null && tx.note!.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text('নোট: ${tx.note}'),
+                                  ],
+                                ],
+                              ),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ করুন')),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
           ),
         ],
