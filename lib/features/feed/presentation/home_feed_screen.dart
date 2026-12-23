@@ -14,6 +14,7 @@ import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/interaction_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/tenancy_repository.dart';
+import '../../../data/repositories/tenant_residence_repository.dart';
 import 'feed_filters_sheet.dart';
 import 'widgets/category_chips_bar.dart';
 import 'widgets/landmark_quick_search_bar.dart';
@@ -30,6 +31,52 @@ class HomeFeedScreen extends StatefulWidget {
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   PropertyIntent? _selectedCategory;
   PropertySearchFilter _filter = const PropertySearchFilter();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runOwnerResidenceAutoMatch());
+  }
+
+  Future<void> _runOwnerResidenceAutoMatch() async {
+    if (!mounted) return;
+    final user = context.read<AuthRepository>().currentUser;
+    if (user == null) return;
+    final propRepo = context.read<PropertyRepository>();
+    final tenancyRepo = context.read<TenancyRepository>();
+    final resRepo = context.read<TenantResidenceRepository>();
+
+    for (final l in propRepo.getListingsForOwner(user.id)) {
+      await resRepo.checkAndNotifyMatchesForOwner(
+        ownerUserId: user.id,
+        ownerName: user.displayName ?? 'বাড়ির মালিক',
+        ownerPhone: user.phoneNumber,
+        targetId: l.id,
+        targetTitle: l.title,
+        buildingId: l.buildingId,
+        district: l.district,
+        upazilaThana: l.upazilaThana,
+        area: l.area,
+        addressText: l.addressText,
+        tenancyRepo: tenancyRepo,
+      );
+    }
+    for (final b in propRepo.buildings.where((b) => b.ownerUserId == user.id)) {
+      await resRepo.checkAndNotifyMatchesForOwner(
+        ownerUserId: user.id,
+        ownerName: user.displayName ?? 'বাড়ির মালিক',
+        ownerPhone: b.contactPhone ?? user.phoneNumber,
+        targetId: b.id,
+        targetTitle: (b.buildingName ?? b.area).trim(),
+        buildingId: b.id,
+        district: b.district,
+        upazilaThana: b.upazilaThana,
+        area: b.area,
+        addressText: b.addressText,
+        tenancyRepo: tenancyRepo,
+      );
+    }
+  }
 
   void _openFilters() {
     showModalBottomSheet(

@@ -14,6 +14,7 @@ import '../../../data/models/review_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/review_repository.dart';
+import '../../../data/repositories/tenant_residence_repository.dart';
 import '../../feed/presentation/widgets/property_feed_card.dart';
 import 'nid_verification_sheet.dart';
 
@@ -72,6 +73,7 @@ class ProfileScreen extends StatelessWidget {
     final myListings = propertyRepo.getListingsForOwner(user.id);
     final savedCount = propertyRepo.favoriteListings.length;
     final myReviews = reviewRepo.getReviewsByUser(user.id);
+    final currentResidence = context.watch<TenantResidenceRepository>().getResidenceForTenant(user.id);
     final isOwnerRole = user.roles.contains(UserRole.owner) ||
         user.roles.contains(UserRole.landlord) ||
         user.roles.contains(UserRole.agent);
@@ -474,6 +476,19 @@ class ProfileScreen extends StatelessWidget {
                   _SectionLabel(context.tr('আমার বাসা ও ভাড়া', 'MY RENTAL & PROPERTIES')),
                   _MenuCard(
                     children: [
+                      _ProfileMenuItem(
+                        icon: currentResidence?.isOwnerVerified == true
+                            ? Icons.verified_rounded
+                            : Icons.home_outlined,
+                        iconColor: currentResidence?.isOwnerVerified == true
+                            ? AppColors.verifiedBadge
+                            : AppColors.primary,
+                        title: context.tr('আমার বর্তমান বাসা', 'My Current Residence'),
+                        subtitle: currentResidence != null
+                            ? '${currentResidence.shortSummary} • ${currentResidence.privacy.shortLabelBn}${currentResidence.isOwnerVerified ? ' • যাচাইকৃত' : ''}'
+                            : context.tr('বর্তমান বাসার ঠিকানা, মালিক ও প্রাইভেসি যোগ করুন', 'Add current residence, landlord & privacy'),
+                        onTap: () => context.push(RouteNames.currentResidence),
+                      ),
                       if (isOwnerRole)
                         _ProfileMenuItem(
                           icon: Icons.apartment_rounded,

@@ -16,6 +16,7 @@ class RouteNames {
   static const String saved = '/saved';
   static const String profile = '/profile';
   static const String editProfile = '/profile/edit';
+  static const String currentResidence = '/profile/current-residence';
   static const String verifyPhone = '/profile/verify-phone';
   static const String referral = '/profile/referral';
   static const String shiftingServices = '/services/shifting';

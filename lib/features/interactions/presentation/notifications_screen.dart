@@ -11,6 +11,7 @@ import '../../../data/models/tenancy_connection_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/tenancy_repository.dart';
+import '../../../data/repositories/tenant_residence_repository.dart';
 import '../../profile/presentation/nid_verification_sheet.dart';
 
 /// Notifications center showing Facebook-friend-request-style
@@ -374,7 +375,15 @@ class _PendingTenantRequestCard extends StatelessWidget {
                     icon: const Icon(Icons.check_rounded, size: 18),
                     label: const Text('গ্রহণ করুন'),
                     onPressed: () async {
+                      final residenceRepo = context.read<TenantResidenceRepository>();
                       await tenancyRepo.acceptTenancyRequest(connection.id);
+                      await residenceRepo.markVerifiedByOwner(
+                        tenantUserId: connection.tenantUserId,
+                        ownerUserId: connection.ownerUserId,
+                        listingId: connection.listingId,
+                        buildingId: connection.buildingId,
+                        connectionId: connection.id,
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(

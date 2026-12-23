@@ -22,6 +22,7 @@ import '../features/interactions/presentation/notifications_screen.dart';
 import '../features/interactions/presentation/rent_agreement_screen.dart';
 import '../features/interactions/presentation/rent_ledger_screen.dart';
 import '../features/interactions/presentation/viewing_requests_screen.dart';
+import '../features/profile/presentation/current_residence_screen.dart';
 import '../features/profile/presentation/edit_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/referral_screen.dart';
@@ -159,6 +160,11 @@ class AppRouter {
         path: RouteNames.editProfile,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.currentResidence,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const CurrentResidenceScreen(),
       ),
       GoRoute(
         path: RouteNames.verifyPhone,

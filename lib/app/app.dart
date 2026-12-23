@@ -19,6 +19,7 @@ import '../data/repositories/review_repository.dart';
 import '../data/repositories/shifting_service_repository.dart';
 import '../data/repositories/social_post_repository.dart';
 import '../data/repositories/tenancy_repository.dart';
+import '../data/repositories/tenant_residence_repository.dart';
 import 'app_router.dart';
 import 'app_theme.dart';
 
@@ -35,6 +36,7 @@ class ToLateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PropertyRepository()),
         ChangeNotifierProvider(create: (_) => ReviewRepository()),
         ChangeNotifierProvider(create: (_) => TenancyRepository()),
+        ChangeNotifierProvider(create: (_) => TenantResidenceRepository()),
         ChangeNotifierProvider(create: (_) => RentLedgerRepository()),
         ChangeNotifierProvider(create: (_) => ReferralRepository()),
         ChangeNotifierProvider(create: (_) => ShiftingServiceRepository()),
