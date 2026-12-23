@@ -186,70 +186,80 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
         );
       }
 
-      // 1. Create Building profile (saved for 1-click future floor/room rentals!)
+      String? buildingId;
+      String? unitId;
       final mapsInput = _googleMapsUrlController.text.trim();
       final parsedCoords = MapsLinkHelper.parseLatLng(mapsInput);
-      final building = await propertyRepo.createBuilding(
-        ownerUserId: user.id,
-        buildingName: _titleController.text.trim().isNotEmpty
-            ? _titleController.text.trim()
-            : 'রেসিডেন্সিয়াল ভবন',
-        division: _division?.nameBn ?? 'ঢাকা',
-        district: _district?.nameBn ?? 'ঢাকা',
-        upazilaThana: _upazila?.nameBn ?? 'মিরপুর',
-        unionWard: _unionWard?.nameBn,
-        area: effectiveArea,
-        addressText: _addressDetailController.text.trim(),
-        latitude: parsedCoords?.latitude,
-        longitude: parsedCoords?.longitude,
-        googleMapsUrl: mapsInput.isNotEmpty ? mapsInput : null,
-        contactPhone: _contactPhoneController.text.trim().isNotEmpty
-            ? _contactPhoneController.text.trim()
-            : user.phoneNumber,
-        gasType: _intent.isMess ? null : _gasType,
-        totalFloors: _totalBuildingFloors,
-        buildingType: _intent.isMess ? 'ছাত্র / ছাত্রী মেস / হোস্টেল' : 'ফ্ল্যাট / আবাসিক ভবন',
-        commonAmenities: _intent.isMess ? _messAmenities.toList() : _amenities.toList(),
-        photoUrls: _photoUrls,
-      );
+      final divName = _division?.nameBn ?? 'ঢাকা';
+      final distName = _district?.nameBn ?? 'ঢাকা';
+      final upaName = _upazila?.nameBn ?? 'মিরপুর';
+      final wardName = _unionWard?.nameBn;
 
-      // 2. Create Unit
-      final unit = await propertyRepo.createUnit(
-        buildingId: building.id,
-        unitNumber: 'ফ্ল্যাট $_floorNumber/A',
-        floorNumber: _floorNumber,
-        propertyIntent: _intent,
-        bedrooms: _bedrooms,
-        bathrooms: _bathrooms,
-        balconies: _balconies,
-        areaSqFt: double.tryParse(_sizeController.text.trim()) ?? 1000.0,
-        rentOrSalePrice: double.tryParse(_priceController.text.trim()) ?? 0.0,
-        advanceDepositAmount: double.tryParse(_advanceController.text.trim()),
-        serviceCharge: double.tryParse(_serviceChargeController.text.trim()),
-        unitAmenities: _amenities.toList(),
-        photoUrls: _photoUrls,
-        videoUrl: _videoUrl,
-        availableFromDate: DateTime.now().add(const Duration(days: 7)),
-        createdByUserId: user.id,
-      );
+      // For real property posts (not House Wanted), save Building + Unit blueprint too
+      if (_intent != PropertyIntent.houseWanted) {
+        final building = await propertyRepo.createBuilding(
+          ownerUserId: user.id,
+          buildingName: _titleController.text.trim().isNotEmpty
+              ? _titleController.text.trim()
+              : 'রেসিডেন্সিয়াল ভবন',
+          division: divName,
+          district: distName,
+          upazilaThana: upaName,
+          unionWard: wardName,
+          area: effectiveArea,
+          addressText: _addressDetailController.text.trim(),
+          latitude: parsedCoords?.latitude,
+          longitude: parsedCoords?.longitude,
+          googleMapsUrl: mapsInput.isNotEmpty ? mapsInput : null,
+          contactPhone: _contactPhoneController.text.trim().isNotEmpty
+              ? _contactPhoneController.text.trim()
+              : user.phoneNumber,
+          gasType: _intent.isMess ? null : _gasType,
+          totalFloors: _totalBuildingFloors,
+          buildingType: _intent.isMess ? 'ছাত্র / ছাত্রী মেস / হোস্টেল' : 'ফ্ল্যাট / আবাসিক ভবন',
+          commonAmenities: _intent.isMess ? _messAmenities.toList() : _amenities.toList(),
+          photoUrls: _photoUrls,
+        );
+        buildingId = building.id;
+
+        final unit = await propertyRepo.createUnit(
+          buildingId: building.id,
+          unitNumber: 'ফ্ল্যাট $_floorNumber/A',
+          floorNumber: _floorNumber,
+          propertyIntent: _intent,
+          bedrooms: _bedrooms,
+          bathrooms: _bathrooms,
+          balconies: _balconies,
+          areaSqFt: double.tryParse(_sizeController.text.trim()) ?? 1000.0,
+          rentOrSalePrice: double.tryParse(_priceController.text.trim()) ?? 0.0,
+          advanceDepositAmount: double.tryParse(_advanceController.text.trim()),
+          serviceCharge: double.tryParse(_serviceChargeController.text.trim()),
+          unitAmenities: _amenities.toList(),
+          photoUrls: _photoUrls,
+          videoUrl: _videoUrl,
+          availableFromDate: DateTime.now().add(const Duration(days: 7)),
+          createdByUserId: user.id,
+        );
+        unitId = unit.id;
+      }
 
       // 3. Create Listing record
       final listing = PropertyListingModel(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
-        buildingId: building.id,
-        unitId: unit.id,
+        buildingId: buildingId,
+        unitId: unitId,
         ownerUserId: user.id,
         ownerDisplayName: user.displayName,
         ownerPhotoUrl: user.profilePhotoUrl,
         propertyIntent: _intent,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
-        division: building.division,
-        district: building.district,
-        upazilaThana: building.upazilaThana,
-        unionWard: building.unionWard,
-        area: building.area,
-        addressText: building.addressText,
+        division: divName,
+        district: distName,
+        upazilaThana: upaName,
+        unionWard: wardName,
+        area: effectiveArea,
+        addressText: _addressDetailController.text.trim(),
         latitude: parsedCoords?.latitude,
         longitude: parsedCoords?.longitude,
         googleMapsUrl: mapsInput.isNotEmpty ? mapsInput : null,

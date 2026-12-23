@@ -284,11 +284,15 @@ class PropertyRepository extends ChangeNotifier {
 
     _units.add(unit);
 
-    // Sync to Cloud Firestore if connected
+    // Sync to Cloud Firestore in background (non-blocking, with timeout)
     try {
       final firestore = FirebaseService.firestore;
       if (firestore != null && FirebaseService.isConfigured) {
-        await firestore.collection('units').doc(unit.id).set(unit.toJson());
+        await firestore
+            .collection('units')
+            .doc(unit.id)
+            .set(unit.toJson())
+            .timeout(const Duration(seconds: 4));
       }
     } catch (e) {
       debugPrint('[PropertyRepository] Firestore unit sync: $e');
