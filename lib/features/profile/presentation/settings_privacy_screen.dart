@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/route_names.dart';
+import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
@@ -33,6 +34,95 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
       _versionTapCount = 0;
       context.push(RouteNames.adminLogin);
     }
+  }
+
+  void _showRoleSwitcherSheet(BuildContext context, AuthRepository authRepo) {
+    final user = authRepo.currentUser;
+    if (user == null) return;
+    final selected = <UserRole>{...user.roles};
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  ctx.tr('অ্যাকাউন্টের ধরন / ভূমিকা পরিবর্তন', 'Change Account Role'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  ctx.tr(
+                    'মেস বর্ডার থেকে ভাড়াটিয়া বা বাড়ির মালিক হলে এখান থেকে পরিবর্তন করতে পারবেন।',
+                    'Switch your role anytime (e.g., from Mess Boarder to Tenant or Owner).',
+                  ),
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: const [
+                    UserRole.tenant,
+                    UserRole.messBoarder,
+                    UserRole.owner,
+                    UserRole.buyer,
+                    UserRole.seller,
+                    UserRole.agent,
+                  ].map((role) {
+                    final isSelected = selected.contains(role);
+                    return FilterChip(
+                      selected: isSelected,
+                      selectedColor: AppColors.primaryLight,
+                      checkmarkColor: AppColors.primary,
+                      label: Text(ctx.isEnglish ? role.labelEn : role.labelBn),
+                      onSelected: (val) {
+                        setSheetState(() {
+                          if (val) {
+                            selected.add(role);
+                          } else if (selected.length > 1) {
+                            selected.remove(role);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  onPressed: () async {
+                    await authRepo.updateProfile(roles: selected.toList());
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(context.trRead('ভূমিকা আপডেট হয়েছে!', 'Role updated!')),
+                          backgroundColor: AppColors.success,
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(ctx.tr('সংরক্ষণ করুন', 'Save Role')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -80,6 +170,30 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showPrivacyControlsSheet(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined, color: AppColors.primary),
+            title: Text(context.tr('ভূমিকা / অ্যাকাউন্টের ধরন', 'Account Role')),
+            subtitle: Text(
+              authRepo.currentUser?.roles
+                      .map((r) => context.isEnglish ? r.labelEn : r.labelBn)
+                      .join(', ') ??
+                  context.tr('ভাড়াটিয়া / মালিক / মেস বর্ডার', 'Tenant / Owner / Mess Boarder'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showRoleSwitcherSheet(context, authRepo),
+          ),
+          ListTile(
+            leading: const Icon(Icons.card_giftcard_rounded, color: AppColors.accent),
+            title: Text(context.tr('রেফার ও ফ্রি বুস্ট', 'Refer & Free Boost')),
+            subtitle: Text(
+              context.tr(
+                'বন্ধুদের আমন্ত্রণ জানিয়ে ফ্রি প্রমোশন নিন',
+                'Invite friends & unlock free listing boosts',
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(RouteNames.referral),
           ),
           ListTile(
             leading: const Icon(Icons.help_outline_rounded, color: AppColors.primary),

@@ -502,22 +502,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           right: 12,
                           bottom: 12,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.6),
-                              borderRadius: BorderRadius.circular(20),
+                              color: Colors.black.withOpacity(0.55),
+                              shape: BoxShape.circle,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.camera_alt, color: Colors.white, size: 16),
-                                const SizedBox(width: 6),
-                                Text(
-                                  context.tr('কভার পরিবর্তন', 'Change Cover'),
-                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
+                            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 18),
                           ),
                         ),
                       ],
@@ -573,38 +563,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                          ),
-                          icon: const Icon(Icons.person, size: 17),
-                          label: Text(
-                            context.tr('প্রোফাইল ছবি', 'Profile Photo'),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onPressed: _showProfilePhotoOptions,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                          ),
-                          icon: const Icon(Icons.image, size: 17),
-                          label: Text(
-                            context.tr('কভার ছবি', 'Cover Photo'),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onPressed: _showCoverPhotoOptions,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
                   AppTextField(
                     controller: _nameController,
                     label: context.tr('পূর্ণ নাম', 'Full Name'),
@@ -654,41 +612,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             }
                           }
                         : null,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    context.tr('আপনার পরিচয় / ভূমিকা নির্বাচন করুন', 'Select Your Role'),
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: const [
-                      UserRole.tenant,
-                      UserRole.messBoarder,
-                      UserRole.owner,
-                      UserRole.buyer,
-                      UserRole.seller,
-                      UserRole.agent,
-                    ].map((role) {
-                      final selected = _selectedRoles.contains(role);
-                      return FilterChip(
-                        selected: selected,
-                        selectedColor: AppColors.primaryLight,
-                        checkmarkColor: AppColors.primary,
-                        label: Text(context.isEnglish ? role.labelEn : role.labelBn),
-                        onSelected: (val) {
-                          setState(() {
-                            if (val) {
-                              _selectedRoles.add(role);
-                            } else if (_selectedRoles.length > 1) {
-                              _selectedRoles.remove(role);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
                   ),
                   const SizedBox(height: 16),
                   SwitchListTile(

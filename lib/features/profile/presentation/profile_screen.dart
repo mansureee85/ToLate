@@ -507,45 +507,6 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Group 2: Rewards & Growth
-                  _SectionLabel(context.tr('সুবিধা ও পুরস্কার', 'REWARDS & PERKS')),
-                  _MenuCard(
-                    children: [
-                      _ProfileMenuItem(
-                        icon: Icons.card_giftcard_rounded,
-                        iconColor: AppColors.accent,
-                        title: context.tr('রেফার ও ফ্রি বুস্ট', 'Refer & Free Boost'),
-                        subtitle: context.tr('বন্ধুদের আমন্ত্রণ জানিয়ে ফ্রি প্রমোশন নিন', 'Invite friends & unlock free listing boosts'),
-                        onTap: () => context.push(RouteNames.referral),
-                        showDivider: false,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Group 3: Account & Support
-                  _SectionLabel(context.tr('অ্যাকাউন্ট ও সাপোর্ট', 'ACCOUNT & SUPPORT')),
-                  _MenuCard(
-                    children: [
-                      _ProfileMenuItem(
-                        icon: Icons.person_outline_rounded,
-                        iconColor: AppColors.primary,
-                        title: context.tr('প্রোফাইল এডিট করুন', 'Edit Profile'),
-                        subtitle: context.tr('ছবি, কভার ফটো, নাম ও রোল পরিবর্তন করুন', 'Update photo, cover, name & role'),
-                        onTap: () => context.push(RouteNames.editProfile),
-                      ),
-                      _ProfileMenuItem(
-                        icon: Icons.settings_outlined,
-                        iconColor: Colors.blueGrey,
-                        title: context.tr('সেটিংস ও গোপনীয়তা', 'Settings & Privacy'),
-                        subtitle: context.tr('ভাষা, নোটিফিকেশন, ডেটা ও নিরাপত্তা', 'Language, notifications, privacy & security'),
-                        onTap: () => context.push(RouteNames.settings),
-                        showDivider: false,
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
