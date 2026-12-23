@@ -379,6 +379,8 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                             onPressed: () => setState(() {
                               if (_step == 2 && _skipOwnershipStep) {
                                 _step = 0;
+                              } else if (_step == 5 && _intent == PropertyIntent.houseWanted) {
+                                _step = 3;
                               } else {
                                 _step--;
                               }
@@ -397,12 +399,15 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                           isLoading: _isSubmitting,
                           onPressed: () {
                             if (_step < 5) {
-                              if (_step == 4) {
+                              if (_step == 4 ||
+                                  (_step == 3 && _intent == PropertyIntent.houseWanted)) {
                                 _generateDefaultTitleAndDescription();
                               }
                               setState(() {
                                 if (_step == 0 && _skipOwnershipStep) {
                                   _step = 2;
+                                } else if (_step == 3 && _intent == PropertyIntent.houseWanted) {
+                                  _step = 5;
                                 } else {
                                   _step++;
                                 }
@@ -797,53 +802,55 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                   }
                 : null,
           ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _addressDetailController,
-            label: 'বিস্তারিত ঠিকানা (বাড়ি/প্লট নম্বর)',
-            hint: 'বাড়ি # ১২, হোল্ডিং # ৩',
-            helperText: 'গোপনীয়তার স্বার্থে সঠিক ফ্ল্যাট ও বাড়ি নম্বর সর্বসাধারণের কাছে গোপন রাখা হবে।',
-            onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
-                ? () => _dictateIntoController(
-                      _addressDetailController,
-                      title: 'বিস্তারিত ঠিকানা বলুন',
-                      exampleHint: 'বাড়ি, হোল্ডিং, প্লট বা ফ্ল্যাট নম্বর বলুন',
-                      fieldHint: 'House or holding address in Bangladesh',
-                      samplePhrases: const [
-                        'বাড়ি ১২, রোড ৫, ফ্ল্যাট ৩বি',
-                        'হোল্ডিং ২৪, পূর্ব কাজীপাড়া',
-                      ],
-                      appendWithSpace: false,
-                    )
-                : null,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: _googleMapsUrlController,
-            label: 'গুগল ম্যাপ লোকেশন শেয়ার লিংক (ঐচ্ছিক)',
-            hint: 'https://maps.app.goo.gl/... অথবা 24.3745, 88.6042',
-            helperText: 'Google Maps অ্যাপ থেকে লোকেশন Share → Copy link করে এখানে পেস্ট করুন।',
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.location_searching_rounded, size: 18),
-              label: const Text('গুগল ম্যাপ খুলুন (পিন দেখে লিংক কপি করুন)'),
-              onPressed: () {
-                final query = [
-                  _customAreaController.text.trim(),
-                  _upazila?.nameBn ?? '',
-                  _district?.nameBn ?? '',
-                  'Bangladesh',
-                ].where((s) => s.isNotEmpty).join(', ');
-                MapsLinkHelper.openGoogleMaps(
-                  googleMapsUrl: _googleMapsUrlController.text.trim(),
-                  fallbackQuery: query,
-                );
-              },
+          if (_intent != PropertyIntent.houseWanted) ...[
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _addressDetailController,
+              label: 'বিস্তারিত ঠিকানা (বাড়ি/প্লট নম্বর)',
+              hint: 'বাড়ি # ১২, হোল্ডিং # ৩',
+              helperText: 'গোপনীয়তার স্বার্থে সঠিক ফ্ল্যাট ও বাড়ি নম্বর সর্বসাধারণের কাছে গোপন রাখা হবে।',
+              onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+                  ? () => _dictateIntoController(
+                        _addressDetailController,
+                        title: 'বিস্তারিত ঠিকানা বলুন',
+                        exampleHint: 'বাড়ি, হোল্ডিং, প্লট বা ফ্ল্যাট নম্বর বলুন',
+                        fieldHint: 'House or holding address in Bangladesh',
+                        samplePhrases: const [
+                          'বাড়ি ১২, রোড ৫, ফ্ল্যাট ৩বি',
+                          'হোল্ডিং ২৪, পূর্ব কাজীপাড়া',
+                        ],
+                        appendWithSpace: false,
+                      )
+                  : null,
             ),
-          ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _googleMapsUrlController,
+              label: 'গুগল ম্যাপ লোকেশন শেয়ার লিংক (ঐচ্ছিক)',
+              hint: 'https://maps.app.goo.gl/... অথবা 24.3745, 88.6042',
+              helperText: 'Google Maps অ্যাপ থেকে লোকেশন Share → Copy link করে এখানে পেস্ট করুন।',
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.location_searching_rounded, size: 18),
+                label: const Text('গুগল ম্যাপ খুলুন (পিন দেখে লিংক কপি করুন)'),
+                onPressed: () {
+                  final query = [
+                    _customAreaController.text.trim(),
+                    _upazila?.nameBn ?? '',
+                    _district?.nameBn ?? '',
+                    'Bangladesh',
+                  ].where((s) => s.isNotEmpty).join(', ');
+                  MapsLinkHelper.openGoogleMaps(
+                    googleMapsUrl: _googleMapsUrlController.text.trim(),
+                    fallbackQuery: query,
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -857,12 +864,19 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('ভাড়া ও প্রপার্টির সাইজ', style: AppTextStyles.headingMedium),
+        Text(
+          _intent == PropertyIntent.houseWanted
+              ? 'পছন্দের বাজেট ও বাসার চাহিদা'
+              : 'ভাড়া ও প্রপার্টির সাইজ',
+          style: AppTextStyles.headingMedium,
+        ),
         const SizedBox(height: 16),
         AppTextField(
           controller: _priceController,
-          label: 'মাসিক ভাড়া (টাকা)',
-          hint: 'যেমন: ২০০০০',
+          label: _intent == PropertyIntent.houseWanted
+              ? 'মাসিক বাজেট (টাকা)'
+              : 'মাসিক ভাড়া (টাকা)',
+          hint: 'যেমন: ১৫০০০',
           keyboardType: TextInputType.number,
         ),
         const SizedBox(height: 12),
