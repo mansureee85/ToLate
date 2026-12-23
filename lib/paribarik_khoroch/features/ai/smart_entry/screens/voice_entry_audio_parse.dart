@@ -69,9 +69,7 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
     });
 
     final finance = context.read<FinanceProvider>();
-    final accounts = finance.accounts.map((a) => a.name).toList();
-    final cards = finance.creditCards.map((c) => c.name).toList();
-    final allPayMethods = [...accounts, ...cards];
+    final allPayMethods = finance.getActivePaymentOptions(includeCards: true);
     final memberNames = finance.familyMembers.map((m) => m.name).toList();
 
     VoiceParsedResult? result;

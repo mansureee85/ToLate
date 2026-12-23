@@ -169,22 +169,12 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
 
     final accountOptions = isSarmin
         ? <String>[AppConstants.accountSarminMoney]
-        : <String>{
-            ...finance.accounts.map((a) => a.name),
-            ...finance.creditCards.map((c) => c.name),
-            AppConstants.accountMansurPocket,
-            AppConstants.accountPubaliBank,
-            AppConstants.cardBrac,
-            AppConstants.cardMeghna,
-            AppConstants.accountBkash,
-            AppConstants.accountNagad,
-            AppConstants.accountRocket,
-          }.toList();
+        : finance.getActivePaymentOptions(includeCards: true);
     final safePaidBy = accountOptions.contains(_controller.paidBy) ? _controller.paidBy : accountOptions.first;
     if (_controller.paidBy != safePaidBy) _controller.paidBy = safePaidBy;
 
     final memberOptions = isSarmin
-        ? <String>['Family', 'Samia Rahman', 'Saria Rahman', 'Mayaz Rahman', AppConstants.userMansur, AppConstants.userSarmin]
+        ? <String>['Family', ...finance.familyMembers.map((m) => m.name), AppConstants.userMansur, AppConstants.userSarmin]
         : <String>{
             'Family',
             'Office',

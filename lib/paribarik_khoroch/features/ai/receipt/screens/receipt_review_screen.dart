@@ -111,18 +111,18 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: DropdownButtonFormField<String>(
-              initialValue: _paidBy,
-              decoration: const InputDecoration(labelText: 'Paid By'),
-              items: const [
-                DropdownMenuItem(value: AppConstants.accountMansurPocket, child: Text(AppConstants.accountMansurPocket)),
-                DropdownMenuItem(value: AppConstants.accountPubaliBank, child: Text(AppConstants.accountPubaliBank)),
-                DropdownMenuItem(value: 'Sarmin', child: Text('Sarmin')),
-                DropdownMenuItem(value: AppConstants.cardBrac, child: Text(AppConstants.cardBrac)),
-                DropdownMenuItem(value: AppConstants.cardMeghna, child: Text(AppConstants.cardMeghna)),
-              ],
-              onChanged: (val) => setState(() => _paidBy = val ?? AppConstants.accountMansurPocket),
-            ),
+            child: Builder(builder: (context) {
+              final payOptions = context.watch<FinanceProvider>().getActivePaymentOptions(includeCards: true);
+              final safePaidBy = payOptions.contains(_paidBy) ? _paidBy : payOptions.first;
+              return DropdownButtonFormField<String>(
+                initialValue: safePaidBy,
+                decoration: const InputDecoration(labelText: 'Paid By'),
+                items: payOptions
+                    .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                    .toList(),
+                onChanged: (val) => setState(() => _paidBy = val ?? AppConstants.accountMansurPocket),
+              );
+            }),
           ),
           const SizedBox(height: 8),
           const Divider(),

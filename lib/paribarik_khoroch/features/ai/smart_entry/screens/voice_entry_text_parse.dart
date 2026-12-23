@@ -11,7 +11,7 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
     _update(() => _isProcessingAudio = true);
     final accounts = finance.accounts.map((a) => a.name).toList();
     final cards = finance.creditCards.map((c) => c.name).toList();
-    final allPayMethods = [...accounts, ...cards];
+    final allPayMethods = finance.getActivePaymentOptions(includeCards: true);
     final memberNames = finance.familyMembers.map((m) => m.name).toList();
 
     VoiceParsedResult? result = VoiceCardBenefitParser.tryParse(

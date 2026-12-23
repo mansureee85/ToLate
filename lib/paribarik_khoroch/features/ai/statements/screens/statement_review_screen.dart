@@ -104,16 +104,8 @@ class _StatementReviewScreenState extends State<StatementReviewScreen> {
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
     final accountOptions = <String>{
-      widget.cardOrBankName,
-      ...finance.accounts.map((a) => a.name),
-      ...finance.creditCards.map((c) => c.name),
-      AppConstants.cardBrac,
-      AppConstants.cardMeghna,
-      AppConstants.accountPubaliBank,
-      AppConstants.accountMansurPocket,
-      AppConstants.accountBkash,
-      AppConstants.accountNagad,
-      AppConstants.accountRocket,
+      if (widget.cardOrBankName.trim().isNotEmpty) widget.cardOrBankName,
+      ...finance.getActivePaymentOptions(includeCards: true),
     }.toList();
     if (!accountOptions.contains(_paidBy)) _paidBy = accountOptions.first;
 

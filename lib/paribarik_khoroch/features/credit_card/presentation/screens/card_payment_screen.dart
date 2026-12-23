@@ -96,15 +96,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
-    final accounts = <String>{
-      ...finance.accounts.map((a) => a.name),
-      AppConstants.accountPubaliBank,
-      AppConstants.accountMansurPocket,
-      AppConstants.accountBkash,
-      AppConstants.accountNagad,
-      AppConstants.accountRocket,
-      AppConstants.accountSarminMoney,
-    }.toList();
+    final accounts = finance.getActivePaymentOptions(includeCards: false);
     if (!accounts.contains(_paidFrom)) _paidFrom = accounts.first;
 
     return Scaffold(

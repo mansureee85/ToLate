@@ -67,15 +67,7 @@ class _OfficeMealBazarEntryScreenState extends State<OfficeMealBazarEntryScreen>
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
-    final accounts = <String>{
-      ...finance.accounts.map((a) => a.name),
-      ...finance.creditCards.map((c) => c.name),
-      AppConstants.accountMansurPocket,
-      AppConstants.accountPubaliBank,
-      AppConstants.accountBkash,
-      AppConstants.accountNagad,
-      AppConstants.accountRocket,
-    }.toList();
+    final accounts = finance.getActivePaymentOptions(includeCards: true);
     if (!accounts.contains(_selectedPaidBy)) _selectedPaidBy = accounts.first;
 
     return Scaffold(

@@ -76,15 +76,7 @@ class _LoanRepaymentScreenState extends State<LoanRepaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
-    final allWallets = <String>{
-      ...finance.accounts.map((a) => a.name),
-      AppConstants.accountPubaliBank,
-      AppConstants.accountMansurPocket,
-      AppConstants.accountBkash,
-      AppConstants.accountNagad,
-      AppConstants.accountRocket,
-      AppConstants.accountSarminMoney,
-    }.toList();
+    final allWallets = finance.getActivePaymentOptions(includeCards: false);
     if (!allWallets.contains(_paidFrom)) _paidFrom = allWallets.first;
 
     return Scaffold(

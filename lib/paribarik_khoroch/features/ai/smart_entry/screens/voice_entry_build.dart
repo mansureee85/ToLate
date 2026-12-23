@@ -16,17 +16,15 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
     }
     final allPayOptions = isSarminUser
         ? <String>[AppConstants.accountSarminMoney]
-        : <String>{
-            ...finance.accounts.map((a) => a.name),
-            ...finance.creditCards.map((c) => c.name),
-            AppConstants.accountMansurPocket,
-            AppConstants.accountSarminMoney,
-            AppConstants.cardBrac,
-            AppConstants.cardMeghna,
-          }.toList();
+        : finance.getActivePaymentOptions(includeCards: true);
 
     final allMemberOptions = isSarminUser
-        ? <String>['Family', 'Samia Rahman', 'Saria Rahman', 'Mayaz Rahman', AppConstants.userMansur, AppConstants.userSarmin]
+        ? <String>[
+            'Family',
+            ...finance.familyMembers.map((m) => m.name),
+            AppConstants.userMansur,
+            AppConstants.userSarmin,
+          ]
         : <String>{
             'Office',
             ...finance.familyMembers.map((m) => m.name),
@@ -673,7 +671,20 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                               // Account Dropdown (Received To for Income/Refund, Paid By for Expense, In-Kind for Charity goods)
                               Builder(builder: (_) {
                                 final isCharity = _parsedCategory == CharityCalculator.categoryName;
-                                final payList = isCharity ? [CharityCalculator.inKindSource, ...allPayOptions] : allPayOptions;
+                                final basePayOptions = isIncoming && !isSarminUser
+                                    ? <String>{
+                                        AppConstants.accountMansurPocket,
+                                        ...finance.accounts.map((a) => a.name),
+                                      }.toList()
+                                    : allPayOptions;
+                                final isExplicitWallet = finance.accounts.any(
+                                  (a) => a.name.toLowerCase() == _parsedPaidBy.toLowerCase(),
+                                );
+                                final payList = <String>{
+                                  if (isCharity) CharityCalculator.inKindSource,
+                                  ...basePayOptions,
+                                  if (isExplicitWallet) _parsedPaidBy,
+                                }.toList();
                                 final safePay = payList.contains(_parsedPaidBy)
                                     ? _parsedPaidBy
                                     : (payList.contains(AppConstants.accountMansurPocket)

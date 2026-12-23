@@ -106,6 +106,52 @@ class FinanceProvider extends ChangeNotifier {
   // Lists
   List<AccountModel> get accounts => _repository.getAccounts();
   List<CreditCardModel> get creditCards => _repository.getCreditCards();
+
+  static const Set<String> _optionalWalletIds = {'bkash', 'nagad', 'rocket'};
+
+  /// Payment options for expense/payment dropdowns:
+  /// - Always includes My Pocket and core bank/cash/custom accounts.
+  /// - Includes bKash, Nagad, Rocket ONLY when the user has entered an amount
+  ///   (openingBalance != 0 or currentBalance != 0) or recorded a transaction with them.
+  /// - Includes Credit Cards ONLY when the user has actually added them in [creditCards].
+  List<String> getActivePaymentOptions({
+    bool includeCards = true,
+    bool includeOther = false,
+  }) {
+    final allTx = _repository.getTransactions();
+    final usedNames = <String>{};
+    for (final tx in allTx) {
+      if (tx.paidBy.trim().isNotEmpty) {
+        usedNames.add(tx.paidBy.trim().toLowerCase());
+      }
+      if ((tx.receivedTo ?? '').trim().isNotEmpty) {
+        usedNames.add(tx.receivedTo!.trim().toLowerCase());
+      }
+    }
+
+    final result = <String>{AppConstants.accountMansurPocket};
+    for (final a in accounts) {
+      final isOptionalWallet = _optionalWalletIds.contains(a.id.toLowerCase());
+      if (isOptionalWallet) {
+        final hasBalance = a.openingBalance != 0 || a.currentBalance != 0;
+        final hasTx = usedNames.contains(a.name.toLowerCase());
+        if (!hasBalance && !hasTx) continue;
+      }
+      result.add(a.name);
+    }
+
+    if (includeCards) {
+      for (final c in creditCards) {
+        result.add(c.name);
+      }
+    }
+
+    if (includeOther) {
+      result.add('Other');
+    }
+
+    return result.toList();
+  }
   List<LoanModel> get loans => _repository.getLoans();
   List<ReceivableModel> get receivables => _repository.getReceivables();
   List<FamilyMemberModel> get familyMembers => _repository.getFamilyMembers();

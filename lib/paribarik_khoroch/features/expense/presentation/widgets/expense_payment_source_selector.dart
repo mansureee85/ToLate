@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../app/constants/app_constants.dart';
 import '../../../../core/widgets/other_text_field.dart';
+import '../../../../shared/controllers/finance_provider.dart';
 
 class ExpensePaymentSourceSelector extends StatelessWidget {
   final String selectedSource;
@@ -10,9 +12,7 @@ class ExpensePaymentSourceSelector extends StatelessWidget {
   static const List<String> standardSources = [
     AppConstants.accountMansurPocket,
     AppConstants.accountPubaliBank,
-    "Sarmin",
-    AppConstants.cardBrac,
-    AppConstants.cardMeghna,
+    AppConstants.accountSarminMoney,
     'Other',
   ];
 
@@ -25,13 +25,19 @@ class ExpensePaymentSourceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final finance = context.watch<FinanceProvider>();
+    final sources = finance.getActivePaymentOptions(
+      includeCards: true,
+      includeOther: true,
+    );
+    final safeValue = sources.contains(selectedSource) ? selectedSource : 'Other';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<String>(
-          initialValue: standardSources.contains(selectedSource) ? selectedSource : 'Other',
+          initialValue: safeValue,
           decoration: const InputDecoration(labelText: 'Paid By / Payment Source'),
-          items: standardSources
+          items: sources
               .map((src) => DropdownMenuItem(value: src, child: Text(src)))
               .toList(),
           onChanged: (val) {

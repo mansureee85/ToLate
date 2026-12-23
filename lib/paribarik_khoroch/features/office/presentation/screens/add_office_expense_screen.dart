@@ -68,17 +68,11 @@ class _AddOfficeExpenseScreenState extends State<AddOfficeExpenseScreen> {
     AppConstants.userSarmin,
   ];
 
-  final List<String> _paymentSources = [
-    AppConstants.accountMansurPocket,
-    AppConstants.accountPubaliBank,
-    AppConstants.accountBkash,
-    AppConstants.accountNagad,
-    AppConstants.accountRocket,
-    'Sarmin',
-    AppConstants.cardBrac,
-    AppConstants.cardMeghna,
-    'Other',
-  ];
+  List<String> get _paymentSources =>
+      context.read<FinanceProvider>().getActivePaymentOptions(
+            includeCards: true,
+            includeOther: true,
+          );
 
   @override
   void dispose() {
