@@ -1,12 +1,30 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/services/firebase_service.dart';
 import '../models/interaction_models.dart';
 import '../models/report_model.dart';
 
-/// Repository for Inquiries, Viewing Requests, Tenant/Owner Chat Messages, and Abuse Reports.
+/// Lightweight chat target returned when starting a new conversation.
+class ChatDirectoryUser {
+  final String id;
+  final String name;
+  final String? roleLabel;
+  final String? subtitle;
+
+  const ChatDirectoryUser({
+    required this.id,
+    required this.name,
+    this.roleLabel,
+    this.subtitle,
+  });
+}
+
+/// Repository for Inquiries, Viewing Requests, Real-Time Messenger/WhatsApp-style Chat, and Abuse Reports.
 class InteractionRepository extends ChangeNotifier {
   static const String _convStorageKey = 'tolate_conversations_v1';
   static const String _msgStorageKey = 'tolate_messages_v1';
@@ -17,6 +35,10 @@ class InteractionRepository extends ChangeNotifier {
   final List<MessageModel> _messages = [];
   final List<ReportModel> _reports = [];
 
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _convSub;
+  final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>> _msgSubs = {};
+  String? _listeningUserId;
+
   InteractionRepository() {
     _loadPersistedChats();
   }
@@ -25,6 +47,88 @@ class InteractionRepository extends ChangeNotifier {
   List<ViewingRequestModel> get viewingRequests => List.unmodifiable(_viewingRequests);
   List<ConversationModel> get conversations => List.unmodifiable(_conversations);
   List<ReportModel> get reports => List.unmodifiable(_reports);
+
+  @override
+  void dispose() {
+    _convSub?.cancel();
+    for (final sub in _msgSubs.values) {
+      sub.cancel();
+    }
+    _msgSubs.clear();
+    super.dispose();
+  }
+
+  /// Starts real-time Firestore listeners for the signed-in user's conversations.
+  void bindRealtimeUser(String? userId) {
+    if (userId == null || userId.isEmpty || !FirebaseService.isConfigured) {
+      return;
+    }
+    if (_listeningUserId == userId && _convSub != null) return;
+    _listeningUserId = userId;
+    _convSub?.cancel();
+
+    try {
+      _convSub = FirebaseFirestore.instance
+          .collection('tolate_conversations')
+          .where('participantUserIds', arrayContains: userId)
+          .snapshots()
+          .listen((snapshot) {
+        bool changed = false;
+        for (final doc in snapshot.docs) {
+          try {
+            final conv = ConversationModel.fromJson(doc.data());
+            final idx = _conversations.indexWhere((c) => c.id == conv.id);
+            if (idx == -1) {
+              _conversations.add(conv);
+              changed = true;
+            } else if (!conv.lastMessageTime.isBefore(_conversations[idx].lastMessageTime)) {
+              _conversations[idx] = conv;
+              changed = true;
+            }
+          } catch (_) {}
+        }
+        if (changed) {
+          _savePersistedChats();
+          notifyListeners();
+        }
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  /// Starts a real-time Firestore listener for messages inside [conversationId].
+  void listenToConversation(String conversationId) {
+    if (!FirebaseService.isConfigured || _msgSubs.containsKey(conversationId)) return;
+    try {
+      _msgSubs[conversationId] = FirebaseFirestore.instance
+          .collection('tolate_conversations')
+          .doc(conversationId)
+          .collection('messages')
+          .orderBy('sentAt')
+          .snapshots()
+          .listen((snapshot) {
+        bool changed = false;
+        for (final doc in snapshot.docs) {
+          try {
+            final incoming = MessageModel.fromJson(doc.data());
+            final idx = _messages.indexWhere((m) => m.id == incoming.id);
+            if (idx == -1) {
+              _messages.add(incoming);
+              changed = true;
+            } else if (_messages[idx].status != incoming.status ||
+                _messages[idx].isRead != incoming.isRead ||
+                _messages[idx].isDeleted != incoming.isDeleted) {
+              _messages[idx] = incoming;
+              changed = true;
+            }
+          } catch (_) {}
+        }
+        if (changed) {
+          _savePersistedChats();
+          notifyListeners();
+        }
+      }, onError: (_) {});
+    } catch (_) {}
+  }
 
   Future<void> _loadPersistedChats() async {
     try {
@@ -177,6 +281,7 @@ class InteractionRepository extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   List<ConversationModel> getConversationsForUser(String userId) {
+    bindRealtimeUser(userId);
     final list = _conversations
         .where((c) => c.participantUserIds.contains(userId))
         .toList();
@@ -191,8 +296,116 @@ class InteractionRepository extends ChangeNotifier {
     return null;
   }
 
-  /// Starts or retrieves an existing direct chat between two users
-  /// (e.g. one tenant messaging another verified tenant for house/area info).
+  int getUnreadCountForConversation(String conversationId, String currentUserId) {
+    return _messages
+        .where((m) =>
+            m.conversationId == conversationId &&
+            m.senderUserId != currentUserId &&
+            !m.isRead &&
+            !m.isDeleted)
+        .length;
+  }
+
+  int getTotalUnreadCount(String currentUserId) {
+    final userConvIds = _conversations
+        .where((c) => c.participantUserIds.contains(currentUserId))
+        .map((c) => c.id)
+        .toSet();
+    return _messages
+        .where((m) =>
+            userConvIds.contains(m.conversationId) &&
+            m.senderUserId != currentUserId &&
+            !m.isRead &&
+            !m.isDeleted)
+        .length;
+  }
+
+  MessageModel? getLastMessageForConversation(String conversationId) {
+    final list = getMessagesForConversation(conversationId);
+    return list.isEmpty ? null : list.last;
+  }
+
+  /// Marks all incoming messages in [conversationId] as seen/read (blue double tick).
+  Future<void> markConversationAsRead(String conversationId, String currentUserId) async {
+    final now = DateTime.now();
+    bool changed = false;
+    final updatedIds = <String>[];
+
+    for (int i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (m.conversationId == conversationId &&
+          m.senderUserId != currentUserId &&
+          !m.isRead) {
+        _messages[i] = m.copyWith(
+          isRead: true,
+          status: MessageDeliveryStatus.seen,
+          readAt: now,
+        );
+        updatedIds.add(m.id);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      notifyListeners();
+      await _savePersistedChats();
+      if (FirebaseService.isConfigured) {
+        for (final id in updatedIds) {
+          try {
+            await FirebaseFirestore.instance
+                .collection('tolate_conversations')
+                .doc(conversationId)
+                .collection('messages')
+                .doc(id)
+                .update({
+              'isRead': true,
+              'status': MessageDeliveryStatus.seen.name,
+              'readAt': now.toIso8601String(),
+            });
+          } catch (_) {}
+        }
+      }
+    }
+  }
+
+  /// Fetches real registered users from Firestore so anyone can start a new chat.
+  Future<List<ChatDirectoryUser>> fetchRegisteredUsersForChat(String currentUserId) async {
+    if (!FirebaseService.isConfigured) return const [];
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .limit(40)
+          .get();
+      final result = <ChatDirectoryUser>[];
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final uid = (data['id'] ?? doc.id).toString();
+        if (uid == currentUserId) continue;
+        final name = (data['displayName'] ?? data['email'] ?? '').toString().trim();
+        if (name.isEmpty) continue;
+        final roles = (data['roles'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [];
+        String? roleLabel;
+        if (roles.contains('owner') || roles.contains('landlord')) {
+          roleLabel = 'বাড়ির মালিক';
+        } else if (roles.contains('messBoarder')) {
+          roleLabel = 'মেস বর্ডার';
+        } else if (roles.contains('tenant')) {
+          roleLabel = 'ভাড়াটিয়া';
+        }
+        result.add(ChatDirectoryUser(
+          id: uid,
+          name: name,
+          roleLabel: roleLabel,
+          subtitle: data['email']?.toString(),
+        ));
+      }
+      return result;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Starts or retrieves an existing direct chat between two users.
   Future<ConversationModel> startOrGetDirectConversation({
     required String currentUserId,
     required String currentUserName,
@@ -214,8 +427,13 @@ class InteractionRepository extends ChangeNotifier {
       }
     }
 
+    final sortedIds = [currentUserId, otherUserId]..sort();
+    final deterministicId = listingId.isNotEmpty
+        ? '${sortedIds.join('_')}_$listingId'
+        : sortedIds.join('_');
+
     final conversation = ConversationModel(
-      id: const Uuid().v4(),
+      id: deterministicId,
       listingId: listingId,
       listingTitle: listingTitle,
       participantUserIds: [currentUserId, otherUserId],
@@ -231,11 +449,21 @@ class InteractionRepository extends ChangeNotifier {
     _conversations.insert(0, conversation);
     notifyListeners();
     await _savePersistedChats();
+    if (FirebaseService.isConfigured) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('tolate_conversations')
+            .doc(conversation.id)
+            .set(conversation.toJson(), SetOptions(merge: true));
+      } catch (_) {}
+    }
     return conversation;
   }
 
   List<MessageModel> getMessagesForConversation(String conversationId) {
-    return _messages.where((m) => m.conversationId == conversationId).toList();
+    final list = _messages.where((m) => m.conversationId == conversationId).toList();
+    list.sort((a, b) => a.sentAt.compareTo(b.sentAt));
+    return list;
   }
 
   Future<MessageModel> sendMessage({
@@ -243,19 +471,28 @@ class InteractionRepository extends ChangeNotifier {
     required String senderUserId,
     required String senderName,
     required String content,
+    String? replyToMessageId,
+    String? replyToText,
+    String? replyToSenderName,
   }) async {
     final trimmed = content.trim();
     if (trimmed.isEmpty) {
       throw const ValidationError('বার্তা লিখুন।');
     }
 
+    final now = DateTime.now();
     final msg = MessageModel(
       id: const Uuid().v4(),
       conversationId: conversationId,
       senderUserId: senderUserId,
       senderName: senderName,
       content: trimmed,
-      sentAt: DateTime.now(),
+      isRead: false,
+      status: MessageDeliveryStatus.sent,
+      sentAt: now,
+      replyToMessageId: replyToMessageId,
+      replyToText: replyToText,
+      replyToSenderName: replyToSenderName,
     );
 
     _messages.add(msg);
@@ -271,13 +508,67 @@ class InteractionRepository extends ChangeNotifier {
         participantNames: c.participantNames,
         isTenantToTenant: c.isTenantToTenant,
         lastMessageText: trimmed,
-        lastMessageTime: DateTime.now(),
+        lastMessageTime: now,
       );
     }
 
     notifyListeners();
+
+    // Mark delivered once persisted & synced to cloud
+    final deliveredMsg = msg.copyWith(
+      status: MessageDeliveryStatus.delivered,
+      deliveredAt: DateTime.now(),
+    );
+    final msgIdx = _messages.indexWhere((m) => m.id == msg.id);
+    if (msgIdx != -1) {
+      _messages[msgIdx] = deliveredMsg;
+    }
+
     await _savePersistedChats();
-    return msg;
+
+    if (FirebaseService.isConfigured) {
+      try {
+        final convRef = FirebaseFirestore.instance
+            .collection('tolate_conversations')
+            .doc(conversationId);
+        await convRef
+            .collection('messages')
+            .doc(deliveredMsg.id)
+            .set(deliveredMsg.toJson());
+        if (convIndex != -1) {
+          await convRef.set(_conversations[convIndex].toJson(), SetOptions(merge: true));
+        }
+      } catch (_) {}
+    }
+
+    notifyListeners();
+    return deliveredMsg;
+  }
+
+  Future<void> deleteMessage(String messageId) async {
+    final idx = _messages.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    final old = _messages[idx];
+    final deleted = old.copyWith(
+      isDeleted: true,
+      content: 'এই বার্তাটি মুছে ফেলা হয়েছে',
+    );
+    _messages[idx] = deleted;
+    notifyListeners();
+    await _savePersistedChats();
+    if (FirebaseService.isConfigured) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('tolate_conversations')
+            .doc(old.conversationId)
+            .collection('messages')
+            .doc(old.id)
+            .update({
+          'isDeleted': true,
+          'content': deleted.content,
+        });
+      } catch (_) {}
+    }
   }
 
   // ---------------------------------------------------------------------------

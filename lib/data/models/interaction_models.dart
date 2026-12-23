@@ -149,6 +149,27 @@ class InquiryModel {
       );
 }
 
+/// Delivery & read receipt status for WhatsApp/Messenger-style chat bubbles.
+enum MessageDeliveryStatus {
+  sending,
+  sent,
+  delivered,
+  seen;
+
+  String get labelBn {
+    switch (this) {
+      case MessageDeliveryStatus.sending:
+        return 'পাঠানো হচ্ছে...';
+      case MessageDeliveryStatus.sent:
+        return 'পাঠানো হয়েছে';
+      case MessageDeliveryStatus.delivered:
+        return 'ডেলিভারি হয়েছে';
+      case MessageDeliveryStatus.seen:
+        return 'দেখেছেন';
+    }
+  }
+}
+
 /// Real-time chat message within a conversation.
 class MessageModel {
   final String id;
@@ -157,7 +178,14 @@ class MessageModel {
   final String senderName;
   final String content;
   final bool isRead;
+  final MessageDeliveryStatus status;
   final DateTime sentAt;
+  final DateTime? deliveredAt;
+  final DateTime? readAt;
+  final String? replyToMessageId;
+  final String? replyToText;
+  final String? replyToSenderName;
+  final bool isDeleted;
 
   const MessageModel({
     required this.id,
@@ -166,8 +194,41 @@ class MessageModel {
     required this.senderName,
     required this.content,
     this.isRead = false,
+    this.status = MessageDeliveryStatus.delivered,
     required this.sentAt,
+    this.deliveredAt,
+    this.readAt,
+    this.replyToMessageId,
+    this.replyToText,
+    this.replyToSenderName,
+    this.isDeleted = false,
   });
+
+  MessageModel copyWith({
+    String? content,
+    bool? isRead,
+    MessageDeliveryStatus? status,
+    DateTime? deliveredAt,
+    DateTime? readAt,
+    bool? isDeleted,
+  }) {
+    return MessageModel(
+      id: id,
+      conversationId: conversationId,
+      senderUserId: senderUserId,
+      senderName: senderName,
+      content: content ?? this.content,
+      isRead: isRead ?? this.isRead,
+      status: status ?? this.status,
+      sentAt: sentAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      readAt: readAt ?? this.readAt,
+      replyToMessageId: replyToMessageId,
+      replyToText: replyToText,
+      replyToSenderName: replyToSenderName,
+      isDeleted: isDeleted ?? this.isDeleted,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -176,18 +237,50 @@ class MessageModel {
         'senderName': senderName,
         'content': content,
         'isRead': isRead,
+        'status': status.name,
         'sentAt': sentAt.toIso8601String(),
+        'deliveredAt': deliveredAt?.toIso8601String(),
+        'readAt': readAt?.toIso8601String(),
+        'replyToMessageId': replyToMessageId,
+        'replyToText': replyToText,
+        'replyToSenderName': replyToSenderName,
+        'isDeleted': isDeleted,
       };
 
-  factory MessageModel.fromJson(Map<String, dynamic> json) => MessageModel(
-        id: json['id'] as String,
-        conversationId: json['conversationId'] as String,
-        senderUserId: json['senderUserId'] as String,
-        senderName: json['senderName'] as String,
-        content: json['content'] as String,
-        isRead: json['isRead'] as bool? ?? false,
-        sentAt: DateTime.parse(json['sentAt'] as String),
-      );
+  factory MessageModel.fromJson(Map<String, dynamic> json) {
+    final isRead = json['isRead'] as bool? ?? false;
+    final rawStatus = json['status'] as String?;
+    final parsedStatus = rawStatus != null
+        ? MessageDeliveryStatus.values.firstWhere(
+            (e) => e.name == rawStatus,
+            orElse: () => isRead
+                ? MessageDeliveryStatus.seen
+                : MessageDeliveryStatus.delivered,
+          )
+        : (isRead
+            ? MessageDeliveryStatus.seen
+            : MessageDeliveryStatus.delivered);
+    return MessageModel(
+      id: json['id'] as String,
+      conversationId: json['conversationId'] as String,
+      senderUserId: json['senderUserId'] as String,
+      senderName: json['senderName'] as String,
+      content: json['content'] as String,
+      isRead: isRead || parsedStatus == MessageDeliveryStatus.seen,
+      status: parsedStatus,
+      sentAt: DateTime.parse(json['sentAt'] as String),
+      deliveredAt: json['deliveredAt'] != null
+          ? DateTime.tryParse(json['deliveredAt'] as String)
+          : null,
+      readAt: json['readAt'] != null
+          ? DateTime.tryParse(json['readAt'] as String)
+          : null,
+      replyToMessageId: json['replyToMessageId'] as String?,
+      replyToText: json['replyToText'] as String?,
+      replyToSenderName: json['replyToSenderName'] as String?,
+      isDeleted: json['isDeleted'] as bool? ?? false,
+    );
+  }
 }
 
 /// Conversation channel linked to a listing between two parties

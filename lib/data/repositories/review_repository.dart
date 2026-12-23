@@ -69,6 +69,55 @@ class ReviewRepository extends ChangeNotifier {
     ).length;
   }
 
+  List<ReviewModel> getReviewsByUser(String userId) {
+    return _reviews.where((r) => r.authorUserId == userId).toList();
+  }
+
+  Future<void> updateReview({
+    required String reviewId,
+    required double landlordRating,
+    required double propertyRating,
+    required double neighborhoodRating,
+    required String writtenReview,
+  }) async {
+    if (writtenReview.trim().length < 10) {
+      throw const ValidationError('অনুগ্রহ করে কমপক্ষে ১০ অক্ষরের রিভিউ লিখুন।');
+    }
+    final index = _reviews.indexWhere((r) => r.id == reviewId);
+    if (index == -1) return;
+    final old = _reviews[index];
+    _reviews[index] = ReviewModel(
+      id: old.id,
+      authorUserId: old.authorUserId,
+      authorDisplayName: old.authorDisplayName,
+      authorAvatarUrl: old.authorAvatarUrl,
+      listingId: old.listingId,
+      buildingId: old.buildingId,
+      unitId: old.unitId,
+      landlordUserId: old.landlordUserId,
+      isFormerTenant: old.isFormerTenant,
+      landlordRating: landlordRating,
+      propertyRating: propertyRating,
+      neighborhoodRating: neighborhoodRating,
+      writtenReview: writtenReview.trim(),
+      photoUrls: old.photoUrls,
+      tenancyDurationMonths: old.tenancyDurationMonths,
+      moveOutReason: old.moveOutReason,
+      wouldRentAgain: old.wouldRentAgain,
+      verificationStatus: old.verificationStatus,
+      ownerReply: old.ownerReply,
+      createdAt: old.createdAt,
+    );
+    notifyListeners();
+    await _savePersisted();
+  }
+
+  Future<void> deleteReview(String reviewId) async {
+    _reviews.removeWhere((r) => r.id == reviewId);
+    notifyListeners();
+    await _savePersisted();
+  }
+
   /// Submits a new verified tenant review.
   /// RULE: strictly rejects videos.
   Future<ReviewModel> submitReview({

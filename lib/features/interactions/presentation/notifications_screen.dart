@@ -11,6 +11,7 @@ import '../../../data/models/tenancy_connection_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/tenancy_repository.dart';
+import '../../profile/presentation/nid_verification_sheet.dart';
 
 /// Notifications center showing Facebook-friend-request-style
 /// tenancy verification requests (Accept / Decline) and active/former tenancies.
@@ -65,7 +66,10 @@ class NotificationsScreen extends StatelessWidget {
         )
         .toList();
 
-    if (pendingOwnerRequests.isEmpty &&
+    final needsVerification = !user.isPhoneVerified || !user.isNidVerified;
+
+    if (!needsVerification &&
+        pendingOwnerRequests.isEmpty &&
         availabilityReminders.isEmpty &&
         pushAlerts.isEmpty &&
         otherConnections.isEmpty) {
@@ -87,6 +91,82 @@ class NotificationsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Actionable Phone OTP & NID Verification Notification Card
+          if (needsVerification) ...[
+            Card(
+              margin: const EdgeInsets.only(bottom: 14),
+              color: const Color(0xFFF0FDF4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 18,
+                          backgroundColor: AppColors.primaryLight,
+                          child: Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr('অ্যাকাউন্ট ভেরিফিকেশন সম্পন্ন করুন', 'Complete Account Verification'),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              ),
+                              Text(
+                                context.tr(
+                                  'বিশ্বস্ত প্রোফাইল ও ব্লু ভেরিফায়েড ব্যাজের জন্য নিচের ধাপগুলো সম্পন্ন করুন।',
+                                  'Verify your phone and NID to earn your trusted verified badge.',
+                                ),
+                                style: AppTextStyles.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (!user.isPhoneVerified)
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            icon: const Icon(Icons.sms_outlined, size: 16),
+                            label: Text(context.tr('ফোন OTP ভেরিফাই', 'Verify Phone OTP'), style: const TextStyle(fontSize: 12.5)),
+                            onPressed: () => context.push(RouteNames.verifyPhone),
+                          ),
+                        if (!user.isNidVerified)
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.verifiedBadge,
+                              side: const BorderSide(color: AppColors.verifiedBadge),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            icon: const Icon(Icons.badge_outlined, size: 16),
+                            label: Text(context.tr('NID ভেরিফিকেশন', 'Verify NID'), style: const TextStyle(fontSize: 12.5)),
+                            onPressed: () => NidVerificationSheet.show(context),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
           // 7-Day "খালি আছে?" Owner Availability Reminders
           if (availabilityReminders.isNotEmpty) ...[
             Row(

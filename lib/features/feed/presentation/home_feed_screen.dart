@@ -12,6 +12,7 @@ import '../../../core/widgets/app_loading.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/interaction_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/tenancy_repository.dart';
 import 'feed_filters_sheet.dart';
@@ -101,9 +102,18 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final propertyRepo = context.watch<PropertyRepository>();
     final aiConfig = context.watch<AiConfigService>();
     final currentUser = context.watch<AuthRepository>().currentUser;
+    final interactionRepo = context.watch<InteractionRepository>();
+    final unreadChatsCount = currentUser != null
+        ? interactionRepo.getTotalUnreadCount(currentUser.id)
+        : 0;
+    final verificationPendingCount = currentUser != null &&
+            (!currentUser.isPhoneVerified || !currentUser.isNidVerified)
+        ? 1
+        : 0;
     final pendingRequestsCount = currentUser != null
         ? context.watch<TenancyRepository>().pendingOwnerRequestCount(currentUser.id) +
-            propertyRepo.getListingsNeedingAvailabilityCheck(currentUser.id).length
+            propertyRepo.getListingsNeedingAvailabilityCheck(currentUser.id).length +
+            verificationPendingCount
         : 0;
     final compareCount = propertyRepo.compareListingIds.length;
 
@@ -152,8 +162,33 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               onPressed: _openFilters,
             ),
           IconButton(
-            icon: const Icon(Icons.forum_outlined),
-            tooltip: context.tr('মেসেজ ইনবক্স', 'Inbox'),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.chat_bubble_outline_rounded),
+                if (unreadChatsCount > 0)
+                  Positioned(
+                    right: -3,
+                    top: -3,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        unreadChatsCount > 9 ? '9+' : '$unreadChatsCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            tooltip: context.tr('মেসেজ চ্যাট', 'Messages'),
             onPressed: () => context.push(RouteNames.inbox),
           ),
           IconButton(
@@ -304,46 +339,63 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           // Shifting Service & Pickup Van Promotional Ad Banner
           const ShiftingServiceAdBanner(),
 
-          // Local Community & Services Quick Strip (Kindergartens, WiFi/ISP, Shifting Vans)
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Local Community & Services 4-Tile Quick Grid (Pathao / bKash Style)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.school_outlined, size: 15, color: AppColors.primary),
-                  label: Text(
-                    context.tr('এলাকার কিন্ডারগার্টেন', 'Kindergartens'),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                Text(
+                  context.tr('এলাকার সার্ভিসসমূহ', 'Local Services'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textSecondary,
                   ),
-                  onPressed: () => context.push(RouteNames.kindergartenHub),
                 ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.wifi_rounded, size: 15, color: AppColors.primary),
-                  label: Text(
-                    context.tr('এলাকার WiFi রেটিং', 'WiFi / ISP Ratings'),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () => context.push(RouteNames.wifiIspHub),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.local_shipping_outlined, size: 15, color: AppColors.accent),
-                  label: Text(
-                    context.tr('ভ্যান ও টিম রেটিং', 'Shifting Van Ratings'),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () => context.push(RouteNames.shiftingServices),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _LocalServiceTile(
+                        icon: Icons.local_shipping_outlined,
+                        color: const Color(0xFFEA580C),
+                        label: context.tr('বাসা বদল', 'Shifting'),
+                        onTap: () => context.push(RouteNames.shiftingServices),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _LocalServiceTile(
+                        icon: Icons.school_outlined,
+                        color: const Color(0xFF0F766E),
+                        label: context.tr('কিন্ডারগার্টেন', 'Schools'),
+                        onTap: () => context.push(RouteNames.kindergartenHub),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _LocalServiceTile(
+                        icon: Icons.wifi_rounded,
+                        color: const Color(0xFF0284C7),
+                        label: context.tr('WiFi / ISP', 'WiFi / ISP'),
+                        onTap: () => context.push(RouteNames.wifiIspHub),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _LocalServiceTile(
+                        icon: Icons.compare_arrows_rounded,
+                        color: const Color(0xFF7C3AED),
+                        label: context.tr('বাসা তুলনা', 'Compare'),
+                        onTap: () => context.push(RouteNames.compareProperties),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 6),
                 ],
               ),
             ),
@@ -394,6 +446,64 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LocalServiceTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  const _LocalServiceTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: color, size: 19),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
