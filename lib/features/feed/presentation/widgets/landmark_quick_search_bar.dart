@@ -24,37 +24,58 @@ class LandmarkQuickSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        scrollDirection: Axis.horizontal,
-        itemCount: BangladeshLandmarksData.popularLandmarks.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final lm = BangladeshLandmarksData.popularLandmarks[index];
-          return ActionChip(
-            visualDensity: VisualDensity.compact,
-            backgroundColor: AppColors.surface,
-            side: const BorderSide(color: AppColors.border),
-            avatar: Icon(_iconFor(lm.category), size: 15, color: AppColors.primary),
-            label: Text(
-              context.isEnglish ? lm.labelEn : lm.labelBn,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Text(
+            context.tr('জনপ্রিয় এলাকা ও বিশ্ববিদ্যালয়', 'Popular Areas & Universities'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
             ),
-            onPressed: () {
-              final uri = Uri(
-                path: RouteNames.searchResults,
-                queryParameters: {
-                  'district': lm.districtBn,
-                  'area': lm.areaKeywordBn,
+          ),
+        ),
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: BangladeshLandmarksData.popularLandmarks.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final lm = BangladeshLandmarksData.popularLandmarks[index];
+              return ActionChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: const Color(0xFFF0FDF4),
+                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.2)),
+                avatar: Icon(_iconFor(lm.category), size: 14, color: AppColors.primary),
+                label: Text(
+                  context.isEnglish ? lm.labelEn : lm.labelBn,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                onPressed: () {
+                  final uri = Uri(
+                    path: RouteNames.searchResults,
+                    queryParameters: {
+                      'district': lm.districtBn,
+                      'area': lm.areaKeywordBn,
+                    },
+                  );
+                  context.push(uri.toString());
                 },
               );
-              context.push(uri.toString());
             },
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
