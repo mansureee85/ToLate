@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import '../../data/data_sources/bangladesh_popular_areas_data.dart';
 import '../../data/repositories/location_repository.dart';
 import 'ai_config_service.dart';
 
@@ -280,12 +281,20 @@ class LocationAutoFillService {
         }
       }
 
-      // 3. Gemini AI Coordinate Fallback when Thana or Area is still missing!
+      // 3. Deterministic Gemini AI Coordinate Fallback when Thana or Area is still missing
       if ((matchedUpazilaId == null || areaCandidate.trim().isEmpty) &&
           aiConfig != null &&
           aiConfig.hasApiKey) {
         try {
           final validThanas = distUpazilas.map((u) => u.nameBn).join(', ');
+          final knownAreas = kBangladeshPopularAreas
+              .where((a) => a.districtId == matchedDistId)
+              .map((a) => a.nameBn)
+              .take(60)
+              .join(', ');
+          // Round to 3 decimal places (~100m grid) so minor GPS jitter always gives the exact same result
+          final latFixed = lat.toStringAsFixed(3);
+          final lngFixed = lng.toStringAsFixed(3);
           final model = aiConfig.selectedModel.isNotEmpty
               ? aiConfig.selectedModel
               : AiConfigService.defaultModel;
@@ -293,14 +302,15 @@ class LocationAutoFillService {
             'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${aiConfig.apiKey}',
           );
           final gPrompt = '''
-Identify the Bangladesh Thana/Upazila and local Area/Moholla for GPS coordinates ($lat, $lng) in district "$matchedDistBn".
+Identify the exact Bangladesh Thana/Upazila and local Area/Moholla for GPS coordinates ($latFixed, $lngFixed) in district "$matchedDistBn".
 Known address context: "$displayName".
 Valid Thanas in $matchedDistBn: [$validThanas].
+${knownAreas.isNotEmpty ? 'Known official areas in $matchedDistBn: [$knownAreas]. Pick the closest matching area name from this list if applicable.' : ''}
 
 Return ONLY valid JSON:
 {
   "upazilaThana": "Exact matching Thana/Upazila name from the valid list above (in Bangla)",
-  "area": "Specific neighborhood/moholla/area name in Bangla (e.g. লক্ষ্মীপুর, উপশহর, কাজলা, সাহেব বাজার, মিরপুর ১০)"
+  "area": "Exact matching neighborhood/moholla name in Bangla"
 }
 ''';
           final gRes = await http
@@ -316,7 +326,7 @@ Return ONLY valid JSON:
                     }
                   ],
                   'generationConfig': {
-                    'temperature': 0.1,
+                    'temperature': 0.0,
                     'responseMimeType': 'application/json',
                   },
                 }),

@@ -538,28 +538,12 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppLabeledField(
-                        label: context.tr('বাসার নম্বর / হোল্ডিং', 'House / Holding No.'),
-                        child: TextField(
-                          controller: _houseNumberCtrl,
-                          decoration: AppLabeledField.decoration(hint: 'যেমন: ৪২/ক'),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppLabeledField(
-                        label: context.tr('ফ্ল্যাট / রুম নম্বর', 'Flat / Room No.'),
-                        child: TextField(
-                          controller: _flatRoomCtrl,
-                          decoration: AppLabeledField.decoration(hint: 'যেমন: ৩বি / রুম ২'),
-                        ),
-                      ),
-                    ),
-                  ],
+                AppLabeledField(
+                  label: context.tr('বাসার নম্বর / হোল্ডিং নম্বর', 'House / Holding Number'),
+                  child: TextField(
+                    controller: _houseNumberCtrl,
+                    decoration: AppLabeledField.decoration(hint: 'যেমন: ৪২/ক'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 AppLabeledField(
@@ -657,6 +641,14 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                AppLabeledField(
+                  label: context.tr('ফ্ল্যাট / ইউনিট / রুম নম্বর (ঐচ্ছিক)', 'Flat / Unit / Room No. (Optional)'),
+                  child: TextField(
+                    controller: _flatRoomCtrl,
+                    decoration: AppLabeledField.decoration(hint: 'যেমন: ফ্ল্যাট ৩বি / রুম ২'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
