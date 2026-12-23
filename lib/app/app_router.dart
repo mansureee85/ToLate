@@ -27,7 +27,7 @@ import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/referral_screen.dart';
 import '../features/profile/presentation/settings_privacy_screen.dart';
 import '../features/profile/presentation/verify_phone_screen.dart';
-import '../features/services/presentation/family_finance_screen.dart';
+import '../paribarik_khoroch/paribarik_khoroch_embedded_host.dart';
 import '../features/services/presentation/kindergarten_hub_screen.dart';
 import '../features/services/presentation/mess_meal_manager_screen.dart';
 import '../features/services/presentation/shifting_services_screen.dart';
@@ -108,7 +108,7 @@ class AppRouter {
           ),
           GoRoute(
             path: RouteNames.familyFinance,
-            builder: (context, state) => const FamilyFinanceScreen(),
+            builder: (context, state) => const ParibarikKhorochEmbeddedHost(),
           ),
           GoRoute(
             path: RouteNames.messMealManager,

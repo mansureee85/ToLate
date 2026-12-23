@@ -1,0 +1,211 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:record/record.dart';
+import 'package:uuid/uuid.dart';
+import '../../../../app/constants/app_constants.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/brand_colors.dart';
+import '../../../../core/utils/date_formatter.dart';
+import '../../../../core/services/gemini_ai_service.dart';
+import '../../../../shared/controllers/finance_provider.dart';
+import '../../../../shared/enums/loan_recording_mode.dart';
+import '../../../../shared/enums/transaction_type.dart';
+import '../../../../shared/enums/transport_mode.dart';
+import '../../../../shared/models/loan_model.dart';
+import '../../../../shared/models/office_meal_model.dart';
+import '../../../../shared/models/receivable_model.dart';
+import '../../../../shared/models/transaction_model.dart';
+import '../../../../shared/models/transport_route_model.dart';
+import '../../../../shared/utils/custom_dropdown_helper.dart';
+import '../../../../shared/widgets/balance_impact_preview_box.dart';
+import '../../../loans/presentation/widgets/loan_remaining_preview_box.dart';
+import '../../../../shared/widgets/transport_location_field.dart';
+import '../../voice/voice_ai_parser.dart';
+import '../../voice/voice_command_router.dart';
+import '../../../charity/domain/charity_calculator.dart';
+import '../../../events/domain/event_expense_calculator.dart';
+import '../../voice/voice_bank_loan_parser.dart';
+import '../../voice/voice_card_benefit_parser.dart';
+import '../../voice/voice_farming_parser.dart';
+import '../../voice/voice_loan_date_parser.dart';
+import '../../voice/voice_loan_parser.dart';
+import '../../voice/voice_loan_reason_extractor.dart';
+import '../../voice/voice_office_meal_parser.dart';
+import '../../voice/voice_office_refund_parser.dart';
+import '../../voice/voice_parsed_result.dart';
+import '../../voice/voice_split_parser.dart';
+import '../../voice/voice_transfer_parser.dart';
+import '../../voice/voice_transport_parser.dart';
+import '../../voice/voice_quantity_parser.dart';
+import '../../voice/voice_school_fee_parser.dart';
+import '../../../office/constants/office_colleagues.dart';
+import '../../../office/domain/office_farming_calculator.dart';
+import '../widgets/office_colleagues_selector.dart';
+import '../widgets/office_reimbursable_question_box.dart';
+import '../widgets/voice_farming_card.dart';
+import '../widgets/voice_fuel_review_card.dart';
+import '../widgets/voice_loan_review_card.dart';
+import '../widgets/voice_office_meal_card.dart';
+import '../widgets/voice_school_fee_card.dart';
+import '../widgets/voice_shopping_list_card.dart';
+import '../widgets/voice_split_review_card.dart';
+import '../widgets/voice_transfer_review_card.dart';
+import '../widgets/voice_transport_review_card.dart';
+
+part 'voice_entry_audio_parse.dart';
+part 'voice_entry_text_parse.dart';
+part 'voice_entry_save.dart';
+part 'voice_entry_build.dart';
+class VoiceEntrySheet extends StatefulWidget {
+  final bool manualMode;
+  const VoiceEntrySheet({super.key, this.manualMode = false});
+
+  @override
+  State<VoiceEntrySheet> createState() => _VoiceEntrySheetState();
+}
+
+class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProviderStateMixin {
+  final _inputController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _cardPurchaseController = TextEditingController();
+  final _partialPaidController = TextEditingController();
+  final _lenderController = TextEditingController();
+  final _installmentController = TextEditingController();
+  final _totalInstController = TextEditingController();
+  final _paidInstController = TextEditingController();
+  final _fromController = TextEditingController();
+  final _toController = TextEditingController();
+  final _qtyController = TextEditingController();
+  final _noteController = TextEditingController();
+  final _eventController = TextEditingController();
+  String _parsedUnit = 'kg';
+
+  late final AudioRecorder _audioRecorder;
+  bool _isRecording = false;
+  bool _isProcessingAudio = false;
+  String _statusMessage = '';
+
+  late AnimationController _animController;
+  late Animation<double> _pulseAnimation;
+
+  // Parsed / Editable form state
+  bool _isParsed = false;
+  VoiceParsedResult? _lastParsedResult;
+  DateTime _selectedDate = DateTime.now();
+  DateTime _partialPaymentDate = DateTime.now();
+  String _parsedForWhom = AppConstants.userSarmin;
+  String _parsedCategory = 'Grocery';
+  String _parsedPaidBy = AppConstants.accountMansurPocket;
+  bool _isOffice = false;
+  bool _isReimbursable = false;
+  bool _isFuel = false;
+  String _fuelPurpose = 'Personal';
+  bool _isTransfer = false;
+  String _transferToAccount = AppConstants.accountMansurPocket;
+  bool _isTransport = false;
+  TransportMode _transportMode = TransportMode.auto;
+  String? _customTransportModeLabel;
+  final TextEditingController _customTransportModeController = TextEditingController();
+  final TextEditingController _customTransportPurposeController = TextEditingController();
+  final TextEditingController _customCategoryController = TextEditingController();
+  String _transportPurpose = 'Personal';
+  bool _saveRouteAsFavorite = false;
+  List<VoiceSplitItem> _splitItems = [];
+  List<String> _selectedColleagues = [];
+  VoiceSchoolFeeDraft? _schoolFeeDraft;
+  VoiceOfficeMealDraft? _officeMealDraft;
+  VoiceFarmingDraft? _farmingDraft;
+  String? _matchedReimbursementId;
+  TransactionType _transactionType = TransactionType.expense;
+
+  @override
+  void initState() {
+    super.initState();
+    _audioRecorder = AudioRecorder();
+    if (widget.manualMode) {
+      _isParsed = true;
+      _parsedForWhom = 'Family';
+      _parsedCategory = 'Grocery';
+      _parsedPaidBy = AppConstants.isSarminLockedBuild
+          ? AppConstants.accountSarminMoney
+          : AppConstants.accountMansurPocket;
+    }
+
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.18).animate(
+      CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    _audioRecorder.dispose();
+    _inputController.dispose();
+    _amountController.dispose();
+    _cardPurchaseController.dispose();
+    _partialPaidController.dispose();
+    _lenderController.dispose();
+    _installmentController.dispose();
+    _totalInstController.dispose();
+    _paidInstController.dispose();
+    _fromController.dispose();
+    _toController.dispose();
+    _qtyController.dispose();
+    _noteController.dispose();
+    _eventController.dispose();
+    super.dispose();
+  }
+
+  static bool _isOpeningBalancePhrase(String rawText, {String? category}) {
+    final lower = rawText.toLowerCase();
+    const keywords = [
+      'আগে থেকেই', 'আগেই থেকেই', 'আগে থেকে', 'আগে জমা ছিল', 'জমা ছিল',
+      'আগের ব্যালেন্স', 'আগের জের', 'ওপেনিং ব্যালেন্স', 'opening balance', 'previous balance',
+      'বর্তমান ব্যালেন্স', 'ব্যালেন্স আছে',
+    ];
+    if (keywords.any(lower.contains)) return true;
+
+    const actionWords = [
+      'ফেরত', 'পেয়েছি', 'পেয়েছি', 'পেলাম', 'কিনেছি', 'কিনলাম', 'খরচ',
+      'দিয়েছি', 'দিয়েছি', 'দিলাম', 'ভাড়া', 'ভাড়া', 'বেতন', 'স্যালারি',
+    ];
+    if (actionWords.any(lower.contains)) return false;
+
+    if ((category ?? '').trim().toLowerCase() == 'balance') return true;
+
+    return RegExp(
+      r'(পকেটে|ব্যাংকে|অ্যাকাউন্টে|একাউন্টে|বিকাশে|নগদে|রকেটে|কাছে|হাতে).{0,24}(?:আছে|রয়েছে|রয়েছে|জমা আছে)',
+    ).hasMatch(lower);
+  }
+
+  static String? _detectAccountName(String rawText) {
+    final lower = rawText.toLowerCase();
+    if (lower.contains('বিকাশ') || lower.contains('bkash')) return AppConstants.accountBkash;
+    if (lower.contains('রকেট') || lower.contains('rocket')) return AppConstants.accountRocket;
+    if (lower.contains('নগদে') || lower.contains('নগদ অ্যাকাউন্ট') || lower.contains('নগদ ওয়ালেট') || lower.contains('nagad')) {
+      return AppConstants.accountNagad;
+    }
+    if (lower.contains('পূবালী') || lower.contains('পুবালি') || lower.contains('pubali')) {
+      return AppConstants.accountPubaliBank;
+    }
+    if (lower.contains('সারমিন') || lower.contains('শারমিন') || lower.contains('sarmin')) {
+      return AppConstants.accountSarminMoney;
+    }
+    if (lower.contains('পকেট') || lower.contains('pocket') || lower.contains('নগদ') || lower.contains('cash')) {
+      return AppConstants.accountMansurPocket;
+    }
+    return null;
+  }
+
+  /// Start or Stop Recording using direct hardware mic
+  void _update(VoidCallback fn) => setState(fn);
+
+  @override
+  Widget build(BuildContext context) => _buildVoiceSheet(context);
+}
