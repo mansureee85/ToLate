@@ -50,6 +50,17 @@ class TenantResidenceModel {
   final String houseNumber;
   final String flatOrRoomNumber;
 
+  // Building & Flat / Unit Specs (optional — mirrors Owner listing specs)
+  final String buildingType;
+  final int? totalBuildingFloors;
+  final int? floorNumber; // 0 = নিচতলা, 1..25
+  final int? bedrooms;
+  final int? bathrooms;
+  final int? balconies;
+  final double? monthlyRent;
+  final double? serviceCharge;
+  final List<String> amenities;
+
   final String division;
   final String district;
   final String upazilaThana;
@@ -84,6 +95,15 @@ class TenantResidenceModel {
     required this.houseName,
     required this.houseNumber,
     this.flatOrRoomNumber = '',
+    this.buildingType = 'ফ্ল্যাট / অ্যাপার্টমেন্ট',
+    this.totalBuildingFloors,
+    this.floorNumber,
+    this.bedrooms,
+    this.bathrooms,
+    this.balconies,
+    this.monthlyRent,
+    this.serviceCharge,
+    this.amenities = const [],
     required this.division,
     required this.district,
     required this.upazilaThana,
@@ -119,6 +139,15 @@ class TenantResidenceModel {
     String? houseName,
     String? houseNumber,
     String? flatOrRoomNumber,
+    String? buildingType,
+    int? totalBuildingFloors,
+    int? floorNumber,
+    int? bedrooms,
+    int? bathrooms,
+    int? balconies,
+    double? monthlyRent,
+    double? serviceCharge,
+    List<String>? amenities,
     String? division,
     String? district,
     String? upazilaThana,
@@ -146,6 +175,15 @@ class TenantResidenceModel {
       houseName: houseName ?? this.houseName,
       houseNumber: houseNumber ?? this.houseNumber,
       flatOrRoomNumber: flatOrRoomNumber ?? this.flatOrRoomNumber,
+      buildingType: buildingType ?? this.buildingType,
+      totalBuildingFloors: totalBuildingFloors ?? this.totalBuildingFloors,
+      floorNumber: floorNumber ?? this.floorNumber,
+      bedrooms: bedrooms ?? this.bedrooms,
+      bathrooms: bathrooms ?? this.bathrooms,
+      balconies: balconies ?? this.balconies,
+      monthlyRent: monthlyRent ?? this.monthlyRent,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
+      amenities: amenities ?? this.amenities,
       division: division ?? this.division,
       district: district ?? this.district,
       upazilaThana: upazilaThana ?? this.upazilaThana,
@@ -176,6 +214,15 @@ class TenantResidenceModel {
         'houseName': houseName,
         'houseNumber': houseNumber,
         'flatOrRoomNumber': flatOrRoomNumber,
+        'buildingType': buildingType,
+        'totalBuildingFloors': totalBuildingFloors,
+        'floorNumber': floorNumber,
+        'bedrooms': bedrooms,
+        'bathrooms': bathrooms,
+        'balconies': balconies,
+        'monthlyRent': monthlyRent,
+        'serviceCharge': serviceCharge,
+        'amenities': amenities,
         'division': division,
         'district': district,
         'upazilaThana': upazilaThana,
@@ -206,6 +253,18 @@ class TenantResidenceModel {
         houseName: (json['houseName'] as String?) ?? '',
         houseNumber: (json['houseNumber'] as String?) ?? '',
         flatOrRoomNumber: (json['flatOrRoomNumber'] as String?) ?? '',
+        buildingType: (json['buildingType'] as String?) ?? 'ফ্ল্যাট / অ্যাপার্টমেন্ট',
+        totalBuildingFloors: (json['totalBuildingFloors'] as num?)?.toInt(),
+        floorNumber: (json['floorNumber'] as num?)?.toInt(),
+        bedrooms: (json['bedrooms'] as num?)?.toInt(),
+        bathrooms: (json['bathrooms'] as num?)?.toInt(),
+        balconies: (json['balconies'] as num?)?.toInt(),
+        monthlyRent: (json['monthlyRent'] as num?)?.toDouble(),
+        serviceCharge: (json['serviceCharge'] as num?)?.toDouble(),
+        amenities: (json['amenities'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         division: (json['division'] as String?) ?? '',
         district: (json['district'] as String?) ?? '',
         upazilaThana: (json['upazilaThana'] as String?) ?? '',

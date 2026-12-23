@@ -45,6 +45,13 @@ class VoiceParsedResidence {
   final String detailedAddress;
   final String ownerName;
   final String ownerPhone;
+  final int? totalBuildingFloors;
+  final int? floorNumber;
+  final int? bedrooms;
+  final int? bathrooms;
+  final int? balconies;
+  final double? monthlyRent;
+  final double? serviceCharge;
 
   const VoiceParsedResidence({
     this.houseName = '',
@@ -57,6 +64,13 @@ class VoiceParsedResidence {
     this.detailedAddress = '',
     this.ownerName = '',
     this.ownerPhone = '',
+    this.totalBuildingFloors,
+    this.floorNumber,
+    this.bedrooms,
+    this.bathrooms,
+    this.balconies,
+    this.monthlyRent,
+    this.serviceCharge,
   });
 }
 
@@ -382,7 +396,14 @@ Return ONLY a valid JSON object (no markdown, no code fences):
   "area": "Area / moholla / para / road name in Bangla or empty",
   "detailedAddress": "Short clean address summary in Bangla",
   "ownerName": "Landlord / house owner name if mentioned, else empty string",
-  "ownerPhone": "Landlord phone number digits if mentioned, else empty string"
+  "ownerPhone": "Landlord phone number digits if mentioned, else empty string",
+  "totalBuildingFloors": integer total floors in building if mentioned else null,
+  "floorNumber": integer floor the tenant lives on (0 for ground/নিচতলা, 1 for 2nd/২য় তলা, 2 for 3rd/৩য় তলা, etc.) else null,
+  "bedrooms": integer number of bedrooms/rooms if mentioned else null,
+  "bathrooms": integer number of washrooms/bathrooms if mentioned else null,
+  "balconies": integer number of balconies/baranda if mentioned else null,
+  "monthlyRent": number monthly rent in BDT if mentioned else null,
+  "serviceCharge": number monthly service charge in BDT if mentioned else null
 }
 
 Sentence: "$spokenText"
@@ -430,6 +451,13 @@ Sentence: "$spokenText"
               detailedAddress: (map['detailedAddress'] ?? '').toString().trim(),
               ownerName: (map['ownerName'] ?? '').toString().trim(),
               ownerPhone: (map['ownerPhone'] ?? '').toString().trim(),
+              totalBuildingFloors: (map['totalBuildingFloors'] as num?)?.toInt(),
+              floorNumber: (map['floorNumber'] as num?)?.toInt(),
+              bedrooms: (map['bedrooms'] as num?)?.toInt(),
+              bathrooms: (map['bathrooms'] as num?)?.toInt(),
+              balconies: (map['balconies'] as num?)?.toInt(),
+              monthlyRent: (map['monthlyRent'] as num?)?.toDouble(),
+              serviceCharge: (map['serviceCharge'] as num?)?.toDouble(),
             );
           }
         }

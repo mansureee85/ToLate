@@ -38,6 +38,35 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
   final _ownerNameCtrl = TextEditingController();
   final _ownerPhoneCtrl = TextEditingController();
   final _mapsLinkCtrl = TextEditingController();
+  final _rentCtrl = TextEditingController();
+  final _serviceChargeCtrl = TextEditingController();
+
+  String _buildingType = 'ফ্ল্যাট / অ্যাপার্টমেন্ট';
+  int? _totalBuildingFloors;
+  int? _floorNumber;
+  int? _bedrooms;
+  int? _bathrooms;
+  int? _balconies;
+  final Set<String> _selectedAmenities = {};
+
+  static const List<String> _buildingTypes = [
+    'ফ্ল্যাট / অ্যাপার্টমেন্ট',
+    'স্বতন্ত্র বাসা',
+    'ছাত্র/ছাত্রী মেস',
+    'সাবলেট',
+  ];
+
+  static const List<String> _amenityOptions = [
+    'লিফট',
+    'লাইন গ্যাস',
+    'সিলিন্ডার গ্যাস',
+    'জেনারেটর',
+    'পার্কিং',
+    'WiFi',
+    'সিসিটিভি',
+    'সার্বক্ষণিক পানি',
+    'সিকিউরিটি গার্ড',
+  ];
 
   String? _selectedDivisionId;
   String? _selectedDistrictId;
@@ -71,6 +100,17 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
     _ownerNameCtrl.text = existing.ownerName;
     _ownerPhoneCtrl.text = existing.ownerPhone ?? '';
     _mapsLinkCtrl.text = existing.googleMapsUrl ?? '';
+    _buildingType = existing.buildingType;
+    _totalBuildingFloors = existing.totalBuildingFloors;
+    _floorNumber = existing.floorNumber;
+    _bedrooms = existing.bedrooms;
+    _bathrooms = existing.bathrooms;
+    _balconies = existing.balconies;
+    _rentCtrl.text = existing.monthlyRent != null ? existing.monthlyRent!.toStringAsFixed(0) : '';
+    _serviceChargeCtrl.text = existing.serviceCharge != null ? existing.serviceCharge!.toStringAsFixed(0) : '';
+    _selectedAmenities
+      ..clear()
+      ..addAll(existing.amenities);
     _latitude = existing.latitude;
     _longitude = existing.longitude;
     _privacy = existing.privacy;
@@ -139,6 +179,8 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
     _ownerNameCtrl.dispose();
     _ownerPhoneCtrl.dispose();
     _mapsLinkCtrl.dispose();
+    _rentCtrl.dispose();
+    _serviceChargeCtrl.dispose();
     super.dispose();
   }
 
@@ -262,6 +304,13 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
         if (parsed.detailedAddress.isNotEmpty) _detailAddrCtrl.text = parsed.detailedAddress;
         if (parsed.ownerName.isNotEmpty) _ownerNameCtrl.text = parsed.ownerName;
         if (parsed.ownerPhone.isNotEmpty) _ownerPhoneCtrl.text = parsed.ownerPhone;
+        if (parsed.totalBuildingFloors != null) _totalBuildingFloors = parsed.totalBuildingFloors;
+        if (parsed.floorNumber != null) _floorNumber = parsed.floorNumber;
+        if (parsed.bedrooms != null) _bedrooms = parsed.bedrooms;
+        if (parsed.bathrooms != null) _bathrooms = parsed.bathrooms;
+        if (parsed.balconies != null) _balconies = parsed.balconies;
+        if (parsed.monthlyRent != null) _rentCtrl.text = parsed.monthlyRent!.toStringAsFixed(0);
+        if (parsed.serviceCharge != null) _serviceChargeCtrl.text = parsed.serviceCharge!.toStringAsFixed(0);
         _matchLocationDropdowns(
           locRepo,
           divisionText: parsed.division,
@@ -323,6 +372,15 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
             houseName: _houseNameCtrl.text,
             houseNumber: _houseNumberCtrl.text,
             flatOrRoomNumber: _flatRoomCtrl.text,
+            buildingType: _buildingType,
+            totalBuildingFloors: _totalBuildingFloors,
+            floorNumber: _floorNumber,
+            bedrooms: _bedrooms,
+            bathrooms: _bathrooms,
+            balconies: _balconies,
+            monthlyRent: double.tryParse(_rentCtrl.text.trim()),
+            serviceCharge: double.tryParse(_serviceChargeCtrl.text.trim()),
+            amenities: _selectedAmenities.toList(),
             division: divName,
             district: distName,
             upazilaThana: upaName,
@@ -528,6 +586,182 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
                       ),
                     ),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Card 1.5: Floor, Rooms, Washrooms, Balconies, Rent & Amenities (mirrors Owner Specs)
+            _FormCard(
+              title: context.tr('ফ্ল্যাট ও বাসার বিস্তারিত (ঐচ্ছিক)', 'Flat & Unit Details (Optional)'),
+              children: [
+                Text(
+                  context.tr('ভবনের ধরন', 'Building / Home Type'),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: _buildingTypes.map((type) {
+                    final selected = _buildingType == type;
+                    return ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      selected: selected,
+                      selectedColor: AppColors.primaryLight,
+                      label: Text(type, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      onSelected: (_) => setState(() => _buildingType = type),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('মোট কয় তলা ভবন', 'Total Floors'),
+                        child: DropdownButtonFormField<int>(
+                          value: _totalBuildingFloors,
+                          isExpanded: true,
+                          decoration: AppLabeledField.decoration(hint: context.tr('সিলেক্ট', 'Select')),
+                          items: List.generate(
+                            25,
+                            (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1} তলা')),
+                          ),
+                          onChanged: (v) => setState(() {
+                            _totalBuildingFloors = v;
+                            if (_floorNumber != null && v != null && _floorNumber! >= v) {
+                              _floorNumber = null;
+                            }
+                          }),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('কোন তলায় থাকেন', 'Your Floor'),
+                        child: DropdownButtonFormField<int>(
+                          value: _floorNumber,
+                          isExpanded: true,
+                          decoration: AppLabeledField.decoration(hint: context.tr('সিলেক্ট', 'Select')),
+                          items: List.generate(
+                            _totalBuildingFloors ?? 25,
+                            (i) => DropdownMenuItem(
+                              value: i,
+                              child: Text(i == 0 ? 'নিচতলা' : '${i + 1} তলা'),
+                            ),
+                          ),
+                          onChanged: (v) => setState(() => _floorNumber = v),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('বেডরুম', 'Rooms'),
+                        child: DropdownButtonFormField<int>(
+                          value: _bedrooms,
+                          isExpanded: true,
+                          decoration: AppLabeledField.decoration(hint: 'রুম'),
+                          items: List.generate(
+                            8,
+                            (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}টি')),
+                          ),
+                          onChanged: (v) => setState(() => _bedrooms = v),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('ওয়াশরুম', 'Baths'),
+                        child: DropdownButtonFormField<int>(
+                          value: _bathrooms,
+                          isExpanded: true,
+                          decoration: AppLabeledField.decoration(hint: 'বাথ'),
+                          items: List.generate(
+                            6,
+                            (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}টি')),
+                          ),
+                          onChanged: (v) => setState(() => _bathrooms = v),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('বারান্দা', 'Balcony'),
+                        child: DropdownButtonFormField<int>(
+                          value: _balconies,
+                          isExpanded: true,
+                          decoration: AppLabeledField.decoration(hint: 'বারান্দা'),
+                          items: List.generate(
+                            6,
+                            (i) => DropdownMenuItem(value: i, child: Text(i == 0 ? 'নেই' : '$iটি')),
+                          ),
+                          onChanged: (v) => setState(() => _balconies = v),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('মাসিক ভাড়া (৳)', 'Monthly Rent (৳)'),
+                        child: TextField(
+                          controller: _rentCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: AppLabeledField.decoration(hint: 'যেমন: 12000'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AppLabeledField(
+                        label: context.tr('সার্ভিস চার্জ (৳)', 'Service Charge'),
+                        child: TextField(
+                          controller: _serviceChargeCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: AppLabeledField.decoration(hint: 'যেমন: 1500'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  context.tr('সুবিধাসমূহ (ঐচ্ছিক)', 'Amenities (Optional)'),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _amenityOptions.map((a) {
+                    final selected = _selectedAmenities.contains(a);
+                    return FilterChip(
+                      visualDensity: VisualDensity.compact,
+                      selected: selected,
+                      selectedColor: AppColors.primaryLight,
+                      checkmarkColor: AppColors.primary,
+                      label: Text(a, style: const TextStyle(fontSize: 11.5)),
+                      onSelected: (val) => setState(() {
+                        if (val) {
+                          _selectedAmenities.add(a);
+                        } else {
+                          _selectedAmenities.remove(a);
+                        }
+                      }),
+                    );
+                  }).toList(),
                 ),
               ],
             ),
