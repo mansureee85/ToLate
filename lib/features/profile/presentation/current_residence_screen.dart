@@ -145,7 +145,11 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
     setState(() => _isLocating = true);
     try {
       final locRepo = context.read<LocationRepository>();
-      final resolved = await LocationAutoFillService.resolveCurrentGps(locRepo);
+      final aiConfig = context.read<AiConfigService>();
+      final resolved = await LocationAutoFillService.resolveCurrentGps(
+        locRepo,
+        aiConfig: aiConfig,
+      );
       if (!mounted) return;
       _applyResolvedAddress(resolved);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -177,7 +181,12 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
     setState(() => _isLocating = true);
     try {
       final locRepo = context.read<LocationRepository>();
-      final resolved = await LocationAutoFillService.resolveFromGoogleMapsLink(link, locRepo);
+      final aiConfig = context.read<AiConfigService>();
+      final resolved = await LocationAutoFillService.resolveFromGoogleMapsLink(
+        link,
+        locRepo,
+        aiConfig: aiConfig,
+      );
       if (!mounted) return;
       if (resolved == null) {
         ScaffoldMessenger.of(context).showSnackBar(

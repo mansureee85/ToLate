@@ -65,8 +65,9 @@ class VoiceParsedResidence {
 class LocationAutoFillService {
   /// Acquires current phone GPS position and resolves Bangladesh Division/District/Thana/Area.
   static Future<ResolvedBangladeshAddress> resolveCurrentGps(
-    LocationRepository locationRepo,
-  ) async {
+    LocationRepository locationRepo, {
+    AiConfigService? aiConfig,
+  }) async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       throw Exception('ফোনের লোকেশন (GPS) বন্ধ আছে। অনুগ্রহ করে GPS চালু করুন।');
@@ -88,125 +89,91 @@ class LocationAutoFillService {
       ),
     );
 
-    return resolveCoordinates(pos.latitude, pos.longitude, locationRepo);
+    return resolveCoordinates(
+      pos.latitude,
+      pos.longitude,
+      locationRepo,
+      aiConfig: aiConfig,
+    );
   }
 
   /// Extracts coordinates from a Google Maps URL (e.g. `@24.3745,88.6042` or `q=24.3745,88.6042`)
   /// and resolves Bangladesh Division/District/Thana/Area.
   static Future<ResolvedBangladeshAddress?> resolveFromGoogleMapsLink(
     String rawUrl,
-    LocationRepository locationRepo,
-  ) async {
+    LocationRepository locationRepo, {
+    AiConfigService? aiConfig,
+  }) async {
     final match = RegExp(r'(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})').firstMatch(rawUrl);
     if (match == null) return null;
     final lat = double.tryParse(match.group(1)!);
     final lng = double.tryParse(match.group(2)!);
     if (lat == null || lng == null) return null;
-    return resolveCoordinates(lat, lng, locationRepo, originalUrl: rawUrl.trim());
+    return resolveCoordinates(
+      lat,
+      lng,
+      locationRepo,
+      originalUrl: rawUrl.trim(),
+      aiConfig: aiConfig,
+    );
   }
 
-  /// Reverse-geocodes `(lat, lng)` via OpenStreetMap Nominatim and matches
-  /// cleanly against `LocationRepository`'s authoritative Bangladesh hierarchy.
+  /// Reverse-geocodes `(lat, lng)` via OpenStreetMap Nominatim (zoom=18) + BigDataCloud
+  /// + Gemini AI fallback for fine-grained Bangladesh Thana/Upazila and Area/Moholla.
   static Future<ResolvedBangladeshAddress> resolveCoordinates(
     double lat,
     double lng,
     LocationRepository locationRepo, {
     String? originalUrl,
+    AiConfigService? aiConfig,
   }) async {
     final mapsUrl = (originalUrl != null && originalUrl.isNotEmpty)
         ? originalUrl
         : 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
 
+    final collectedTokens = <String>[];
+    String displayName = '';
+    String areaCandidate = '';
+
+    // 1. OpenStreetMap Nominatim (zoom=18 for street/suburb detail)
     try {
       final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=$lat&lon=$lng&accept-language=bn,en&addressdetails=1',
+        'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=$lat&lon=$lng&accept-language=bn,en&addressdetails=1',
       );
       final res = await http.get(
         uri,
         headers: const {'User-Agent': 'ToLateBangladeshApp/1.0'},
-      ).timeout(const Duration(seconds: 12));
+      ).timeout(const Duration(seconds: 10));
 
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final addr = (data['address'] as Map<String, dynamic>?) ?? const {};
-        final displayName = (data['display_name'] ?? '').toString();
+        displayName = (data['display_name'] ?? '').toString();
 
-        final rawAllText = [
+        for (final v in [
           addr['state'],
           addr['state_district'],
           addr['county'],
           addr['city'],
           addr['city_district'],
+          addr['borough'],
           addr['municipality'],
           addr['town'],
           addr['suburb'],
+          addr['residential'],
           addr['neighbourhood'],
           addr['quarter'],
+          addr['village'],
           addr['road'],
           displayName,
-        ].whereType<String>().join(' ').toLowerCase();
-
-        // 1. Match District first (most specific reliable anchor in Bangladesh)
-        String? matchedDivId;
-        String? matchedDivBn;
-        String? matchedDistId;
-        String? matchedDistBn;
-        String? matchedUpazilaId;
-        String? matchedUpazilaBn;
-
-        for (final d in locationRepo.districts) {
-          final bn = d.nameBn.toLowerCase();
-          final en = d.nameEn.toLowerCase();
-          if (rawAllText.contains(bn) || rawAllText.contains(en)) {
-            matchedDistId = d.id;
-            matchedDistBn = d.nameBn;
-            matchedDivId = d.divisionId;
-            break;
-          }
+        ]) {
+          if (v is String && v.trim().isNotEmpty) collectedTokens.add(v.trim());
         }
 
-        // 2. Match Division
-        if (matchedDivId != null) {
-          for (final div in locationRepo.divisions) {
-            if (div.id == matchedDivId) {
-              matchedDivBn = div.nameBn;
-              break;
-            }
-          }
-        } else {
-          for (final div in locationRepo.divisions) {
-            if (rawAllText.contains(div.nameBn.toLowerCase()) ||
-                rawAllText.contains(div.nameEn.toLowerCase())) {
-              matchedDivId = div.id;
-              matchedDivBn = div.nameBn;
-              break;
-            }
-          }
-        }
-
-        // 3. Match Upazila / Thana within the matched district
-        if (matchedDistId != null) {
-          final distUpazilas = locationRepo.upazilas
-              .where((u) => u.districtId == matchedDistId)
-              .toList();
-          for (final u in distUpazilas) {
-            final bn = u.nameBn.toLowerCase();
-            final en = u.nameEn.toLowerCase();
-            final shortEn = en.replaceAll(' thana', '').replaceAll(' upazila', '').replaceAll(' sadar', '').trim();
-            if (rawAllText.contains(bn) ||
-                rawAllText.contains(en) ||
-                (shortEn.length >= 4 && rawAllText.contains(shortEn))) {
-              matchedUpazilaId = u.id;
-              matchedUpazilaBn = u.nameBn;
-              break;
-            }
-          }
-        }
-
-        // 4. Extract Area / Neighbourhood
-        final areaCandidate = [
+        areaCandidate = [
           addr['neighbourhood'],
           addr['suburb'],
+          addr['residential'],
           addr['quarter'],
           addr['village'],
           addr['hamlet'],
@@ -215,28 +182,173 @@ class LocationAutoFillService {
               (s) => s.trim().isNotEmpty,
               orElse: () => '',
             );
-
-        return ResolvedBangladeshAddress(
-          latitude: lat,
-          longitude: lng,
-          divisionId: matchedDivId,
-          divisionNameBn: matchedDivBn,
-          districtId: matchedDistId,
-          districtNameBn: matchedDistBn,
-          upazilaId: matchedUpazilaId,
-          upazilaNameBn: matchedUpazilaBn,
-          area: areaCandidate.trim(),
-          detailedAddress: displayName.trim(),
-          googleMapsUrl: mapsUrl,
-        );
       }
     } catch (_) {}
+
+    // 2. BigDataCloud Reverse Geocode (rich admin levels for Bangladesh Thanas/Localities)
+    try {
+      final bdcUri = Uri.parse(
+        'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=$lat&longitude=$lng&localityLanguage=en',
+      );
+      final bdcRes = await http.get(bdcUri).timeout(const Duration(seconds: 8));
+      if (bdcRes.statusCode == 200) {
+        final bdc = jsonDecode(bdcRes.body) as Map<String, dynamic>;
+        final locality = (bdc['locality'] ?? '').toString().trim();
+        final city = (bdc['city'] ?? '').toString().trim();
+        if (locality.isNotEmpty) collectedTokens.add(locality);
+        if (city.isNotEmpty) collectedTokens.add(city);
+        final adminList = (bdc['localityInfo']?['administrative'] as List?) ?? const [];
+        for (final item in adminList) {
+          if (item is Map && item['name'] != null) {
+            collectedTokens.add(item['name'].toString());
+          }
+        }
+        if (areaCandidate.isEmpty && locality.isNotEmpty && locality.toLowerCase() != city.toLowerCase()) {
+          areaCandidate = locality;
+        }
+      }
+    } catch (_) {}
+
+    final rawAllText = collectedTokens.join(' ').toLowerCase();
+
+    String? matchedDivId;
+    String? matchedDivBn;
+    String? matchedDistId;
+    String? matchedDistBn;
+    String? matchedUpazilaId;
+    String? matchedUpazilaBn;
+
+    // Match District
+    for (final d in locationRepo.districts) {
+      if (rawAllText.contains(d.nameBn.toLowerCase()) ||
+          rawAllText.contains(d.nameEn.toLowerCase())) {
+        matchedDistId = d.id;
+        matchedDistBn = d.nameBn;
+        matchedDivId = d.divisionId;
+        break;
+      }
+    }
+
+    // Match Division
+    if (matchedDivId != null) {
+      for (final div in locationRepo.divisions) {
+        if (div.id == matchedDivId) {
+          matchedDivBn = div.nameBn;
+          break;
+        }
+      }
+    } else {
+      for (final div in locationRepo.divisions) {
+        if (rawAllText.contains(div.nameBn.toLowerCase()) ||
+            rawAllText.contains(div.nameEn.toLowerCase())) {
+          matchedDivId = div.id;
+          matchedDivBn = div.nameBn;
+          break;
+        }
+      }
+    }
+
+    // Match Upazila / Thana within the matched district
+    if (matchedDistId != null) {
+      final distUpazilas = locationRepo.upazilas
+          .where((u) => u.districtId == matchedDistId)
+          .toList();
+      for (final u in distUpazilas) {
+        final bn = u.nameBn.toLowerCase();
+        final en = u.nameEn.toLowerCase();
+        final shortEn = en.replaceAll(' thana', '').replaceAll(' upazila', '').replaceAll(' sadar', '').trim();
+        if (rawAllText.contains(bn) ||
+            rawAllText.contains(en) ||
+            (shortEn.length >= 4 && rawAllText.contains(shortEn))) {
+          matchedUpazilaId = u.id;
+          matchedUpazilaBn = u.nameBn;
+          break;
+        }
+      }
+
+      // 3. Gemini AI Coordinate Fallback when Thana or Area is still missing!
+      if ((matchedUpazilaId == null || areaCandidate.trim().isEmpty) &&
+          aiConfig != null &&
+          aiConfig.hasApiKey) {
+        try {
+          final validThanas = distUpazilas.map((u) => u.nameBn).join(', ');
+          final model = aiConfig.selectedModel.isNotEmpty
+              ? aiConfig.selectedModel
+              : AiConfigService.defaultModel;
+          final gUri = Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${aiConfig.apiKey}',
+          );
+          final gPrompt = '''
+Identify the Bangladesh Thana/Upazila and local Area/Moholla for GPS coordinates ($lat, $lng) in district "$matchedDistBn".
+Known address context: "$displayName".
+Valid Thanas in $matchedDistBn: [$validThanas].
+
+Return ONLY valid JSON:
+{
+  "upazilaThana": "Exact matching Thana/Upazila name from the valid list above (in Bangla)",
+  "area": "Specific neighborhood/moholla/area name in Bangla (e.g. লক্ষ্মীপুর, উপশহর, কাজলা, সাহেব বাজার, মিরপুর ১০)"
+}
+''';
+          final gRes = await http
+              .post(
+                gUri,
+                headers: const {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'contents': [
+                    {
+                      'parts': [
+                        {'text': gPrompt}
+                      ]
+                    }
+                  ],
+                  'generationConfig': {
+                    'temperature': 0.1,
+                    'responseMimeType': 'application/json',
+                  },
+                }),
+              )
+              .timeout(const Duration(seconds: 10));
+          if (gRes.statusCode == 200) {
+            final gData = jsonDecode(gRes.body) as Map<String, dynamic>;
+            final gText = (gData['candidates']?[0]?['content']?['parts']?[0]?['text'] ?? '').toString();
+            final cleaned = gText.replaceAll('```json', '').replaceAll('```', '').trim();
+            final s = cleaned.indexOf('{');
+            final e = cleaned.lastIndexOf('}');
+            if (s != -1 && e > s) {
+              final gMap = jsonDecode(cleaned.substring(s, e + 1)) as Map<String, dynamic>;
+              final aiThana = (gMap['upazilaThana'] ?? '').toString().trim().toLowerCase();
+              final aiArea = (gMap['area'] ?? '').toString().trim();
+              if (matchedUpazilaId == null && aiThana.isNotEmpty) {
+                for (final u in distUpazilas) {
+                  if (u.nameBn.toLowerCase().contains(aiThana) ||
+                      aiThana.contains(u.nameBn.toLowerCase()) ||
+                      u.nameEn.toLowerCase().contains(aiThana)) {
+                    matchedUpazilaId = u.id;
+                    matchedUpazilaBn = u.nameBn;
+                    break;
+                  }
+                }
+              }
+              if (areaCandidate.trim().isEmpty && aiArea.isNotEmpty) {
+                areaCandidate = aiArea;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+    }
 
     return ResolvedBangladeshAddress(
       latitude: lat,
       longitude: lng,
-      area: '',
-      detailedAddress: '',
+      divisionId: matchedDivId,
+      divisionNameBn: matchedDivBn,
+      districtId: matchedDistId,
+      districtNameBn: matchedDistBn,
+      upazilaId: matchedUpazilaId,
+      upazilaNameBn: matchedUpazilaBn,
+      area: areaCandidate.trim(),
+      detailedAddress: displayName.trim(),
       googleMapsUrl: mapsUrl,
     );
   }
