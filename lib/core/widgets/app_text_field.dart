@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
+import '../services/contact_picker_helper.dart';
 
 /// Standard form text field with validation, optional voice-to-text trigger, and clear styling.
 class AppTextField extends StatelessWidget {
@@ -45,6 +46,17 @@ class AppTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget? effectiveSuffix = suffix;
+
+    if (keyboardType == TextInputType.phone && controller != null && !readOnly) {
+      final contactBtn = ContactPickerHelper.buildPickerButton(
+        context: context,
+        phoneController: controller!,
+        onPicked: () => onChanged?.call(controller!.text),
+      );
+      effectiveSuffix = effectiveSuffix != null
+          ? Row(mainAxisSize: MainAxisSize.min, children: [contactBtn, effectiveSuffix])
+          : contactBtn;
+    }
 
     if (onVoicePressed != null) {
       final micButton = IconButton(

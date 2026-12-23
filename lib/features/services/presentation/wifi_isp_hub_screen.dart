@@ -4,6 +4,7 @@ import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
+import '../../../core/services/contact_picker_helper.dart';
 import '../../../core/services/contact_share_helper.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_labeled_field.dart';
@@ -86,7 +87,13 @@ class _WifiIspHubScreenState extends State<WifiIspHubScreen> {
                 child: TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: AppLabeledField.decoration(hint: '017XXXXXXXX'),
+                  decoration: AppLabeledField.decoration(
+                    hint: '017XXXXXXXX',
+                    suffixIcon: ContactPickerHelper.buildPickerButton(
+                      context: ctx,
+                      phoneController: phoneCtrl,
+                    ),
+                  ),
                 ),
               ),
             ],
