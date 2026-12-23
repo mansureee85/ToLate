@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
@@ -34,6 +36,126 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
       _versionTapCount = 0;
       context.push(RouteNames.adminLogin);
     }
+  }
+
+  static const String _playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.tolate.marketplace.tolate';
+
+  static const String _appShareMessage = '''🏠 *ToLate — বাংলাদেশের স্মার্ট বাসা ভাড়া ও বসবাসের অ্যাপ!*
+
+বাসা, ফ্ল্যাট, মেস বা সাবলেট খোঁজা এখন আর ঝামেলা নয় — সবকিছু এক অ্যাপেই:
+
+✅ *বাংলা ভয়েস সার্চ ও পোস্ট:* মুখে বললেই এলাকা, বাজেট ও রুম অনুযায়ী বাসা খুঁজে পাবেন বা বিজ্ঞাপন দিতে পারবেন!
+✅ *যাচাইকৃত ভাড়াটিয়া রিভিউ:* আসল ভাড়াটিয়ারাই বাসা ও মালিকের রিভিউ দিতে পারবেন — ভুয়া রিভিউয়ের ঝামেলা নেই।
+✅ *সরাসরি চ্যাট ও ইনবক্স:* মালিক ও বর্তমান ভাড়াটিয়ার সাথে সরাসরি চ্যাট করে বাসার আসল অবস্থা জানুন।
+✅ *বাসা চাই ও সাবলেট:* পছন্দের এলাকা ও বাজেট লিখে "বাসা চাই" পোস্ট দিন।
+✅ *এলাকার সব সার্ভিস একসাথে:* বাসা বদলের পিকআপ ভ্যান ও টিম, কিন্ডারগার্টেন স্কুল আলোচনা ও WiFi/ISP স্পিড রেটিং!
+✅ *স্মার্ট খরচ ও মেস মিল ম্যানেজার:* ফ্যামিলিদের জন্য ভয়েস AI খরচ হিসাব ও PDF রিপোর্ট, আর ছাত্রদের জন্য সম্পূর্ণ মেস মিল ম্যানেজার!
+
+📲 এখনই Google Play Store থেকে ডাউনলোড করুন:
+$_playStoreUrl''';
+
+  void _showShareAppSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Icon(Icons.share_rounded, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Text(
+                    ctx.tr('বন্ধুদের সাথে ToLate শেয়ার করুন', 'Share ToLate with Friends'),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF6F8FA),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Text(
+                  '🏠 ToLate — বাংলা ভয়েস সার্চ, যাচাইকৃত রিভিউ, সরাসরি চ্যাট, বাসা বদল ভ্যান, WiFi/স্কুল রেটিং এবং AI খরচ ও মেস মিল হিসাব এক অ্যাপেই!',
+                  style: TextStyle(fontSize: 12.5, height: 1.4),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF25D366),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.chat_rounded, size: 19),
+                label: Text(
+                  ctx.tr('WhatsApp-এ শেয়ার করুন', 'Share on WhatsApp'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final uri = Uri.parse(
+                    'https://wa.me/?text=${Uri.encodeComponent(_appShareMessage)}',
+                  );
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: Text(
+                  ctx.tr('শেয়ার মেসেজ ও লিংক কপি করুন', 'Copy Share Message & Link'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onPressed: () {
+                  Clipboard.setData(const ClipboardData(text: _appShareMessage));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        context.trRead(
+                          'অ্যাপ শেয়ার মেসেজ ও Play Store লিংক কপি হয়েছে!',
+                          'App share message & Play Store link copied!',
+                        ),
+                      ),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showRoleSwitcherSheet(BuildContext context, AuthRepository authRepo) {
@@ -194,6 +316,18 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(RouteNames.referral),
+          ),
+          ListTile(
+            leading: const Icon(Icons.share_rounded, color: AppColors.primary),
+            title: Text(context.tr('অ্যাপ শেয়ার করুন (Share App)', 'Share App')),
+            subtitle: Text(
+              context.tr(
+                'WhatsApp গ্রুপ ও বন্ধুদের সাথে Play Store লিংক শেয়ার করুন',
+                'Share Play Store link on WhatsApp & with friends',
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showShareAppSheet(context),
           ),
           ListTile(
             leading: const Icon(Icons.help_outline_rounded, color: AppColors.primary),
