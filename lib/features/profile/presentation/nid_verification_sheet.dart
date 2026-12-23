@@ -18,6 +18,7 @@ class NidVerificationSheet extends StatefulWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const NidVerificationSheet(),
@@ -75,16 +76,6 @@ class _NidVerificationSheetState extends State<NidVerificationSheet> {
 
   Future<void> _verifyWithGemini() async {
     final nidText = _nidCtrl.text.trim();
-    if (nidText.isEmpty) {
-      setState(() {
-        _statusMessage = context.trRead(
-          'অনুগ্রহ করে আপনার NID নম্বর লিখুন।',
-          'Please enter your NID number.',
-        );
-        _isError = true;
-      });
-      return;
-    }
     if (_nidImageBytes == null) {
       setState(() {
         _statusMessage = context.trRead(
@@ -117,7 +108,8 @@ class _NidVerificationSheetState extends State<NidVerificationSheet> {
     if (!mounted) return;
 
     if (result.isVerified) {
-      await authRepo.markNidVerified(nidNumber: nidText);
+      final verifiedNumber = (result.extractedNidNumber ?? nidText).trim();
+      await authRepo.markNidVerified(nidNumber: verifiedNumber);
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -195,12 +187,15 @@ class _NidVerificationSheetState extends State<NidVerificationSheet> {
             ),
             const SizedBox(height: 14),
             AppLabeledField(
-              label: context.tr('NID নম্বর (১০, ১৩ বা ১৭ ডিজিট)', 'NID Number (10, 13, or 17 digits)'),
+              label: context.tr(
+                'NID নম্বর (ঐচ্ছিক — ছবি থেকেই অটো পড়া হবে)',
+                'NID Number (Optional — auto-read from photo)',
+              ),
               child: TextField(
                 controller: _nidCtrl,
                 keyboardType: TextInputType.number,
                 decoration: AppLabeledField.decoration(
-                  hint: context.tr('যেমন: 1995XXXXXXXXX', 'e.g. 1995XXXXXXXXX'),
+                  hint: context.tr('খালি রাখলেও চলবে, বা ১০/১৩/১৭ ডিজিট লিখুন', 'Leave blank or enter 10/13/17 digits'),
                 ),
               ),
             ),
@@ -265,12 +260,15 @@ class _NidVerificationSheetState extends State<NidVerificationSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            AppButton(
-              label: _isVerifying
-                  ? context.tr('যাচাই করা হচ্ছে...', 'Verifying...')
-                  : context.tr('NID যাচাই করুন', 'Verify NID'),
-              isLoading: _isVerifying,
-              onPressed: _isVerifying ? null : _verifyWithGemini,
+            SizedBox(
+              width: double.infinity,
+              child: AppButton(
+                label: _isVerifying
+                    ? context.tr('যাচাই করা হচ্ছে...', 'Verifying...')
+                    : context.tr('NID যাচাই করুন', 'Verify NID'),
+                isLoading: _isVerifying,
+                onPressed: _isVerifying ? null : _verifyWithGemini,
+              ),
             ),
           ],
         ),

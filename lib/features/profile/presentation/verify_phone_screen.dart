@@ -43,8 +43,9 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   Future<void> _sendOtp() async {
     setState(() => _errorMessage = null);
     final authRepo = context.read<AuthRepository>();
+    final cleanedPhone = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9+]'), '');
     try {
-      await authRepo.requestOtp(_phoneCtrl.text.trim());
+      await authRepo.requestOtp(cleanedPhone);
       if (mounted) {
         setState(() => _otpSent = true);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -59,7 +60,15 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = ErrorMapper.mapToMessage(e));
+        final raw = e.toString().toLowerCase();
+        if (raw.contains('region') || raw.contains('operation-not-allowed') || raw.contains('operation is not allowed')) {
+          setState(() => _errorMessage = context.trRead(
+                'বাংলাদেশ (+880) রিজিয়নের জন্য Firebase Phone SMS এখনো চালু করা হয়নি। Firebase Console → Authentication → Settings → SMS Region Policy থেকে Bangladesh (+880) চালু করুন।',
+                'Firebase Phone SMS is not enabled for Bangladesh (+880) yet. Enable Bangladesh (+880) in Firebase Console → Authentication → Settings → SMS Region Policy.',
+              ));
+        } else {
+          setState(() => _errorMessage = ErrorMapper.mapToMessage(e));
+        }
       }
     }
   }
@@ -138,10 +147,13 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                   Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
                 ],
                 const SizedBox(height: 20),
-                AppButton(
-                  label: context.tr('OTP কোড পাঠান', 'Send OTP Code'),
-                  isLoading: authRepo.isPhoneLoading,
-                  onPressed: authRepo.isPhoneLoading ? null : _sendOtp,
+                SizedBox(
+                  width: double.infinity,
+                  child: AppButton(
+                    label: context.tr('OTP কোড পাঠান', 'Send OTP Code'),
+                    isLoading: authRepo.isPhoneLoading,
+                    onPressed: authRepo.isPhoneLoading ? null : _sendOtp,
+                  ),
                 ),
               ] else ...[
                 Text(context.tr('ধাপ ২: ৬ ডিজিটের OTP কোড দিন', 'Step 2: Enter 6-Digit OTP Code'), style: AppTextStyles.headingSmall),
@@ -165,10 +177,13 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                   Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
                 ],
                 const SizedBox(height: 20),
-                AppButton(
-                  label: context.tr('যাচাই সম্পন্ন করুন', 'Complete Verification'),
-                  isLoading: authRepo.isPhoneLoading,
-                  onPressed: authRepo.isPhoneLoading ? null : _verifyOtp,
+                SizedBox(
+                  width: double.infinity,
+                  child: AppButton(
+                    label: context.tr('যাচাই সম্পন্ন করুন', 'Complete Verification'),
+                    isLoading: authRepo.isPhoneLoading,
+                    onPressed: authRepo.isPhoneLoading ? null : _verifyOtp,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(

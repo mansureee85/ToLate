@@ -71,9 +71,14 @@ class GeminiNidVerificationService {
 
     final normEntered = normalizeDigits(enteredNidNumber);
     final normExtracted = normalizeDigits(extractedNid);
-    final numberMatches = normEntered.length >= 10 &&
-        normExtracted.isNotEmpty &&
-        normEntered == normExtracted;
+    final validExtractedLen = normExtracted.length == 10 ||
+        normExtracted.length == 13 ||
+        normExtracted.length == 17;
+    final numberMatches = normEntered.isEmpty
+        ? validExtractedLen
+        : (normEntered.length >= 10 &&
+            normExtracted.isNotEmpty &&
+            normEntered == normExtracted);
 
     final verified = isGenuine && numberMatches && confidence >= 65;
 
@@ -87,8 +92,9 @@ class GeminiNidVerificationService {
           ? reasonBn
           : 'ছবিটি বাংলাদেশি জাতীয় পরিচয়পত্র (NID) হিসেবে শনাক্ত হয়নি। অনুগ্রহ করে আসল NID কার্ডের স্পষ্ট ছবি দিন।';
     } else if (!numberMatches) {
-      finalMessage =
-          'আপনার লেখা NID নম্বরের সাথে কার্ডের নম্বর মেলেনি। নম্বরটি আবার যাচাই করে স্পষ্ট ছবি দিন।';
+      finalMessage = normEntered.isEmpty
+          ? 'কার্ডের NID নম্বরটি স্পষ্ট পড়া যায়নি। অনুগ্রহ করে আরও পরিষ্কার ছবি দিন অথবা NID নম্বরটি লিখে দিন।'
+          : 'আপনার লেখা NID নম্বরের সাথে কার্ডের নম্বর মেলেনি। নম্বরটি আবার যাচাই করে স্পষ্ট ছবি দিন।';
     } else {
       finalMessage = reasonBn.isNotEmpty
           ? reasonBn
@@ -115,7 +121,10 @@ class GeminiNidVerificationService {
     String? profileDisplayName,
   }) async {
     final normEntered = normalizeDigits(enteredNidNumber);
-    if (normEntered.length != 10 && normEntered.length != 13 && normEntered.length != 17) {
+    if (normEntered.isNotEmpty &&
+        normEntered.length != 10 &&
+        normEntered.length != 13 &&
+        normEntered.length != 17) {
       return const NidVerificationResult(
         isVerified: false,
         isGenuineBdNid: false,
@@ -154,7 +163,7 @@ Inspect the attached image carefully and respond ONLY with a valid JSON object (
 Rules:
 - Set isGenuineBdNid=true ONLY if the photo clearly shows a real Bangladesh National ID card (Smart NID or laminated NID) with official layout ("জাতীয় পরিচয় পত্র" / "National ID Card" / Bangladesh govt crest).
 - Reject random objects, blank screens, selfies without NID, or unreadable blurry images (isGenuineBdNid=false).
-- User entered NID number: $normEntered
+- User entered NID number: ${normEntered.isEmpty ? 'Not provided (extract directly from card)' : normEntered}
 - User profile name: ${profileDisplayName ?? 'Unknown'}
 ''';
 
