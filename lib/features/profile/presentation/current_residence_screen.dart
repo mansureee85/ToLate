@@ -6,6 +6,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
 import '../../../core/services/contact_picker_helper.dart';
 import '../../../core/services/location_auto_fill_service.dart';
+import '../../../core/services/residence_reminder_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
@@ -395,6 +396,7 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
             propertyRepo: context.read<PropertyRepository>(),
             tenancyRepo: context.read<TenancyRepository>(),
           );
+      await ResidenceReminderService.cancelAll();
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(

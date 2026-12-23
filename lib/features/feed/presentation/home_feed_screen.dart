@@ -7,6 +7,8 @@ import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
+import '../../../core/services/residence_reminder_service.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_loading.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
@@ -45,6 +47,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final propRepo = context.read<PropertyRepository>();
     final tenancyRepo = context.read<TenancyRepository>();
     final resRepo = context.read<TenantResidenceRepository>();
+    final settingsPrefs = context.read<SettingsPreferencesService>();
+
+    await ResidenceReminderService.syncResidenceReminders(
+      isLoggedIn: true,
+      hasResidence: resRepo.getResidenceForTenant(user.id) != null,
+      isEnabled: settingsPrefs.notifyResidenceReminder,
+    );
 
     for (final l in propRepo.getListingsForOwner(user.id)) {
       await resRepo.checkAndNotifyMatchesForOwner(

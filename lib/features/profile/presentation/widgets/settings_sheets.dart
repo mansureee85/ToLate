@@ -4,9 +4,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/app_colors.dart';
 import '../../../../app/app_text_styles.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/services/residence_reminder_service.dart';
 import '../../../../core/services/settings_preferences_service.dart';
 import '../../../../data/models/user_model.dart';
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/tenant_residence_repository.dart';
 
 /// 1. Language Selector Sheet
 Future<void> showLanguageSelectorSheet(BuildContext context) {
@@ -76,12 +78,14 @@ Future<void> showLanguageSelectorSheet(BuildContext context) {
 Future<void> showNotificationPreferencesSheet(BuildContext context) {
   return showModalBottomSheet(
     context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (ctx) => Consumer<SettingsPreferencesService>(
       builder: (ctx, prefs, _) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -98,6 +102,29 @@ Future<void> showNotificationPreferencesSheet(BuildContext context) {
                 ],
               ),
               const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.primary,
+                title: Text(ctx.tr('বর্তমান বাসার ঠিকানা রিমাইন্ডার', 'Current Residence Reminder')),
+                subtitle: Text(ctx.tr(
+                  'বাসার ঠিকানা যোগ না করা পর্যন্ত প্রতিদিন ৩ বার রিমাইন্ডার নোটিফিকেশন',
+                  'Daily reminders (3x/day) until you add your current residence address',
+                )),
+                value: prefs.notifyResidenceReminder,
+                onChanged: (v) async {
+                  await prefs.updateNotifications(residenceReminder: v);
+                  if (ctx.mounted) {
+                    final uid = ctx.read<AuthRepository>().currentUser?.id;
+                    final hasRes = uid != null &&
+                        ctx.read<TenantResidenceRepository>().getResidenceForTenant(uid) != null;
+                    await ResidenceReminderService.syncResidenceReminders(
+                      isLoggedIn: uid != null,
+                      hasResidence: hasRes,
+                      isEnabled: v,
+                    );
+                  }
+                },
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeColor: AppColors.primary,
