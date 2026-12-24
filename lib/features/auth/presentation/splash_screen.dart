@@ -6,6 +6,7 @@ import '../../../app/app_colors.dart';
 import '../../../app/app_config.dart';
 import '../../../app/route_names.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/services/user_data_sync_service.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../data/repositories/auth_repository.dart';
 
@@ -80,8 +81,11 @@ class _SplashScreenState extends State<SplashScreen>
     await authRepo.restoreSession();
 
     if (!mounted) return;
+    if (authRepo.isAuthenticated) {
+      unawaited(UserDataSyncService.syncAfterLogin(context));
+    }
 
-    _navTimer = Timer(const Duration(milliseconds: 1550), () {
+    _navTimer = Timer(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
       if (authRepo.isAuthenticated) {
         context.go(RouteNames.home);

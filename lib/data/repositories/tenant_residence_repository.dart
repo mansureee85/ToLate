@@ -31,6 +31,11 @@ class TenantResidenceRepository extends ChangeNotifier {
     return null;
   }
 
+  /// Refreshes all tenant residence records from Cloud Firestore (used after login on another phone).
+  Future<void> refreshFromCloud() async {
+    await _loadPersisted();
+  }
+
   Future<void> _loadPersisted() async {
     try {
       final prefs = await SharedPreferences.getInstance();

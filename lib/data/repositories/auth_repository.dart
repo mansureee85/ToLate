@@ -44,24 +44,91 @@ class AuthRepository extends ChangeNotifier {
     return remain > 0 ? remain : 0;
   }
 
-  /// Restores session on app startup
+  Future<void> _persistUserLocally(UserModel user) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_user_id', user.id);
+    await prefs.setString('auth_provider', user.authProvider ?? 'google');
+    await prefs.setBool('auth_phone_verified', user.isPhoneVerified);
+    await prefs.setBool('auth_nid_verified', user.isNidVerified);
+    await prefs.setStringList('auth_roles', user.roles.map((r) => r.name).toList());
+    if (user.displayName != null) {
+      await prefs.setString('auth_display_name', user.displayName!);
+    }
+    if (user.email != null) {
+      await prefs.setString('auth_email', user.email!);
+    }
+    if (user.phoneNumber != null) {
+      await prefs.setString('auth_phone', user.phoneNumber!);
+    }
+    if (user.nidLast4Digits != null) {
+      await prefs.setString('auth_nid_last4', user.nidLast4Digits!);
+    }
+    if (user.profilePhotoUrl != null) {
+      await prefs.setString('auth_profile_photo', user.profilePhotoUrl!);
+    }
+    if (user.coverPhotoUrl != null) {
+      await prefs.setString('auth_cover_photo', user.coverPhotoUrl!);
+    }
+    if (user.bio != null) {
+      await prefs.setString('auth_bio', user.bio!);
+    }
+  }
+
+  /// Pulls the latest user profile from Cloud Firestore so all devices stay in sync.
+  Future<void> syncProfileFromCloud() async {
+    final uid = _currentUser?.id ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty || !FirebaseService.isConfigured) return;
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore == null) return;
+      final doc = await firestore
+          .collection('users')
+          .doc(uid)
+          .get()
+          .timeout(const Duration(seconds: 10));
+      if (doc.exists && doc.data() != null) {
+        final cloudUser = UserModel.fromJson(doc.data()!);
+        _currentUser = cloudUser;
+        await _persistUserLocally(cloudUser);
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('[AuthRepository] Cloud profile refresh notice: $e');
+    }
+  }
+
+  /// Restores session on app startup (from SharedPreferences + FirebaseAuth + Firestore cloud sync).
   Future<void> restoreSession() async {
     _isLoading = true;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      final userId = prefs.getString('auth_user_id');
+      final userId = prefs.getString('auth_user_id') ??
+          (FirebaseService.isConfigured ? FirebaseAuth.instance.currentUser?.uid : null);
       if (userId != null) {
-        final displayName = prefs.getString('auth_display_name');
-        final email = prefs.getString('auth_email');
-        final phone = prefs.getString('auth_phone');
+        final displayName = prefs.getString('auth_display_name') ??
+            FirebaseAuth.instance.currentUser?.displayName;
+        final email = prefs.getString('auth_email') ??
+            FirebaseAuth.instance.currentUser?.email;
+        final phone = prefs.getString('auth_phone') ??
+            FirebaseAuth.instance.currentUser?.phoneNumber;
         final isVerified = prefs.getBool('auth_phone_verified') ?? false;
         final isNidVerified = prefs.getBool('auth_nid_verified') ?? false;
         final nidLast4 = prefs.getString('auth_nid_last4');
-        final authProvider = prefs.getString('auth_provider') ?? 'phone';
-        final profilePhoto = prefs.getString('auth_profile_photo');
+        final authProvider = prefs.getString('auth_provider') ?? 'google';
+        final profilePhoto = prefs.getString('auth_profile_photo') ??
+            FirebaseAuth.instance.currentUser?.photoURL;
         final coverPhoto = prefs.getString('auth_cover_photo');
         final bio = prefs.getString('auth_bio');
+        final savedRoles = prefs.getStringList('auth_roles');
+        final parsedRoles = (savedRoles != null && savedRoles.isNotEmpty)
+            ? savedRoles
+                .map((r) => UserRole.values.firstWhere(
+                      (e) => e.name == r,
+                      orElse: () => UserRole.tenant,
+                    ))
+                .toList()
+            : const [UserRole.tenant];
         final adminRoleStr = prefs.getString('auth_admin_role');
         final isAuthorizedAdminAccount = userId.startsWith('admin_');
 
@@ -81,7 +148,7 @@ class AuthRepository extends ChangeNotifier {
           profilePhotoUrl: profilePhoto,
           coverPhotoUrl: coverPhoto,
           bio: bio,
-          roles: const [UserRole.tenant],
+          roles: parsedRoles,
           adminRole: (isAuthorizedAdminAccount && adminRoleStr != null)
               ? AdminRole.values.firstWhere(
                   (r) => r.name == adminRoleStr,
@@ -91,9 +158,148 @@ class AuthRepository extends ChangeNotifier {
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
+
+        // Refresh latest profile from Firestore in background so cross-device updates appear immediately
+        if (!isAuthorizedAdminAccount) {
+          unawaited(syncProfileFromCloud());
+        }
       }
     } catch (_) {
       // Clean fallback
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Standard Email & Password Sign Up (creates account in Firebase Auth + Firestore).
+  Future<UserModel> signUpWithEmail({
+    required String displayName,
+    required String email,
+    required String password,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanName = displayName.trim();
+    if (cleanName.length < 2) {
+      throw const ValidationError('অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন।');
+    }
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      throw const ValidationError('সঠিক ইমেইল ঠিকানা দিন।');
+    }
+    if (password.length < 6) {
+      throw const ValidationError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+    }
+
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final auth = FirebaseService.auth ?? FirebaseAuth.instance;
+      final cred = await auth.createUserWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      final fbUser = cred.user!;
+      await fbUser.updateDisplayName(cleanName);
+
+      final user = UserModel(
+        id: fbUser.uid,
+        displayName: cleanName,
+        email: cleanEmail,
+        authProvider: 'email',
+        isPhoneVerified: false,
+        roles: const [UserRole.tenant],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      _currentUser = user;
+      await _persistUserLocally(user);
+
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        try {
+          await firestore
+              .collection('users')
+              .doc(user.id)
+              .set(user.toJson(), SetOptions(merge: true))
+              .timeout(const Duration(seconds: 8));
+        } catch (_) {}
+      }
+
+      notifyListeners();
+      return user;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        throw const AuthError('এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে সাইন ইন করুন।');
+      } else if (e.code == 'weak-password') {
+        throw const AuthError('পাসওয়ার্ডটি দুর্বল। কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
+      } else if (e.code == 'invalid-email') {
+        throw const AuthError('ইমেইল ঠিকানাটি সঠিক নয়।');
+      }
+      throw AuthError(e.message ?? 'সাইন আপ ব্যর্থ হয়েছে।');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Standard Email & Password Sign In (restores full profile from Firestore across devices).
+  Future<UserModel> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail.contains('@') || password.isEmpty) {
+      throw const ValidationError('সঠিক ইমেইল ও পাসওয়ার্ড দিন।');
+    }
+
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final auth = FirebaseService.auth ?? FirebaseAuth.instance;
+      final cred = await auth.signInWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      final fbUser = cred.user!;
+
+      UserModel? user;
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        try {
+          final doc = await firestore
+              .collection('users')
+              .doc(fbUser.uid)
+              .get()
+              .timeout(const Duration(seconds: 10));
+          if (doc.exists && doc.data() != null) {
+            user = UserModel.fromJson(doc.data()!);
+          }
+        } catch (_) {}
+      }
+
+      user ??= UserModel(
+        id: fbUser.uid,
+        displayName: fbUser.displayName ?? cleanEmail.split('@').first,
+        email: cleanEmail,
+        authProvider: 'email',
+        isPhoneVerified: false,
+        roles: const [UserRole.tenant],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      _currentUser = user;
+      await _persistUserLocally(user);
+      notifyListeners();
+      return user;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
+        throw const AuthError('ইমেইল বা পাসওয়ার্ড ভুল। নতুন ইউজার হলে "সাইন আপ" ট্যাবে অ্যাকাউন্ট খুলুন।');
+      } else if (e.code == 'wrong-password') {
+        throw const AuthError('ভুল পাসওয়ার্ড দিয়েছেন। আবার চেষ্টা করুন।');
+      }
+      throw AuthError(e.message ?? 'সাইন ইন ব্যর্থ হয়েছে।');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -385,41 +591,34 @@ class AuthRepository extends ChangeNotifier {
       );
 
       final prefs = await SharedPreferences.getInstance();
-      if (updated.displayName != null) {
-        await prefs.setString('auth_display_name', updated.displayName!);
-      }
-      if (updated.profilePhotoUrl != null) {
-        await prefs.setString('auth_profile_photo', updated.profilePhotoUrl!);
-      } else if (clearProfilePhoto) {
+      await _persistUserLocally(updated);
+      if (clearProfilePhoto) {
         await prefs.remove('auth_profile_photo');
       }
-      if (updated.coverPhotoUrl != null) {
-        await prefs.setString('auth_cover_photo', updated.coverPhotoUrl!);
-      } else if (clearCoverPhoto) {
+      if (clearCoverPhoto) {
         await prefs.remove('auth_cover_photo');
       }
-      if (updated.bio != null) {
-        await prefs.setString('auth_bio', updated.bio!);
-      }
 
-      // Sync updated profile to Firestore (non-blocking)
+      // Sync updated profile to Firestore (keep photos under 350KB so other phones see them too)
       try {
         final firestore = FirebaseService.firestore;
         if (firestore != null && FirebaseService.isConfigured) {
           final json = updated.toJson();
           if (updated.profilePhotoUrl != null &&
-              updated.profilePhotoUrl!.startsWith('data:')) {
+              updated.profilePhotoUrl!.startsWith('data:') &&
+              updated.profilePhotoUrl!.length > 350000) {
             json.remove('profilePhotoUrl');
           }
           if (updated.coverPhotoUrl != null &&
-              updated.coverPhotoUrl!.startsWith('data:')) {
+              updated.coverPhotoUrl!.startsWith('data:') &&
+              updated.coverPhotoUrl!.length > 350000) {
             json.remove('coverPhotoUrl');
           }
           await firestore
               .collection('users')
               .doc(updated.id)
               .set(json, SetOptions(merge: true))
-              .timeout(const Duration(seconds: 4));
+              .timeout(const Duration(seconds: 8));
         }
       } catch (e) {
         debugPrint('[AuthRepository] Firestore profile update sync: $e');
@@ -491,15 +690,17 @@ class AuthRepository extends ChangeNotifier {
       final firestore = FirebaseService.firestore;
       UserModel? user;
 
+      bool foundInCloud = false;
       if (firestore != null && FirebaseService.isConfigured) {
         try {
           final doc = await firestore
               .collection('users')
               .doc(uid)
               .get()
-              .timeout(const Duration(seconds: 3));
+              .timeout(const Duration(seconds: 10));
           if (doc.exists && doc.data() != null) {
             user = UserModel.fromJson(doc.data()!);
+            foundInCloud = true;
           }
         } catch (e) {
           debugPrint('[AuthRepository] Firestore Google user lookup notice: $e');
@@ -520,26 +721,16 @@ class AuthRepository extends ChangeNotifier {
 
       _currentUser = user;
 
-      await prefs.setString('auth_user_id', user.id);
       await prefs.remove('auth_admin_role');
-      if (user.email != null) {
-        await prefs.setString('auth_email', user.email!);
-      }
-      if (user.displayName != null) {
-        await prefs.setString('auth_display_name', user.displayName!);
-      }
-      if (user.profilePhotoUrl != null) {
-        await prefs.setString('auth_profile_photo', user.profilePhotoUrl!);
-      }
-      await prefs.setString('auth_provider', 'google');
+      await _persistUserLocally(user);
 
-      if (firestore != null && FirebaseService.isConfigured) {
+      if (!foundInCloud && firestore != null && FirebaseService.isConfigured) {
         try {
           await firestore
               .collection('users')
               .doc(user.id)
               .set(user.toJson(), SetOptions(merge: true))
-              .timeout(const Duration(seconds: 3));
+              .timeout(const Duration(seconds: 8));
         } catch (e) {
           debugPrint('[AuthRepository] Firestore Google user sync notice: $e');
         }
