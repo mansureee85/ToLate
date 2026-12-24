@@ -7,6 +7,7 @@ class InfographicNode {
   final double amount;
   final Color color;
   final IconData? icon;
+  final List<InfographicNode> subItems;
 
   const InfographicNode({
     required this.label,
@@ -14,6 +15,7 @@ class InfographicNode {
     required this.amount,
     required this.color,
     this.icon,
+    this.subItems = const [],
   });
 }
 
@@ -156,7 +158,7 @@ class ExpenseForkDiagramCard extends StatelessWidget {
   }
 }
 
-/// 2. PowerPoint Radial Hub-and-Spoke Mind-Map — Current Balance -> Accounts
+/// 2. PowerPoint Converging Mind-Map — Accounts -> Arrows INTO Total Balance Hub
 class BalanceRadialMindMapCard extends StatelessWidget {
   final String totalValue;
   final List<InfographicNode> accounts;
@@ -169,11 +171,7 @@ class BalanceRadialMindMapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final half = (accounts.length / 2).ceil();
-    final leftList = accounts.take(half).toList();
-    final rightList = accounts.skip(half).toList();
-    final rowCount = leftList.length > rightList.length ? leftList.length : rightList.length;
-    final diagramHeight = (rowCount * 54.0).clamp(112.0, 240.0);
+    final diagramHeight = (accounts.length * 36.0).clamp(124.0, 280.0);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -200,7 +198,7 @@ class BalanceRadialMindMapCard extends StatelessWidget {
                   children: [
                     Icon(Icons.hub_rounded, color: Colors.white, size: 13),
                     SizedBox(width: 4),
-                    Text('বর্তমান ব্যালেন্স মাইন্ড-ম্যাপ', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold)),
+                    Text('বর্তমান ব্যালেন্স (সব অ্যাকাউন্টের সমন্বয়)', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -210,73 +208,60 @@ class BalanceRadialMindMapCard extends StatelessWidget {
           SizedBox(
             height: diagramHeight,
             width: double.infinity,
-            child: Stack(
-              alignment: Alignment.center,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Curved Mind-Map Spokes
-                Positioned.fill(
+                // Left: Full-width readable Account Pills
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: accounts.map(_accountPill).toList(),
+                  ),
+                ),
+                // Middle: Converging Curved Vector Arrows pointing INTO Total Balance Hub
+                SizedBox(
+                  width: 38,
+                  height: diagramHeight,
                   child: CustomPaint(
-                    painter: RadialMindMapPainter(
-                      leftColors: leftList.map((e) => e.color).toList(),
-                      rightColors: rightList.map((e) => e.color).toList(),
+                    painter: ConvergingMindMapPainter(
+                      colors: accounts.map((a) => a.color).toList(),
                     ),
                   ),
                 ),
-                // Left Column + Center Hub + Right Column
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 33,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: leftList.map((n) => _spokePill(n, alignRight: true)).toList(),
+                // Right: Circular Donut Hub receiving all arrows
+                Container(
+                  width: 96,
+                  height: 96,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    boxShadow: [BoxShadow(color: const Color(0xFF0284C7).withOpacity(0.28), blurRadius: 10, spreadRadius: 1)],
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF0369A1), Color(0xFF0EA5E9)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    // Center Circular Donut Hub
-                    Container(
-                      width: 92,
-                      height: 92,
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                        boxShadow: [BoxShadow(color: const Color(0xFF0284C7).withOpacity(0.28), blurRadius: 10, spreadRadius: 1)],
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF0369A1), Color(0xFF0EA5E9)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 16),
+                        const SizedBox(height: 2),
+                        const Text('মোট ব্যালেন্স', style: TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(totalValue, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 16),
-                            const SizedBox(height: 2),
-                            const Text('মোট ব্যালেন্স', style: TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 1),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(totalValue, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      flex: 33,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: rightList.map((n) => _spokePill(n, alignRight: false)).toList(),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -286,36 +271,33 @@ class BalanceRadialMindMapCard extends StatelessWidget {
     );
   }
 
-  Widget _spokePill(InfographicNode node, {required bool alignRight}) {
+  Widget _accountPill(InfographicNode node) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
         border: Border(
-          left: alignRight ? BorderSide(color: node.color.withOpacity(0.35), width: 1) : BorderSide(color: node.color, width: 3.5),
-          right: alignRight ? BorderSide(color: node.color, width: 3.5) : BorderSide(color: node.color.withOpacity(0.35), width: 1),
+          left: BorderSide(color: node.color, width: 3.5),
+          right: BorderSide(color: node.color.withOpacity(0.45), width: 1),
           top: BorderSide(color: node.color.withOpacity(0.3), width: 1),
           bottom: BorderSide(color: node.color.withOpacity(0.3), width: 1),
         ),
-        boxShadow: [BoxShadow(color: node.color.withOpacity(0.08), blurRadius: 3, offset: const Offset(0, 1.5))],
+        boxShadow: [BoxShadow(color: node.color.withOpacity(0.07), blurRadius: 3, offset: const Offset(0, 1.5))],
       ),
-      child: Column(
-        crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Text(
-            node.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 9.2, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+          Expanded(
+            child: Text(
+              node.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+            ),
           ),
-          const SizedBox(height: 1),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(node.value, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: node.color)),
-          ),
+          const SizedBox(width: 4),
+          Text(node.value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: node.color)),
         ],
       ),
     );
@@ -365,9 +347,7 @@ class IncomeChevronRibbonCard extends StatelessWidget {
                       children: [
                         Icon(Icons.trending_up_rounded, color: Colors.white, size: 18),
                         SizedBox(width: 6),
-                        Flexible(
-                          child: Text('মোট আয় (Income)', overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
-                        ),
+                        Text('মোট আয়', style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -458,38 +438,46 @@ class IncomeChevronRibbonCard extends StatelessWidget {
   }
 }
 
-/// 4. PowerPoint Vertical Spine Flowchart — Total Loan & Debt -> Card / Bank / Personal
+/// 4. PowerPoint Vertical Spine Flowchart — Total Loan & Debt (or Category Breakdown)
 class DebtSpineFlowchartCard extends StatelessWidget {
   final String totalValue;
   final double totalAmount;
   final List<InfographicNode> items;
+  final String headerTitle;
+  final IconData headerIcon;
+  final Color headerStartColor;
+  final Color headerEndColor;
 
   const DebtSpineFlowchartCard({
     super.key,
     required this.totalValue,
     required this.totalAmount,
     required this.items,
+    this.headerTitle = 'মোট লোন ও দেনা',
+    this.headerIcon = Icons.account_balance_rounded,
+    this.headerStartColor = const Color(0xFF3B0764),
+    this.headerEndColor = const Color(0xFF6D28D9),
   });
 
   @override
   Widget build(BuildContext context) {
-    const headerColor = Color(0xFF4C1D95);
+    final headerColor = headerEndColor;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF5FF),
+        color: headerColor.withOpacity(0.04),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFDDD6FE)),
-        boxShadow: [BoxShadow(color: Colors.purple.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 3))],
+        border: Border.all(color: headerColor.withOpacity(0.24)),
+        boxShadow: [BoxShadow(color: headerColor.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 3))],
       ),
       child: Column(
         children: [
-          // Top Dark Purple Banner
+          // Top Header Banner
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF3B0764), Color(0xFF6D28D9)]),
+              gradient: LinearGradient(colors: [headerStartColor, headerEndColor]),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -497,11 +485,11 @@ class DebtSpineFlowchartCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(color: Colors.white.withOpacity(0.18), borderRadius: BorderRadius.circular(8)),
-                  child: const Icon(Icons.account_balance_rounded, color: Colors.white, size: 17),
+                  child: Icon(headerIcon, color: Colors.white, size: 17),
                 ),
                 const SizedBox(width: 9),
-                const Expanded(
-                  child: Text('মোট লোন ও দেনা', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                Expanded(
+                  child: Text(headerTitle, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
                 Text(totalValue, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
               ],
@@ -566,6 +554,56 @@ class DebtSpineFlowchartCard extends StatelessWidget {
                               valueColor: AlwaysStoppedAnimation<Color>(item.color),
                             ),
                           ),
+                          if (item.subItems.isNotEmpty) ...[
+                            const SizedBox(height: 7),
+                            ...item.subItems.asMap().entries.map((subEntry) {
+                              final subIdx = subEntry.key;
+                              final sub = subEntry.value;
+                              return IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    SizedBox(
+                                      width: 22,
+                                      child: CustomPaint(
+                                        painter: VerticalSpinePainter(
+                                          spineColor: item.color,
+                                          arrowColor: sub.color,
+                                          isFirst: subIdx == 0,
+                                          isLast: subIdx == item.subItems.length - 1,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        margin: const EdgeInsets.only(top: 4),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: sub.color.withOpacity(0.05),
+                                          borderRadius: BorderRadius.circular(7),
+                                          border: Border.all(color: sub.color.withOpacity(0.25)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                sub.label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(sub.value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: sub.color)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
                         ],
                       ),
                     ),

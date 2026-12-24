@@ -8,6 +8,7 @@ import '../../domain/usecases/fetch_expense_summary_usecase.dart';
 import '../../domain/usecases/fetch_monthly_expenses_usecase.dart';
 import '../controllers/expense_overview_controller.dart';
 import '../widgets/expense_app_bar.dart';
+import '../../../reports/presentation/widgets/export_report_sheet.dart';
 import '../widgets/month_picker_sheet.dart';
 import '../widgets/month_selector.dart';
 import '../widgets/overview/expense_overview_filter_row.dart';
@@ -155,8 +156,8 @@ class _ExpenseOverviewScreenState extends State<ExpenseOverviewScreen> {
         return Scaffold(
           backgroundColor: const Color(0xFFF8F9FB),
           appBar: ExpenseAppBar(
-            onExportPdf: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Exporting PDF...'))),
-            onExportExcel: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Exporting Excel...'))),
+            onExportPdf: () => ExportReportSheet.show(context, isExcel: false),
+            onExportExcel: () => ExportReportSheet.show(context, isExcel: true),
             onSort: () {},
             onSettings: () {},
           ),

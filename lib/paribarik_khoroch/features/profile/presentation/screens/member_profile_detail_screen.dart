@@ -5,7 +5,9 @@ import '../../../../shared/controllers/finance_provider.dart';
 import '../../domain/member_profile_stats.dart';
 import '../../domain/profile_expense_filter_helper.dart';
 import '../../domain/profile_time_filter.dart';
-import '../../services/member_pdf_generator.dart';
+import '../../../reports/presentation/screens/monthly_report_preview_screen.dart';
+import '../../../reports/services/report_export_filter.dart';
+import '../../../../shared/models/transaction_model.dart';
 import '../widgets/mansur_section_toggle.dart';
 import '../widgets/profile_expense_list_tile.dart';
 import '../widgets/profile_stats_summary_card.dart';
@@ -36,15 +38,20 @@ class _MemberProfileDetailScreenState extends State<MemberProfileDetailScreen> {
     if (picked != null) setState(() { _customRange = picked; _timeFilter = ProfileTimeFilter.custom; });
   }
 
-  void _exportPdf(double total, dynamic expenses) {
+  void _exportPdf(double total, List<TransactionModel> expenses) {
     final title = widget.memberName.toLowerCase().contains('mansur') && _isMansurOfficeSection
-        ? '${widget.memberName} (Office Section)' : widget.memberName;
-    MemberPdfGenerator.printOrShare(
-      memberName: title,
+        ? '${widget.memberName} (Office)'
+        : widget.memberName;
+    final data = FilteredReportData(
       periodLabel: _timeFilter.labelBangla,
-      totalAmount: total,
+      fileTag: title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_'),
       transactions: expenses,
+      totalIncome: 0,
+      totalExpense: total,
+      scope: ReportScope.personWise,
+      titleOverride: '$title — খরচের স্টেটমেন্ট',
     );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => MonthlyReportPreviewScreen(customData: data)));
   }
 
   @override
@@ -85,38 +92,7 @@ class _MemberProfileDetailScreenState extends State<MemberProfileDetailScreen> {
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 16),
                     itemCount: expenses.length,
-                    itemBuilder: (_, idx) {
-                      final tx = expenses[idx];
-                      return ProfileExpenseListTile(
-                        transaction: tx,
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(tx.item?.isNotEmpty == true ? tx.item! : (tx.category ?? 'খরচের বিবরণ')),
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('টাকা: ৳${tx.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 4),
-                                  Text('ক্যাটাগরি: ${tx.category ?? "-"}'),
-                                  Text('পেমেন্ট মাধ্যম: ${tx.paidBy}'),
-                                  Text('তারিখ: ${tx.date.day}/${tx.date.month}/${tx.date.year}'),
-                                  if (tx.note != null && tx.note!.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text('নোট: ${tx.note}'),
-                                  ],
-                                ],
-                              ),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ করুন')),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
+                    itemBuilder: (_, idx) => ProfileExpenseListTile(transaction: expenses[idx], onTap: () {}),
                   ),
           ),
         ],

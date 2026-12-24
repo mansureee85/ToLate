@@ -9,8 +9,8 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../../permissions/presentation/widgets/office_access_guard.dart';
 import '../../services/excel_report_generator.dart';
-import '../../services/pdf_report_generator.dart';
 import '../../services/report_export_filter.dart';
+import '../screens/monthly_report_preview_screen.dart';
 
 class ExportReportSheet extends StatefulWidget {
   final bool isExcel;
@@ -133,9 +133,13 @@ class _ExportReportSheetState extends State<ExportReportSheet> {
     setState(() => _busy = true);
     try {
       if (!widget.isExcel) {
-        final bytes = await PdfReportGenerator.generateMonthlyReport(monthKey: data.periodLabel, totalIncome: data.totalIncome, totalExpense: data.totalExpense, netBalance: data.netBalance, transactions: data.transactions);
-        if (mounted) Navigator.pop(context);
-        await PdfReportGenerator.shareOrPrintPdf(bytes, 'report_${data.fileTag}.pdf');
+        final nav = Navigator.of(context);
+        nav.pop();
+        await nav.push(
+          MaterialPageRoute(
+            builder: (_) => MonthlyReportPreviewScreen(customData: data),
+          ),
+        );
       } else {
         final bytes = ExcelReportGenerator.generateMonthlyWorkbook(monthKey: data.periodLabel, totalIncome: data.totalIncome, totalExpense: data.totalExpense, transactions: data.transactions);
         if (bytes != null) await _saveExcel(bytes, 'report_${data.fileTag}.xlsx');

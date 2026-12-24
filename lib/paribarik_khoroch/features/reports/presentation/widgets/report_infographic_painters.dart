@@ -68,65 +68,60 @@ class SplitForkArrowPainter extends CustomPainter {
       old.leftColor != leftColor || old.rightColor != rightColor;
 }
 
-/// Draws radial mind-map bezier branches from a central hub circle to left and right account cards.
-class RadialMindMapPainter extends CustomPainter {
-  final List<Color> leftColors;
-  final List<Color> rightColors;
+/// Draws converging mind-map bezier arrows from left account cards INTO the right-side Total Balance hub.
+class ConvergingMindMapPainter extends CustomPainter {
+  final List<Color> colors;
 
-  const RadialMindMapPainter({required this.leftColors, required this.rightColors});
+  const ConvergingMindMapPainter({required this.colors});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final leftTargetX = size.width * 0.33;
-    final rightTargetX = size.width * 0.67;
-
-    _paintSide(canvas, size, center, leftTargetX, leftColors, isLeft: true);
-    _paintSide(canvas, size, center, rightTargetX, rightColors, isLeft: false);
-  }
-
-  void _paintSide(
-    Canvas canvas,
-    Size size,
-    Offset center,
-    double targetX,
-    List<Color> colors, {
-    required bool isLeft,
-  }) {
     if (colors.isEmpty) return;
     final count = colors.length;
+    final target = Offset(size.width - 2, size.height / 2);
+
     for (int i = 0; i < count; i++) {
-      final y = size.height * ((i + 0.5) / count);
-      final end = Offset(targetX, y);
+      final startY = size.height * ((i + 0.5) / count);
+      final start = Offset(0, startY);
       final color = colors[i];
 
+      // Spread arrival slightly around hub center so arrowheads stay crisp
+      final spreadOffset = count > 1 ? ((i / (count - 1)) - 0.5) * 26.0 : 0.0;
+      final end = Offset(target.dx, target.dy + spreadOffset);
+
       final paint = Paint()
-        ..color = color.withOpacity(0.85)
-        ..strokeWidth = 2.2
+        ..color = color.withOpacity(0.88)
+        ..strokeWidth = 2.1
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
 
-      final midX = (center.dx + end.dx) / 2;
       final path = Path()
-        ..moveTo(center.dx, center.dy)
-        ..cubicTo(midX, center.dy, midX, end.dy, end.dx, end.dy);
+        ..moveTo(start.dx, start.dy)
+        ..cubicTo(
+          size.width * 0.48,
+          start.dy,
+          size.width * 0.52,
+          end.dy,
+          end.dx - 5,
+          end.dy,
+        );
       canvas.drawPath(path, paint);
 
-      // Arrowhead pointing into the card edge
-      final dir = isLeft ? -1.0 : 1.0;
-      final tipX = end.dx + (dir * 2);
+      // Start dot at account card right edge
+      canvas.drawCircle(start + const Offset(2, 0), 2.8, Paint()..color = color);
+
+      // Arrowhead pointing RIGHT into the Total Balance hub
       final head = Path()
-        ..moveTo(tipX, end.dy)
-        ..lineTo(tipX - dir * 6.5, end.dy - 4.2)
-        ..lineTo(tipX - dir * 6.5, end.dy + 4.2)
+        ..moveTo(end.dx + 1, end.dy)
+        ..lineTo(end.dx - 6.5, end.dy - 3.8)
+        ..lineTo(end.dx - 6.5, end.dy + 3.8)
         ..close();
       canvas.drawPath(head, Paint()..color = color..style = PaintingStyle.fill);
     }
   }
 
   @override
-  bool shouldRepaint(covariant RadialMindMapPainter old) =>
-      old.leftColors.length != leftColors.length || old.rightColors.length != rightColors.length;
+  bool shouldRepaint(covariant ConvergingMindMapPainter old) => old.colors.length != colors.length;
 }
 
 /// PowerPoint Chevron (right-pointing arrow banner) clipper.

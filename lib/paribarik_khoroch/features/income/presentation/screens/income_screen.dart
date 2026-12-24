@@ -53,23 +53,16 @@ class IncomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.pushNamed(context, AppRoutes.addIncome),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add Income'),
-                ),
               ],
             ),
           ),
           const Divider(height: 1),
           Expanded(
             child: incomes.isEmpty
-                ? EmptyStateView(
+                ? const EmptyStateView(
                     icon: Icons.trending_up,
-                    title: 'No Income Entries',
-                    message: 'Record your salary, bonus, or other income for this month.',
-                    buttonLabel: 'Add Income',
-                    onButtonPressed: () => Navigator.pushNamed(context, AppRoutes.addIncome),
+                    title: 'কোনো আয়ের হিসাব নেই',
+                    message: 'নিচের + বাটনে ট্যাপ করে এই মাসের বেতন, বোনাস বা অন্যান্য আয় যুক্ত করুন।',
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.all(12),

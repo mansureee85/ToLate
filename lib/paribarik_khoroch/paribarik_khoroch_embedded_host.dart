@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'app/app.dart';
 import 'app/routes/app_routes.dart';
 import 'core/config/app_config_notifier.dart';
+import 'core/services/dynamic_ai_rules_service.dart';
 import 'data/repositories/finance_repository_impl.dart';
 
 /// Embeds the complete Paribarik Khoroch app directly inside ToLate's
@@ -31,6 +32,9 @@ class _ParibarikKhorochEmbeddedHostState extends State<ParibarikKhorochEmbeddedH
     } catch (_) {}
     try {
       await AppConfigNotifier.instance.init();
+    } catch (_) {}
+    try {
+      await DynamicAiRulesService.instance.init();
     } catch (_) {}
     if (mounted) {
       setState(() => _initialized = true);

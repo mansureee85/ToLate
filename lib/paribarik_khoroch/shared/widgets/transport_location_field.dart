@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../controllers/finance_provider.dart';
 import '../enums/transport_mode.dart';
+import '../models/transport_route_model.dart';
 
 class TransportLocationHelper {
   static const _locPrefix = 'loc:';
@@ -16,9 +17,12 @@ class TransportLocationHelper {
         if (v.isNotEmpty) set.add(v);
       }
     }
-    for (final r in finance.transportRoutes) {
+    for (final r in [...TransportRouteModel.defaultSavedRoutes, ...finance.transportRoutes]) {
       if (r.fromLocation.trim().isNotEmpty) set.add(r.fromLocation.trim());
       if (r.toLocation.trim().isNotEmpty) set.add(r.toLocation.trim());
+      for (final stop in r.intermediateStops) {
+        if (stop.trim().isNotEmpty) set.add(stop.trim());
+      }
     }
     final routeRe = RegExp(r'^(?:[^(]+\()?\s*(.+?)\s*(?:➔|→|->)\s*(.+?)(?:\)|(?:\s*\([^)]+\)))?$');
     for (final tx in finance.getAllTransactions()) {

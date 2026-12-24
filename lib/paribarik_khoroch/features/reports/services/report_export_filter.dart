@@ -11,6 +11,8 @@ class FilteredReportData {
   final List<TransactionModel> transactions;
   final double totalIncome;
   final double totalExpense;
+  final ReportScope scope;
+  final String? titleOverride;
 
   const FilteredReportData({
     required this.periodLabel,
@@ -18,6 +20,8 @@ class FilteredReportData {
     required this.transactions,
     required this.totalIncome,
     required this.totalExpense,
+    this.scope = ReportScope.all,
+    this.titleOverride,
   });
 
   double get netBalance => totalIncome - totalExpense;
@@ -58,6 +62,7 @@ class ReportExportFilter {
       transactions: filtered,
       totalIncome: income,
       totalExpense: expense,
+      scope: scope,
     );
   }
 

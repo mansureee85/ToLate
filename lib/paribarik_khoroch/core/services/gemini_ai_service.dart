@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dynamic_ai_rules_service.dart';
 
 class GeminiAiService {
   static const String defaultApiKey = String.fromEnvironment('GEMINI_API_KEY');
@@ -116,6 +117,7 @@ Extract structured JSON strictly with:
 9. "isReimbursable": true if reimbursable from office, otherwise false.
 10. "isIncome": true if salary, bonus, or income, otherwise false.
 11. "splits": Optional array. If the user mentions 2 or more separate items/snacks/food with individual prices (e.g. ছোলা বুট ৪০ টাকা আর দুধের ছানা ৬০ টাকা), shares for multiple family members, OR payment split across 2+ accounts, ALWAYS return each item separately in "splits" with its own "item", "amount", "category", "forWhom", and "paidBy". Otherwise return [].
+${DynamicAiRulesService.instance.getPromptAddition()}
 
 Return ONLY a valid JSON object without any code fences or markdown:
 {
