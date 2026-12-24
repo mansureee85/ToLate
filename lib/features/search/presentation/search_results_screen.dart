@@ -98,7 +98,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               actionLabel: context.tr('সার্চ ফিল্টার পরিবর্তন করুন', 'Adjust Search Filters'),
               onAction: () => Navigator.of(context).pop(),
               secondaryActionLabel: context.tr('নতুন বিজ্ঞাপন পোস্ট করুন', 'Post a New Listing'),
-              onSecondaryAction: () => context.push(RouteNames.postProperty),
+              onSecondaryAction: () => context.go(RouteNames.postProperty),
             )
           : ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 8),

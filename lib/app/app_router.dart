@@ -100,10 +100,6 @@ class AppRouter {
             builder: (context, state) => const HomeFeedScreen(),
           ),
           GoRoute(
-            path: RouteNames.searchWizard,
-            builder: (context, state) => const SearchWizardScreen(),
-          ),
-          GoRoute(
             path: RouteNames.postProperty,
             builder: (context, state) => const PropertyWizardStartScreen(),
           ),
@@ -127,6 +123,11 @@ class AppRouter {
       ),
 
       // 3. Sub-pages
+      GoRoute(
+        path: RouteNames.searchWizard,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SearchWizardScreen(),
+      ),
       GoRoute(
         path: RouteNames.searchResults,
         parentNavigatorKey: _rootNavigatorKey,

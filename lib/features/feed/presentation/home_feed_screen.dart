@@ -448,7 +448,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                               context.tr('নতুন বিজ্ঞাপন দিন', 'Post New Listing'),
                               style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            onPressed: () => context.push(RouteNames.postProperty),
+                            onPressed: () => context.go(RouteNames.postProperty),
                           ),
                         ),
                       ],

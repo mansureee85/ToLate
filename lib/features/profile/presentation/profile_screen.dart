@@ -463,7 +463,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                            onPressed: () => context.push(RouteNames.adminDashboard),
+                            onPressed: () => context.go(RouteNames.adminDashboard),
                             child: const Text('ড্যাশবোর্ড', style: TextStyle(fontSize: 12)),
                           ),
                         ],
@@ -573,7 +573,7 @@ class ProfileScreen extends StatelessWidget {
                     label: Text(context.tr('নতুন বিজ্ঞাপন', 'New Post'), style: const TextStyle(fontSize: 12)),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      context.push(RouteNames.postProperty);
+                      context.go(RouteNames.postProperty);
                     },
                   ),
                 ],
