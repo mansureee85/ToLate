@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
@@ -197,6 +198,10 @@ class _ChatScreenState extends State<ChatScreen> {
     final otherName = conversation != null && user != null
         ? conversation.otherParticipantName(user.id)
         : context.tr('মেসেজ', 'Messages');
+    final otherUserId = conversation != null && user != null
+        ? conversation.participantUserIds
+            .firstWhere((id) => id != user.id, orElse: () => '')
+        : '';
     final initial = otherName.isNotEmpty ? otherName[0].toUpperCase() : 'U';
 
     return Scaffold(
@@ -205,8 +210,10 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Colors.white,
         elevation: 0.8,
         titleSpacing: 0,
-        title: Row(
-          children: [
+        title: InkWell(
+          onTap: otherUserId.isNotEmpty ? () => context.push('/user/$otherUserId') : null,
+          child: Row(
+            children: [
             Stack(
               children: [
                 CircleAvatar(
@@ -249,8 +256,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   Text(
                     conversation?.isTenantToTenant == true
-                        ? context.tr('সক্রিয় • ভাড়াটিয়া সরাসরি চ্যাট', 'Active • Tenant Direct Chat')
-                        : context.tr('সক্রিয় আছেন • সরাসরি চ্যাট', 'Active now • Direct Chat'),
+                        ? context.tr('সক্রিয় • প্রোফাইল দেখতে ট্যাপ করুন', 'Active • Tap to view profile')
+                        : context.tr('সক্রিয় আছেন • প্রোফাইল দেখুন', 'Active now • View profile'),
                     style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -259,6 +266,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ],
+          ),
         ),
       ),
       body: Column(

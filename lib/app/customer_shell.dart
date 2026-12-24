@@ -5,6 +5,7 @@ import '../core/constants/property_enums.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/widgets/app_logo.dart';
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/community_members_repository.dart';
 import 'app_colors.dart';
 import 'route_names.dart';
 
@@ -43,6 +44,100 @@ class _CustomerShellState extends State<CustomerShell> {
     }
     if (location.startsWith(RouteNames.profile)) return 4;
     return 0;
+  }
+
+  void _showMembersDirectorySheet(BuildContext context) {
+    final currentUid = context.read<AuthRepository>().currentUser?.id;
+    context.read<CommunityMembersRepository>().startListening(currentUid);
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Consumer<CommunityMembersRepository>(
+        builder: (ctx, repo, _) {
+          final members = repo.members.where((m) => m.id != currentUid).toList();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.72,
+            maxChildSize: 0.92,
+            minChildSize: 0.45,
+            builder: (_, scrollCtrl) => Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.people_outline_rounded, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          ctx.tr('সদস্য ও ইউজার ডিরেক্টরি (${members.length})', 'Members Directory (${members.length})'),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: members.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              ctx.tr('নতুন ভাড়াটিয়া ও মালিক যুক্ত হলে এখানে সবার প্রোফাইল দেখতে পারবেন।', 'Other members will appear here as they join ToLate.'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: AppColors.textSecondary),
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          controller: scrollCtrl,
+                          itemCount: members.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1, indent: 68),
+                          itemBuilder: (_, idx) {
+                            final m = members[idx];
+                            final name = (m.displayName ?? 'ব্যবহারকারী').trim();
+                            final roles = m.roles.map((r) => r.labelBn).join(', ');
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: AppColors.primaryLight,
+                                child: Text(
+                                  name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                                ),
+                              ),
+                              title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                              subtitle: Text(roles, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                context.push('/user/${m.id}');
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _showLocalServicesSheet(BuildContext context) {
@@ -120,6 +215,16 @@ class _CustomerShellState extends State<CustomerShell> {
                 onTap: () {
                   Navigator.pop(ctx);
                   context.push(RouteNames.compareProperties);
+                },
+              ),
+              _ServiceMenuTile(
+                icon: Icons.people_outline_rounded,
+                color: const Color(0xFF0D9488),
+                title: ctx.tr('সদস্য ও ইউজার খুঁজুন (Members)', 'Community Members Directory'),
+                subtitle: ctx.tr('অন্য ভাড়াটিয়া ও মালিকদের প্রোফাইল দেখুন ও চ্যাট করুন', 'View other members profiles & chat directly'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showMembersDirectorySheet(context);
                 },
               ),
               _ServiceMenuTile(

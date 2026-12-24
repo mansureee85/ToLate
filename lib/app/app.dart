@@ -8,6 +8,7 @@ import '../core/speech/speech_input_service.dart';
 import '../data/repositories/admin_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/community_hub_repository.dart';
+import '../data/repositories/community_members_repository.dart';
 import '../data/repositories/family_finance_repository.dart';
 import '../data/repositories/interaction_repository.dart';
 import '../data/repositories/location_repository.dart';
@@ -42,6 +43,7 @@ class ToLateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ShiftingServiceRepository()),
         ChangeNotifierProvider(create: (_) => SocialPostRepository()),
         ChangeNotifierProvider(create: (_) => CommunityHubRepository()),
+        ChangeNotifierProvider(create: (_) => CommunityMembersRepository()),
         ChangeNotifierProvider(create: (_) => MessMealRepository()),
         ChangeNotifierProvider(create: (_) => FamilyFinanceRepository()),
         ChangeNotifierProvider(create: (_) => InteractionRepository()),

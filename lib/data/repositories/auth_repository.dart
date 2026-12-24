@@ -10,6 +10,7 @@ import '../../core/services/firebase_service.dart';
 import '../../core/services/google_auth_service.dart';
 import '../../core/validation/phone_validator.dart';
 import '../models/user_model.dart';
+import 'community_members_repository.dart';
 
 /// Authentication and User Session Repository using Firebase Phone Auth.
 class AuthRepository extends ChangeNotifier {
@@ -225,6 +226,7 @@ class AuthRepository extends ChangeNotifier {
               .timeout(const Duration(seconds: 8));
         } catch (_) {}
       }
+      unawaited(CommunityMembersRepository.publishNewMemberEvent(user));
 
       notifyListeners();
       return user;
@@ -734,6 +736,7 @@ class AuthRepository extends ChangeNotifier {
         } catch (e) {
           debugPrint('[AuthRepository] Firestore Google user sync notice: $e');
         }
+        unawaited(CommunityMembersRepository.publishNewMemberEvent(user));
       }
 
       notifyListeners();

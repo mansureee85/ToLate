@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/community_members_repository.dart';
 import '../../data/repositories/interaction_repository.dart';
 import '../../data/repositories/property_repository.dart';
 import '../../data/repositories/tenant_residence_repository.dart';
@@ -18,6 +19,7 @@ class UserDataSyncService {
     final residenceRepo = context.read<TenantResidenceRepository>();
     final interactionRepo = context.read<InteractionRepository>();
     final propertyRepo = context.read<PropertyRepository>();
+    final membersRepo = context.read<CommunityMembersRepository>();
 
     interactionRepo.bindRealtimeUser(uid);
 
@@ -25,6 +27,7 @@ class UserDataSyncService {
       authRepo.syncProfileFromCloud(),
       residenceRepo.refreshFromCloud(),
       propertyRepo.fetchListingsFromCloud(),
+      membersRepo.startListening(uid),
       CloudSyncService.instance.init(),
     ]);
   }

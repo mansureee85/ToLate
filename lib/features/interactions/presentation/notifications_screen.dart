@@ -9,6 +9,7 @@ import '../../../core/services/push_notification_service.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../data/models/tenancy_connection_model.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/community_members_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/tenancy_repository.dart';
 import '../../../data/repositories/tenant_residence_repository.dart';
@@ -24,6 +25,7 @@ class NotificationsScreen extends StatelessWidget {
     final auth = context.watch<AuthRepository>();
     final tenancyRepo = context.watch<TenancyRepository>();
     final propertyRepo = context.watch<PropertyRepository>();
+    final membersRepo = context.watch<CommunityMembersRepository>();
     PushNotificationService? pushService;
     try {
       pushService = context.watch<PushNotificationService>();
@@ -68,8 +70,19 @@ class NotificationsScreen extends StatelessWidget {
         .toList();
 
     final needsVerification = !user.isPhoneVerified || !user.isNidVerified;
+    final newMemberEvents = membersRepo.joinEvents
+        .where((e) => e.userId != user.id)
+        .take(15)
+        .toList();
+
+    if (newMemberEvents.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        membersRepo.markJoinEventsRead();
+      });
+    }
 
     if (!needsVerification &&
+        newMemberEvents.isEmpty &&
         pendingOwnerRequests.isEmpty &&
         availabilityReminders.isEmpty &&
         pushAlerts.isEmpty &&
@@ -287,6 +300,48 @@ class NotificationsScreen extends StatelessWidget {
                 ),
               );
             }),
+            const SizedBox(height: 14),
+          ],
+          if (newMemberEvents.isNotEmpty) ...[
+            Row(
+              children: [
+                const Icon(Icons.group_add_outlined, color: AppColors.primary, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  context.tr(
+                    'নতুন সদস্য যুক্ত হয়েছেন (${newMemberEvents.length})',
+                    'New Members Joined (${newMemberEvents.length})',
+                  ),
+                  style: AppTextStyles.headingSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...newMemberEvents.map((ev) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.primaryLight,
+                      backgroundImage: ev.photoUrl != null ? NetworkImage(ev.photoUrl!) : null,
+                      child: ev.photoUrl == null
+                          ? Text(
+                              ev.displayName.isNotEmpty ? ev.displayName[0].toUpperCase() : 'U',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                            )
+                          : null,
+                    ),
+                    title: Text(
+                      '${ev.displayName} (${ev.roleLabelBn})',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                    ),
+                    subtitle: Text(
+                      context.tr('নতুন সদস্য হিসেবে ToLate-এ যোগ দিয়েছেন • প্রোফাইল দেখতে ট্যাপ করুন', 'Joined ToLate • Tap to view profile'),
+                      style: AppTextStyles.bodySmall,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                    onTap: () => context.push('/user/${ev.userId}'),
+                  ),
+                )),
             const SizedBox(height: 14),
           ],
           if (otherConnections.isNotEmpty) ...[

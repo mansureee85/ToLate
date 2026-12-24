@@ -25,6 +25,7 @@ import '../features/interactions/presentation/viewing_requests_screen.dart';
 import '../features/profile/presentation/current_residence_screen.dart';
 import '../features/profile/presentation/edit_profile_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/profile/presentation/public_user_profile_screen.dart';
 import '../features/profile/presentation/referral_screen.dart';
 import '../features/profile/presentation/settings_privacy_screen.dart';
 import '../features/profile/presentation/verify_phone_screen.dart';
@@ -166,6 +167,13 @@ class AppRouter {
         path: RouteNames.currentResidence,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const CurrentResidenceScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.publicProfile,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => PublicUserProfileScreen(
+          userId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: RouteNames.verifyPhone,

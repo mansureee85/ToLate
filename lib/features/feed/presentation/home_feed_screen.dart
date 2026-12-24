@@ -13,6 +13,7 @@ import '../../../core/widgets/app_loading.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/community_members_repository.dart';
 import '../../../data/repositories/interaction_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import '../../../data/repositories/tenancy_repository.dart';
@@ -164,10 +165,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             (!currentUser.isPhoneVerified || !currentUser.isNidVerified)
         ? 1
         : 0;
+    final membersRepo = context.watch<CommunityMembersRepository>();
+    final unreadJoinCount = currentUser != null
+        ? membersRepo.getUnreadJoinEventCount(currentUser.id)
+        : 0;
     final pendingRequestsCount = currentUser != null
         ? context.watch<TenancyRepository>().pendingOwnerRequestCount(currentUser.id) +
             propertyRepo.getListingsNeedingAvailabilityCheck(currentUser.id).length +
-            verificationPendingCount
+            verificationPendingCount +
+            unreadJoinCount
         : 0;
     final compareCount = propertyRepo.compareListingIds.length;
 
