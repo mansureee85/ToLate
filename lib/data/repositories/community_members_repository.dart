@@ -53,6 +53,7 @@ class CommunityMembersRepository extends ChangeNotifier {
 
   final List<UserModel> _members = [];
   final List<NewMemberJoinEvent> _joinEvents = [];
+  String? _lastSyncError;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _usersSub;
   String? _activeUserId;
@@ -65,6 +66,7 @@ class CommunityMembersRepository extends ChangeNotifier {
 
   List<UserModel> get members => List.unmodifiable(_members);
   List<NewMemberJoinEvent> get joinEvents => List.unmodifiable(_joinEvents);
+  String? get lastSyncError => _lastSyncError;
 
   @override
   void dispose() {
@@ -185,8 +187,12 @@ class CommunityMembersRepository extends ChangeNotifier {
       _members
         ..clear()
         ..addAll(parsed);
+      _lastSyncError = null;
       notifyListeners();
-    } catch (_) {}
+    } catch (e) {
+      _lastSyncError = e.toString();
+      notifyListeners();
+    }
     await startListening(_activeUserId);
   }
 

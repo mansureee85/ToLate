@@ -20,6 +20,7 @@ class AdminDashboardScreen extends StatelessWidget {
     required int totalUsers,
     required int totalListings,
   }) {
+    final syncErr = context.read<CommunityMembersRepository>().lastSyncError;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -27,7 +28,12 @@ class AdminDashboardScreen extends StatelessWidget {
           children: [
             Icon(Icons.cloud_done_rounded, color: AppColors.success),
             SizedBox(width: 8),
-            Text('ডাটাবেজ কানেকশন স্ট্যাটাস'),
+            Expanded(
+              child: Text(
+                'ডাটাবেজ কানেকশন স্ট্যাটাস',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+            ),
           ],
         ),
         content: Column(
@@ -41,6 +47,20 @@ class AdminDashboardScreen extends StatelessWidget {
             Text('• মোট নিবন্ধিত ইউজার: $totalUsers জন'),
             const SizedBox(height: 4),
             Text('• মোট প্রকাশিত বিজ্ঞাপন: $totalListings টি'),
+            if (syncErr != null && syncErr.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'সিঙ্ক বার্তা: $syncErr',
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.error),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
