@@ -349,6 +349,86 @@ class PropertyRepository extends ChangeNotifier {
     return listing;
   }
 
+  /// Updates a listing's title, description, price, phone, or negotiable flag locally & in Firestore.
+  Future<void> updateListing({
+    required String listingId,
+    required String title,
+    required String description,
+    required double price,
+    double? serviceCharge,
+    String? contactPhone,
+    bool? isPriceNegotiable,
+  }) async {
+    final index = _listings.indexWhere((l) => l.id == listingId);
+    if (index == -1) return;
+    final updated = _listings[index].copyWith(
+      title: title.trim(),
+      description: description.trim(),
+      price: price,
+      serviceCharge: serviceCharge,
+      contactPhone: contactPhone,
+      isPriceNegotiable: isPriceNegotiable,
+      updatedAt: DateTime.now(),
+    );
+    _listings[index] = updated;
+    notifyListeners();
+    await _savePersistedListings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore
+            .collection('listings')
+            .doc(listingId)
+            .update({
+              'title': updated.title,
+              'description': updated.description,
+              'price': updated.price,
+              'serviceCharge': updated.serviceCharge,
+              'contactPhone': updated.contactPhone,
+              'isPriceNegotiable': updated.isPriceNegotiable,
+              'updatedAt': updated.updatedAt.toIso8601String(),
+            })
+            .timeout(const Duration(seconds: 4));
+      }
+    } catch (_) {}
+  }
+
+  /// Permanently deletes a listing locally & from Firestore.
+  Future<void> deleteListing(String listingId) async {
+    _listings.removeWhere((l) => l.id == listingId);
+    _favoriteListingIds.remove(listingId);
+    _compareListingIds.remove(listingId);
+    notifyListeners();
+    await _savePersistedListings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore
+            .collection('listings')
+            .doc(listingId)
+            .delete()
+            .timeout(const Duration(seconds: 4));
+      }
+    } catch (_) {}
+  }
+
+  /// Permanently deletes a saved building locally & from Firestore.
+  Future<void> deleteBuilding(String buildingId) async {
+    _buildings.removeWhere((b) => b.id == buildingId);
+    notifyListeners();
+    await _savePersistedBuildings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore
+            .collection('buildings')
+            .doc(buildingId)
+            .delete()
+            .timeout(const Duration(seconds: 4));
+      }
+    } catch (_) {}
+  }
+
   /// Increments the real view count when a user opens a property listing.
   Future<void> incrementViewCount(String listingId) async {
     final index = _listings.indexWhere((l) => l.id == listingId);

@@ -78,14 +78,19 @@ class _QuickRentFromBuildingSheetState
     }
     final u = widget.preselectedUnit;
     if (u != null) {
-      _floorNumber = u.floorNumber;
+      _floorNumber = u.floorNumber.clamp(0, widget.building.totalFloors);
       _unitLabelCtrl.text = u.unitLabel;
-      _bedrooms = u.bedrooms > 0 ? u.bedrooms : 2;
-      _bathrooms = u.bathrooms > 0 ? u.bathrooms : 1;
-      _balconies = u.balconies;
+      _bedrooms = (u.bedrooms > 0 ? u.bedrooms : 2).clamp(1, 6);
+      _bathrooms = (u.bathrooms > 0 ? u.bathrooms : 1).clamp(1, 5);
+      _balconies = u.balconies.clamp(0, 5);
       if (u.seatCount != null && u.seatCount! > 0) {
-        _availableSeats = u.seatCount!;
-        _messRoomType = '${u.seatCount} সিটের রুম';
+        _availableSeats = u.seatCount!.clamp(1, 6);
+        _messRoomType = switch (u.seatCount!) {
+          1 => 'সিঙ্গেল রুম (১ জন)',
+          2 => '২ সিটের রুম',
+          3 => '৩ সিটের রুম',
+          _ => '৪+ সিটের রুম',
+        };
       }
       if (u.defaultRent != null && u.defaultRent! > 0) {
         _priceCtrl.text = u.defaultRent!.toInt().toString();
@@ -403,7 +408,7 @@ class _QuickRentFromBuildingSheetState
                         isExpanded: true,
                         value: _bedrooms,
                         decoration: AppLabeledField.decoration(),
-                        items: [1, 2, 3, 4, 5]
+                        items: [1, 2, 3, 4, 5, 6]
                             .map((e) => DropdownMenuItem(
                                   value: e,
                                   child: Text(isEn ? '$e Bed' : '$e বেড'),
@@ -421,7 +426,7 @@ class _QuickRentFromBuildingSheetState
                         isExpanded: true,
                         value: _bathrooms,
                         decoration: AppLabeledField.decoration(),
-                        items: [1, 2, 3, 4]
+                        items: [1, 2, 3, 4, 5]
                             .map((e) => DropdownMenuItem(
                                   value: e,
                                   child: Text(isEn ? '$e Bath' : '$e বাথ'),

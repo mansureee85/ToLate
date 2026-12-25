@@ -8,6 +8,7 @@ import '../../../app/route_names.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/error_mapper.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/user_data_sync_service.dart';
 import '../../../core/validation/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -59,8 +60,16 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     final authRepo = context.read<AuthRepository>();
 
     try {
-      await authRepo.verifyOtp(code);
-      if (mounted) {
+      final user = await authRepo.verifyOtp(code);
+      if (!mounted) return;
+      await UserDataSyncService.syncAfterLogin(context);
+      if (!mounted) return;
+      if (user.displayName != null &&
+          user.displayName!.trim().isNotEmpty &&
+          user.displayName != 'ইউজার' &&
+          user.roles.isNotEmpty) {
+        context.go(RouteNames.home);
+      } else {
         context.go(RouteNames.roleSelection);
       }
     } catch (e) {

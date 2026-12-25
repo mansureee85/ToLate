@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/contact_picker_helper.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 
 /// 1-Click Bangladesh House Rent Agreement Generator
@@ -138,6 +142,50 @@ class _RentAgreementScreenState extends State<RentAgreementScreen> {
     super.dispose();
   }
 
+  Future<void> _exportPdf(String agreementText, {required bool isEnglish}) async {
+    try {
+      pw.Font? bengaliFont;
+      if (!isEnglish) {
+        try {
+          bengaliFont = await PdfGoogleFonts.notoSansBengaliRegular();
+        } catch (_) {}
+      }
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+          build: (_) => [
+            pw.Text(
+              agreementText,
+              style: pw.TextStyle(
+                font: bengaliFont,
+                fontSize: 11.5,
+                lineSpacing: 4,
+              ),
+            ),
+          ],
+        ),
+      );
+      await Printing.layoutPdf(
+        name: 'ToLate_Rent_Agreement.pdf',
+        onLayout: (_) async => doc.save(),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.trRead(
+              'PDF তৈরি করতে সমস্যা হয়েছে: $e',
+              'Could not generate PDF: $e',
+            )),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEn = context.isEnglish;
@@ -205,7 +253,14 @@ class _RentAgreementScreenState extends State<RentAgreementScreen> {
               controller: _landlordPhoneCtrl,
               keyboardType: TextInputType.phone,
               onChanged: (_) => setState(() {}),
-              decoration: AppLabeledField.decoration(hint: '017XXXXXXXX'),
+              decoration: AppLabeledField.decoration(
+                hint: '017XXXXXXXX',
+                suffixIcon: ContactPickerHelper.buildPickerButton(
+                  context: context,
+                  phoneController: _landlordPhoneCtrl,
+                  nameController: _landlordNameCtrl,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -227,7 +282,14 @@ class _RentAgreementScreenState extends State<RentAgreementScreen> {
                     controller: _tenantPhoneCtrl,
                     keyboardType: TextInputType.phone,
                     onChanged: (_) => setState(() {}),
-                    decoration: AppLabeledField.decoration(hint: '018XXXXXXXX'),
+                    decoration: AppLabeledField.decoration(
+                      hint: '018XXXXXXXX',
+                      suffixIcon: ContactPickerHelper.buildPickerButton(
+                        context: context,
+                        phoneController: _tenantPhoneCtrl,
+                        nameController: _tenantNameCtrl,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -374,6 +436,15 @@ class _RentAgreementScreenState extends State<RentAgreementScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.picture_as_pdf_rounded, size: 19, color: AppColors.primary),
+              label: Text(context.tr('PDF প্রিন্ট / ডাউনলোড করুন', 'Print / Export PDF')),
+              onPressed: () => _exportPdf(agreementText, isEnglish: isEn),
+            ),
           ),
           const SizedBox(height: 24),
         ],

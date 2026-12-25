@@ -102,11 +102,12 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
     _ownerPhoneCtrl.text = existing.ownerPhone ?? '';
     _mapsLinkCtrl.text = existing.googleMapsUrl ?? '';
     _buildingType = existing.buildingType;
-    _totalBuildingFloors = existing.totalBuildingFloors;
-    _floorNumber = existing.floorNumber;
-    _bedrooms = existing.bedrooms;
-    _bathrooms = existing.bathrooms;
-    _balconies = existing.balconies;
+    _totalBuildingFloors = existing.totalBuildingFloors?.clamp(1, 25);
+    final maxFloorIdx = (_totalBuildingFloors ?? 25) - 1;
+    _floorNumber = existing.floorNumber?.clamp(0, maxFloorIdx);
+    _bedrooms = existing.bedrooms?.clamp(1, 8);
+    _bathrooms = existing.bathrooms?.clamp(1, 6);
+    _balconies = existing.balconies?.clamp(0, 5);
     _rentCtrl.text = existing.monthlyRent != null ? existing.monthlyRent!.toStringAsFixed(0) : '';
     _serviceChargeCtrl.text = existing.serviceCharge != null ? existing.serviceCharge!.toStringAsFixed(0) : '';
     _selectedAmenities
@@ -305,11 +306,16 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
         if (parsed.detailedAddress.isNotEmpty) _detailAddrCtrl.text = parsed.detailedAddress;
         if (parsed.ownerName.isNotEmpty) _ownerNameCtrl.text = parsed.ownerName;
         if (parsed.ownerPhone.isNotEmpty) _ownerPhoneCtrl.text = parsed.ownerPhone;
-        if (parsed.totalBuildingFloors != null) _totalBuildingFloors = parsed.totalBuildingFloors;
-        if (parsed.floorNumber != null) _floorNumber = parsed.floorNumber;
-        if (parsed.bedrooms != null) _bedrooms = parsed.bedrooms;
-        if (parsed.bathrooms != null) _bathrooms = parsed.bathrooms;
-        if (parsed.balconies != null) _balconies = parsed.balconies;
+        if (parsed.totalBuildingFloors != null) {
+          _totalBuildingFloors = parsed.totalBuildingFloors!.clamp(1, 25);
+        }
+        if (parsed.floorNumber != null) {
+          final maxFloorIdx = (_totalBuildingFloors ?? 25) - 1;
+          _floorNumber = parsed.floorNumber!.clamp(0, maxFloorIdx);
+        }
+        if (parsed.bedrooms != null) _bedrooms = parsed.bedrooms!.clamp(1, 8);
+        if (parsed.bathrooms != null) _bathrooms = parsed.bathrooms!.clamp(1, 6);
+        if (parsed.balconies != null) _balconies = parsed.balconies!.clamp(0, 5);
         if (parsed.monthlyRent != null) _rentCtrl.text = parsed.monthlyRent!.toStringAsFixed(0);
         if (parsed.serviceCharge != null) _serviceChargeCtrl.text = parsed.serviceCharge!.toStringAsFixed(0);
         _matchLocationDropdowns(

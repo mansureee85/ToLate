@@ -92,7 +92,37 @@ class _MemberProfileDetailScreenState extends State<MemberProfileDetailScreen> {
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 16),
                     itemCount: expenses.length,
-                    itemBuilder: (_, idx) => ProfileExpenseListTile(transaction: expenses[idx], onTap: () {}),
+                    itemBuilder: (_, idx) {
+                      final tx = expenses[idx];
+                      return ProfileExpenseListTile(
+                        transaction: tx,
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder: (dCtx) => AlertDialog(
+                              title: Text(tx.item ?? tx.category ?? 'লেনদেন বিবরণ'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('পরিমাণ: ৳${tx.amount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 6),
+                                  Text('ক্যাটাগরি: ${tx.category ?? '-'}'),
+                                  Text('মাধ্যম: ${tx.paidBy}'),
+                                  if ((tx.note ?? '').trim().isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text('নোট: ${tx.note}'),
+                                  ],
+                                ],
+                              ),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('বন্ধ করুন')),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
           ),
         ],

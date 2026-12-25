@@ -53,6 +53,267 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     });
   }
 
+  void _openFullScreenGallery(List<String> photos, int initialIndex) {
+    final pageCtrl = PageController(initialPage: initialIndex);
+    int activeIndex = initialIndex;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.94),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Dialog.fullscreen(
+          backgroundColor: Colors.black,
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: pageCtrl,
+                itemCount: photos.length,
+                onPageChanged: (i) => setModalState(() => activeIndex = i),
+                itemBuilder: (_, i) {
+                  final imgProvider = AppImageHelper.provider(photos[i]);
+                  if (imgProvider == null) return const SizedBox.shrink();
+                  return InteractiveViewer(
+                    minScale: 1.0,
+                    maxScale: 4.0,
+                    child: Center(
+                      child: Image(
+                        image: imgProvider,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white54,
+                          size: 48,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: SafeArea(
+                  child: IconButton(
+                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ),
+              ),
+              if (photos.length > 1)
+                Positioned(
+                  bottom: 24,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        '${activeIndex + 1} / ${photos.length}',
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startDirectChatWithOwner(PropertyListingModel listing) async {
+    final authRepo = context.read<AuthRepository>();
+    if (!authRepo.isAuthenticated) {
+      context.push(RouteNames.loginPhone);
+      return;
+    }
+    final user = authRepo.currentUser!;
+    if (user.id == listing.ownerUserId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.trRead(
+            'এটি আপনার নিজের বিজ্ঞাপন।',
+            'This is your own listing.',
+          )),
+        ),
+      );
+      return;
+    }
+    try {
+      final conv = await context.read<InteractionRepository>().startOrGetDirectConversation(
+            currentUserId: user.id,
+            currentUserName: user.displayName ?? context.trRead('ব্যবহারকারী', 'User'),
+            otherUserId: listing.ownerUserId,
+            otherUserName: (listing.ownerDisplayName?.trim().isNotEmpty == true)
+                ? listing.ownerDisplayName!.trim()
+                : context.trRead('বাড়ির মালিক', 'Property Owner'),
+            listingId: listing.id,
+            listingTitle: listing.title,
+            isTenantToTenant: false,
+          );
+      if (mounted) {
+        context.push('/chat/${conv.id}');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  void _openEditListingDialog(PropertyListingModel listing) {
+    final titleCtrl = TextEditingController(text: listing.title);
+    final priceCtrl = TextEditingController(text: listing.price.toStringAsFixed(0));
+    final descCtrl = TextEditingController(text: listing.description);
+    final phoneCtrl = TextEditingController(text: listing.contactPhone ?? '');
+    bool isNegotiable = listing.isPriceNegotiable;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(ctx.tr('বিজ্ঞাপন এডিট করুন', 'Edit Listing')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: InputDecoration(
+                    labelText: ctx.tr('শিরোনাম', 'Title'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: ctx.tr('ভাড়া / মূল্য (৳)', 'Rent / Price (৳)'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: ctx.tr('যোগাযোগের নম্বর', 'Contact Phone'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: ctx.tr('বিস্তারিত বিবরণ', 'Description'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: isNegotiable,
+                  onChanged: (v) => setDialogState(() => isNegotiable = v ?? false),
+                  title: Text(ctx.tr('আলোচনা সাপেক্ষ', 'Negotiable')),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.tr('বাতিল', 'Cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final parsedPrice = double.tryParse(priceCtrl.text.trim());
+                if (titleCtrl.text.trim().isEmpty || parsedPrice == null || parsedPrice <= 0) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text(ctx.trRead(
+                        'সঠিক শিরোনাম ও মূল্য লিখুন।',
+                        'Please enter a valid title and price.',
+                      )),
+                    ),
+                  );
+                  return;
+                }
+                await context.read<PropertyRepository>().updateListing(
+                      listingId: listing.id,
+                      title: titleCtrl.text.trim(),
+                      price: parsedPrice,
+                      description: descCtrl.text.trim(),
+                      contactPhone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+                      isPriceNegotiable: isNegotiable,
+                    );
+                if (mounted) {
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(context.trRead(
+                        'বিজ্ঞাপন সফলভাবে আপডেট হয়েছে!',
+                        'Listing updated successfully!',
+                      )),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              },
+              child: Text(ctx.tr('সংরক্ষণ করুন', 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteListing(PropertyListingModel listing) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('বিজ্ঞাপন মুছে ফেলবেন?', 'Delete Listing?')),
+        content: Text(
+          ctx.tr(
+            '"${listing.title}" বিজ্ঞাপনটি স্থায়ীভাবে মুছে ফেলা হবে।',
+            '"${listing.title}" will be permanently deleted.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('মুছে ফেলুন', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await context.read<PropertyRepository>().deleteListing(listing.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.trRead(
+              'বিজ্ঞাপনটি মুছে ফেলা হয়েছে।',
+              'Listing deleted.',
+            )),
+          ),
+        );
+        context.pop();
+      }
+    }
+  }
+
   void _openInquiryDialog(PropertyListingModel listing) {
     final authRepo = context.read<AuthRepository>();
     if (!authRepo.isAuthenticated) {
@@ -363,11 +624,14 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                       itemBuilder: (ctx, i) {
                         final imgProvider = AppImageHelper.provider(photos[i]);
                         if (imgProvider == null) return const SizedBox.shrink();
-                        return Image(
-                          image: imgProvider,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        return GestureDetector(
+                          onTap: () => _openFullScreenGallery(photos, i),
+                          child: Image(
+                            image: imgProvider,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          ),
                         );
                       },
                     ),
@@ -397,80 +661,91 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Facebook-style Post Author Row
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: AppColors.primaryLight,
-                        backgroundImage: ownerAvatarProvider,
-                        child: ownerAvatarProvider == null
-                            ? Text(
-                                ownerInitial,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
-                                  fontSize: 16,
-                                ),
-                              )
-                            : null,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ownerName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14.5,
-                              ),
-                            ),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 2,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                  // Facebook-style Post Author Row (tappable to view public profile)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      if (listing.ownerUserId.isNotEmpty) {
+                        context.push('/user/${listing.ownerUserId}');
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.primaryLight,
+                            backgroundImage: ownerAvatarProvider,
+                            child: ownerAvatarProvider == null
+                                ? Text(
+                                    ownerInitial,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                      fontSize: 16,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  context.tr(
-                                    'প্রকাশিত: ${listing.createdAt.day}/${listing.createdAt.month}/${listing.createdAt.year}',
-                                    'Posted: ${listing.createdAt.day}/${listing.createdAt.month}/${listing.createdAt.year}',
+                                  ownerName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
                                   ),
-                                  style: AppTextStyles.bodySmall,
                                 ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 2,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    const Icon(Icons.visibility_outlined, size: 13, color: AppColors.textMuted),
-                                    const SizedBox(width: 3),
                                     Text(
-                                      '${listing.viewCount}',
-                                      style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                                      context.tr(
+                                        'প্রকাশিত: ${listing.createdAt.day}/${listing.createdAt.month}/${listing.createdAt.year}',
+                                        'Posted: ${listing.createdAt.day}/${listing.createdAt.month}/${listing.createdAt.year}',
+                                      ),
+                                      style: AppTextStyles.bodySmall,
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.visibility_outlined, size: 13, color: AppColors.textMuted),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          '${listing.viewCount}',
+                                          style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          listing.propertyIntent.displayName(isEn),
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
                           ),
-                        ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              listing.propertyIntent.displayName(isEn),
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -610,6 +885,11 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                           }
                         },
                       ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.forum_outlined, size: 17, color: AppColors.primary),
+                        label: Text(context.tr('সরাসরি চ্যাট', 'Direct Chat')),
+                        onPressed: () => _startDirectChatWithOwner(listing),
+                      ),
                       if (listing.contactPhone != null &&
                           listing.contactPhone!.trim().isNotEmpty) ...[
                         ElevatedButton.icon(
@@ -717,6 +997,20 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                label: Text(context.tr('এডিট করুন', 'Edit')),
+                                onPressed: () => _openEditListingDialog(listing),
+                              ),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side: const BorderSide(color: AppColors.error),
+                                ),
+                                icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                label: Text(context.tr('মুছে ফেলুন', 'Delete')),
+                                onPressed: () => _confirmDeleteListing(listing),
+                              ),
                               OutlinedButton.icon(
                                 icon: Icon(
                                   listing.isOccupiedOrSold

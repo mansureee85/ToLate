@@ -80,9 +80,19 @@ class AdminLocationManagerScreen extends StatelessWidget {
                           ),
                           ElevatedButton(
                             onPressed: () {
+                              final targetLower = prop.upazilaThana.trim().toLowerCase();
+                              String matchedUpazilaId =
+                                  'thana_${targetLower.replaceAll(RegExp(r'\s+'), '_')}';
+                              for (final u in locationRepo.upazilas) {
+                                if (u.nameBn.trim().toLowerCase() == targetLower ||
+                                    u.nameEn.trim().toLowerCase() == targetLower) {
+                                  matchedUpazilaId = u.id;
+                                  break;
+                                }
+                              }
                               locationRepo.adminApproveProposedArea(
                                 proposalId: prop.id,
-                                upazilaThanaId: 'thana_dhanmondi',
+                                upazilaThanaId: matchedUpazilaId,
                                 approvedNameBn: prop.typedName,
                                 approvedNameEn: prop.normalizedName,
                               );

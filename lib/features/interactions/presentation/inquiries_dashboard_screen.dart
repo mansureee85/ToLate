@@ -1,13 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../data/models/interaction_models.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/interaction_repository.dart';
 
 class InquiriesDashboardScreen extends StatelessWidget {
   const InquiriesDashboardScreen({super.key});
+
+  Future<void> _openDirectChat(
+    BuildContext context,
+    InquiryModel inq,
+  ) async {
+    final auth = context.read<AuthRepository>();
+    final user = auth.currentUser;
+    if (user == null) return;
+
+    final isSender = inq.senderUserId == user.id;
+    final otherUserId = isSender ? inq.recipientOwnerUserId : inq.senderUserId;
+    final otherUserName = isSender ? 'বাড়ির মালিক' : inq.senderName;
+
+    if (otherUserId == user.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('এটি আপনার নিজের পাঠানো অনুসন্ধান বার্তা।')),
+      );
+      return;
+    }
+
+    try {
+      final conv = await context.read<InteractionRepository>().startOrGetDirectConversation(
+            currentUserId: user.id,
+            currentUserName: user.displayName ?? 'ব্যবহারকারী',
+            otherUserId: otherUserId,
+            otherUserName: otherUserName,
+            listingId: inq.listingId,
+            listingTitle: inq.listingTitle,
+            isTenantToTenant: false,
+          );
+      if (context.mounted) {
+        context.push('/chat/${conv.id}');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +73,9 @@ class InquiriesDashboardScreen extends StatelessWidget {
               itemBuilder: (context, index) {
                 final inq = inquiries[index];
                 return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
+                    onTap: () => _openDirectChat(context, inq),
                     leading: const CircleAvatar(
                       backgroundColor: AppColors.primaryLight,
                       child: Icon(Icons.person, color: AppColors.primary),
@@ -41,10 +86,26 @@ class InquiriesDashboardScreen extends StatelessWidget {
                       children: [
                         const SizedBox(height: 4),
                         Text('${inq.senderName}: "${inq.messageText}"'),
-                        const SizedBox(height: 4),
-                        Text(
-                          'তারিখ: ${inq.createdAt.day}/${inq.createdAt.month}/${inq.createdAt.year}',
-                          style: AppTextStyles.bodySmall,
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'তারিখ: ${inq.createdAt.day}/${inq.createdAt.month}/${inq.createdAt.year}',
+                                style: AppTextStyles.bodySmall,
+                              ),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.chat_rounded, size: 16),
+                              label: const Text('চ্যাট খুলুন', style: TextStyle(fontSize: 12)),
+                              onPressed: () => _openDirectChat(context, inq),
+                            ),
+                          ],
                         ),
                       ],
                     ),

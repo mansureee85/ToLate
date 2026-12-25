@@ -200,6 +200,66 @@ class MessMealManagerScreen extends StatelessWidget {
     );
   }
 
+  void _confirmResetMonth(BuildContext context, MessMealRepository repo) {
+    final now = DateTime.now();
+    final monthCtrl = TextEditingController(text: '${now.month}/${now.year}');
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('নতুন মাস শুরু করবেন?', 'Start New Month?')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ctx.tr(
+                'বর্ডারদের তালিকা ঠিক থাকবে, তবে চলতি মাসের সব মিল, বাজার ও জমা রিসেট হয়ে ০ হবে।',
+                'Boarders will be kept, while all meals, bazar & deposits for the current month will be reset to 0.',
+              ),
+              style: AppTextStyles.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            AppLabeledField(
+              label: ctx.tr('নতুন মাসের নাম', 'New Month Label'),
+              child: TextField(
+                controller: monthCtrl,
+                decoration: AppLabeledField.decoration(hint: '${now.month}/${now.year}'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('বাতিল', 'Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              await repo.resetMonth(newMonthLabel: monthCtrl.text);
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.trRead(
+                      'নতুন মাসের হিসাব শুরু হয়েছে!',
+                      'New month cycle started!',
+                    )),
+                    backgroundColor: AppColors.success,
+                  ),
+                );
+              }
+            },
+            child: Text(ctx.tr('রিসেট করুন', 'Reset Month')),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEn = context.isEnglish;
@@ -211,6 +271,11 @@ class MessMealManagerScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(context.tr('মেস মিল ম্যানেজার', 'Mess Meal Manager')),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.restart_alt_rounded),
+              tooltip: context.tr('নতুন মাস শুরু / রিসেট', 'Start New Month'),
+              onPressed: () => _confirmResetMonth(context, repo),
+            ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: context.tr('হিসাব শেয়ার করুন', 'Share Monthly Sheet'),
@@ -359,6 +424,20 @@ class MessMealManagerScreen extends StatelessWidget {
                               spacing: 6,
                               runSpacing: 6,
                               children: [
+                                if (s.totalMeals > 0) ...[
+                                  ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: Colors.red.shade50,
+                                    label: Text('-0.5', style: TextStyle(color: Colors.red.shade700)),
+                                    onPressed: () => repo.addMealEntry(boarderId: s.boarder.id, mealCount: -0.5),
+                                  ),
+                                  ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: Colors.red.shade50,
+                                    label: Text('-1', style: TextStyle(color: Colors.red.shade700)),
+                                    onPressed: () => repo.addMealEntry(boarderId: s.boarder.id, mealCount: -1.0),
+                                  ),
+                                ],
                                 ActionChip(
                                   visualDensity: VisualDensity.compact,
                                   label: const Text('+0.5'),
@@ -418,6 +497,11 @@ class MessMealManagerScreen extends StatelessWidget {
                           title: Text('${b.buyerName} — ৳${b.amount.toStringAsFixed(0)}',
                               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                           subtitle: Text('${b.itemsNote} • ${b.date.day}/${b.date.month}', style: AppTextStyles.bodySmall),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+                            tooltip: context.tr('মুছে ফেলুন', 'Delete'),
+                            onPressed: () => repo.removeBazarEntry(b.id),
+                          ),
                         ),
                       )),
               ],
@@ -435,8 +519,7 @@ class MessMealManagerScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 ...repo.boarders.map((b) => Card(
                       margin: const EdgeInsets.only(bottom: 8),
-                      child: SwitchListTile(
-                        activeColor: AppColors.primary,
+                      child: ListTile(
                         title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(
                           context.tr(
@@ -445,8 +528,51 @@ class MessMealManagerScreen extends StatelessWidget {
                           ),
                           style: AppTextStyles.bodySmall,
                         ),
-                        value: b.nextDayMealOn,
-                        onChanged: (_) => repo.toggleNextDayMeal(b.id),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch(
+                              activeThumbColor: AppColors.primary,
+                              value: b.nextDayMealOn,
+                              onChanged: (_) => repo.toggleNextDayMeal(b.id),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+                              tooltip: context.tr('বর্ডার মুছুন', 'Remove Boarder'),
+                              onPressed: () async {
+                                final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(ctx.tr('বর্ডার মুছে ফেলবেন?', 'Remove Boarder?')),
+                                    content: Text(
+                                      ctx.tr(
+                                        '"${b.name}" এবং তার মিল/জমার হিসাব মুছে ফেলা হবে।',
+                                        'Remove "${b.name}" and their meal/deposit records?',
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx, false),
+                                        child: Text(ctx.tr('বাতিল', 'Cancel')),
+                                      ),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.error,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: Text(ctx.tr('মুছে ফেলুন', 'Remove')),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (ok == true) {
+                                  await repo.removeBoarder(b.id);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                     )),
               ],

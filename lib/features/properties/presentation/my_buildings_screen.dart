@@ -83,6 +83,51 @@ class MyBuildingsScreen extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            IconButton(
+                              tooltip: context.tr('ভবন মুছে ফেলুন', 'Delete Building'),
+                              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                              onPressed: () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(ctx.tr('ভবন মুছে ফেলবেন?', 'Delete Building?')),
+                                    content: Text(
+                                      ctx.tr(
+                                        '"${b.buildingName ?? 'আবাসিক ভবন'}" ভবনটি আপনার তালিকা থেকে মুছে ফেলা হবে।',
+                                        'Remove "${b.buildingName ?? 'Building'}" from your saved buildings?',
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx, false),
+                                        child: Text(ctx.tr('বাতিল', 'Cancel')),
+                                      ),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.error,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: Text(ctx.tr('মুছে ফেলুন', 'Delete')),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirmed == true && context.mounted) {
+                                  await context.read<PropertyRepository>().deleteBuilding(b.id);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(context.trRead(
+                                          'ভবনটি সফলভাবে মুছে ফেলা হয়েছে।',
+                                          'Building deleted.',
+                                        )),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
                           ],
                         ),
                         const SizedBox(height: 8),

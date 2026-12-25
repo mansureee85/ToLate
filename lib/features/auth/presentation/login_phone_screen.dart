@@ -156,6 +156,60 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     }
   }
 
+  Future<void> _showForgotPasswordDialog() async {
+    final resetCtrl = TextEditingController(text: _emailController.text.trim());
+    await showDialog(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: Text(context.tr('পাসওয়ার্ড রিসেট', 'Reset Password')),
+        content: TextField(
+          controller: resetCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(
+            labelText: context.tr('আপনার ইমেইল ঠিকানা', 'Your Email Address'),
+            hintText: 'example@gmail.com',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: Text(context.tr('বাতিল', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await context.read<AuthRepository>().sendPasswordResetEmail(resetCtrl.text);
+                if (dCtx.mounted) Navigator.pop(dCtx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(context.trRead(
+                        'আপনার ইমেইলে পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইনবক্স চেক করুন।',
+                        'Password reset link sent to your email. Check your inbox.',
+                      )),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(ErrorMapper.mapToMessage(e)),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
+              }
+            },
+            child: Text(context.tr('লিংক পাঠান', 'Send Link')),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toggleSignUpMode() {
     setState(() {
       _isSignUpMode = !_isSignUpMode;
@@ -327,6 +381,21 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 onChanged: (val) => setState(() => _termsAccepted = val ?? false),
                               ),
                               const SizedBox(height: 8),
+                            ] else ...[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _showForgotPasswordDialog,
+                                  child: Text(
+                                    context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot Password?'),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                             AppButton(
                               label: context.tr('ওটিপি (OTP) কোড পাঠান', 'Send OTP Code'),
@@ -390,6 +459,21 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 onChanged: (val) => setState(() => _termsAccepted = val ?? false),
                               ),
                               const SizedBox(height: 8),
+                            ] else ...[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _showForgotPasswordDialog,
+                                  child: Text(
+                                    context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot Password?'),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                             AppButton(
                               label: _isSignUpMode

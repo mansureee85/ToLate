@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../core/constants/property_enums.dart';
+import '../../../data/repositories/community_members_repository.dart';
 
 class AdminVerificationCenterScreen extends StatelessWidget {
   const AdminVerificationCenterScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final members = context.watch<CommunityMembersRepository>().members;
+    final phoneVerifiedCount = members.where((u) => u.isPhoneVerified).length;
+    final nidVerifiedCount = members.where((u) => u.isNidVerified).length;
+
     final verificationScopes = [
       {
         'badge': VerificationBadgeType.phoneVerified,
         'scope': 'মোবাইল ওটিপি যাচাইকরণ',
-        'desc': 'ব্যবহারকারী এসএমএস ওটিপি দ্বারা নম্বরের নিয়ন্ত্রণ প্রমাণ করেছেন।',
+        'desc': 'ব্যবহারকারী এসএমএস ওটিপি দ্বারা নম্বরের নিয়ন্ত্রণ প্রমাণ করেছেন। (যাচাইকৃত: $phoneVerifiedCount জন)',
         'automated': true,
       },
       {
         'badge': VerificationBadgeType.ownerIdentityChecked,
         'scope': 'মালিকের এনআইডি / পরিচয়পত্র যাচাই',
-        'desc': 'জাতীয় পরিচয়পত্র বা পাসপোর্টের সাথে প্রোফাইলের নামের মিল যাচাই।',
+        'desc': 'জাতীয় পরিচয়পত্র বা পাসপোর্টের সাথে প্রোফাইলের নামের মিল যাচাই। (যাচাইকৃত: $nidVerifiedCount জন)',
         'automated': false,
       },
       {
@@ -68,9 +75,9 @@ class AdminVerificationCenterScreen extends StatelessWidget {
                     children: [
                       Text('স্বচ্ছ যাচাইকরণ নীতিমালা', style: AppTextStyles.headingSmall),
                       const SizedBox(height: 4),
-                      const Text(
-                        'একটি একক সাধারণ "Verified" ব্যাজের পরিবর্তে প্রতিটি ব্যাজের আলাদা পরিধি ও প্রমাণপত্র নিরীক্ষিত রাখা হয়।',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      Text(
+                        'মোট নিবন্ধিত সদস্য: ${members.length} • ফোন যাচাইকৃত: $phoneVerifiedCount • এনআইডি যাচাইকৃত: $nidVerifiedCount',
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                       ),
                     ],
                   ),
@@ -88,9 +95,26 @@ class AdminVerificationCenterScreen extends StatelessWidget {
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
               child: ListTile(
-                leading: CircleAvatar(
+                onTap: () {
+                  showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(badge.titleBn),
+                      content: Text(
+                        '${scope['desc']}\n\nধরন: ${isAuto ? 'অটোমেটেড (SMS Gateway)' : 'ম্যানুয়াল ভেরিফিকেশন টিম'}',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('বন্ধ করুন'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+                leading: const CircleAvatar(
                   backgroundColor: AppColors.primaryLight,
-                  child: const Icon(Icons.verified, color: AppColors.verifiedBadge, size: 22),
+                  child: Icon(Icons.verified, color: AppColors.verifiedBadge, size: 22),
                 ),
                 title: Text(badge.titleBn, style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Column(
@@ -124,6 +148,32 @@ class AdminVerificationCenterScreen extends StatelessWidget {
               ),
             );
           }),
+          if (members.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('সদস্যদের যাচাই অবস্থা (${members.length})', style: AppTextStyles.headingSmall),
+            const SizedBox(height: 10),
+            ...members.take(20).map((u) {
+              final name = (u.displayName?.trim().isNotEmpty == true)
+                  ? u.displayName!.trim()
+                  : (u.phoneNumber ?? u.email ?? 'সদস্য');
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  onTap: () => context.push('/user/${u.id}'),
+                  leading: Icon(
+                    u.isNidVerified ? Icons.verified_user_rounded : Icons.person_outline_rounded,
+                    color: u.isNidVerified ? AppColors.verifiedBadge : AppColors.textMuted,
+                  ),
+                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    'ফোন: ${u.isPhoneVerified ? "যাচাইকৃত" : "অপেক্ষমান"} • NID: ${u.isNidVerified ? "যাচাইকৃত" : "অপেক্ষমান"}',
+                    style: AppTextStyles.bodySmall,
+                  ),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );

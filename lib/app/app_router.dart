@@ -8,6 +8,7 @@ import '../features/admin/presentation/admin_location_manager_screen.dart';
 import '../features/admin/presentation/admin_login_screen.dart';
 import '../features/admin/presentation/admin_reports_queue_screen.dart';
 import '../features/admin/presentation/admin_shell_screen.dart';
+import '../features/admin/presentation/admin_users_screen.dart';
 import '../features/admin/presentation/admin_verification_center_screen.dart';
 import '../features/auth/presentation/login_phone_screen.dart';
 import '../features/auth/presentation/onboarding_screen.dart';
@@ -255,6 +256,10 @@ class AppRouter {
           GoRoute(
             path: RouteNames.adminListings,
             builder: (context, state) => const AdminListingQueueScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.adminUsers,
+            builder: (context, state) => const AdminUsersScreen(),
           ),
           GoRoute(
             path: RouteNames.adminVerification,

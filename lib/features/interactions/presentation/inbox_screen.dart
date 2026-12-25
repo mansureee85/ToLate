@@ -136,7 +136,8 @@ class _InboxScreenState extends State<InboxScreen> {
                                   leading: CircleAvatar(
                                     backgroundColor: AppColors.primaryLight,
                                     child: Text(
-                                      target.name[0].toUpperCase(),
+                                      (target.name.trim().isNotEmpty ? target.name.trim()[0] : 'U')
+                                          .toUpperCase(),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         color: AppColors.primary,

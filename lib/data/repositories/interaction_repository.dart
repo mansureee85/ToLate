@@ -601,4 +601,21 @@ class InteractionRepository extends ChangeNotifier {
     notifyListeners();
     return report;
   }
+
+  Future<void> updateReportStatus(String reportId, ReportStatus newStatus) async {
+    final idx = _reports.indexWhere((r) => r.id == reportId);
+    if (idx == -1) return;
+    final old = _reports[idx];
+    _reports[idx] = ReportModel(
+      id: old.id,
+      reporterUserId: old.reporterUserId,
+      targetType: old.targetType,
+      targetId: old.targetId,
+      category: old.category,
+      description: old.description,
+      status: newStatus,
+      createdAt: old.createdAt,
+    );
+    notifyListeners();
+  }
 }

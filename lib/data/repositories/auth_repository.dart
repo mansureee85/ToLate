@@ -308,6 +308,23 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
+  /// Sends a password reset email via Firebase Auth.
+  Future<void> sendPasswordResetEmail(String email) async {
+    final clean = email.trim().toLowerCase();
+    if (!clean.contains('@') || !clean.contains('.')) {
+      throw const ValidationError('সঠিক ইমেইল ঠিকানা দিন।');
+    }
+    try {
+      final auth = FirebaseService.auth ?? FirebaseAuth.instance;
+      await auth.sendPasswordResetEmail(email: clean);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') {
+        throw const AuthError('এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।');
+      }
+      throw AuthError(e.message ?? 'রিসেট লিংক পাঠানো যায়নি।');
+    }
+  }
+
   /// Request OTP to Bangladesh phone number via Firebase Phone Auth.
   Future<void> requestOtp(String rawPhone) async {
     if (!PhoneValidator.isValidBdPhone(rawPhone)) {

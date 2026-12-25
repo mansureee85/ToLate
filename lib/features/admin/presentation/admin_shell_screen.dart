@@ -18,7 +18,7 @@ class AdminShellScreen extends StatelessWidget {
     // RBAC Security Guard: Redirect if not logged in as Admin
     if (user == null || user.adminRole == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        context.go(RouteNames.adminLogin);
+        if (context.mounted) context.go(RouteNames.adminLogin);
       });
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
@@ -30,6 +30,7 @@ class AdminShellScreen extends StatelessWidget {
     final navigationItems = [
       {'title': 'ওভারভিউ ড্যাশবোর্ড', 'icon': Icons.dashboard_rounded, 'route': RouteNames.adminDashboard},
       {'title': 'বিজ্ঞাপন মডারেশন', 'icon': Icons.rule_folder_rounded, 'route': RouteNames.adminListings},
+      {'title': 'ব্যবহারকারী তালিকা', 'icon': Icons.people_alt_rounded, 'route': RouteNames.adminUsers},
       {'title': 'ভেরিফিকেশন সেন্টার', 'icon': Icons.verified_user_rounded, 'route': RouteNames.adminVerification},
       {'title': 'অভিযোগ ও রিপোর্ট কিউ', 'icon': Icons.flag_rounded, 'route': RouteNames.adminReports},
       {'title': 'লোকেশন ও এরিয়া ম্যানেজার', 'icon': Icons.location_city_rounded, 'route': RouteNames.adminLocations},

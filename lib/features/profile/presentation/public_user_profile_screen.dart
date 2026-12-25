@@ -154,7 +154,10 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                             backgroundImage: AppImageHelper.provider(user.profilePhotoUrl),
                             child: AppImageHelper.provider(user.profilePhotoUrl) == null
                                 ? Text(
-                                    (user.displayName ?? 'U')[0].toUpperCase(),
+                                    ((user.displayName ?? '').trim().isNotEmpty
+                                            ? user.displayName!.trim()[0]
+                                            : 'U')
+                                        .toUpperCase(),
                                     style: const TextStyle(
                                       fontSize: 30,
                                       color: Colors.white,

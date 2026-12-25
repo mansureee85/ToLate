@@ -300,16 +300,62 @@ class MessMealRepository extends ChangeNotifier {
     DateTime? date,
     String? note,
   }) async {
-    _meals.insert(
-      0,
-      MessMealEntry(
-        id: const Uuid().v4(),
-        boarderId: boarderId,
-        date: date ?? DateTime.now(),
-        mealCount: mealCount,
-        note: note?.trim().isNotEmpty == true ? note!.trim() : null,
-      ),
-    );
+    if (mealCount < 0) {
+      final currentTotal = _meals
+          .where((m) => m.boarderId == boarderId)
+          .fold(0.0, (s, m) => s + m.mealCount);
+      if (currentTotal <= 0) return;
+      final clampedDelta = (currentTotal + mealCount) < 0 ? -currentTotal : mealCount;
+      _meals.insert(
+        0,
+        MessMealEntry(
+          id: const Uuid().v4(),
+          boarderId: boarderId,
+          date: date ?? DateTime.now(),
+          mealCount: clampedDelta,
+          note: note?.trim().isNotEmpty == true ? note!.trim() : 'মিল সংশোধন',
+        ),
+      );
+    } else {
+      _meals.insert(
+        0,
+        MessMealEntry(
+          id: const Uuid().v4(),
+          boarderId: boarderId,
+          date: date ?? DateTime.now(),
+          mealCount: mealCount,
+          note: note?.trim().isNotEmpty == true ? note!.trim() : null,
+        ),
+      );
+    }
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> removeBoarder(String boarderId) async {
+    _boarders.removeWhere((b) => b.id == boarderId);
+    _meals.removeWhere((m) => m.boarderId == boarderId);
+    _deposits.removeWhere((d) => d.boarderId == boarderId);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> removeBazarEntry(String bazarId) async {
+    _bazars.removeWhere((b) => b.id == bazarId);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> resetMonth({String? newMonthLabel}) async {
+    _meals.clear();
+    _bazars.clear();
+    _deposits.clear();
+    if (newMonthLabel != null && newMonthLabel.trim().isNotEmpty) {
+      _monthLabel = newMonthLabel.trim();
+    } else {
+      final now = DateTime.now();
+      _monthLabel = '${now.month}/${now.year}';
+    }
     notifyListeners();
     await _save();
   }
