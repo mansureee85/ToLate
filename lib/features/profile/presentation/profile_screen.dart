@@ -7,8 +7,11 @@ import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/media/app_image_helper.dart';
+import '../../../core/media/media_picker.dart';
+import '../../../core/services/profile_media_service.dart';
 import '../../../core/validation/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/image_cropper_screen.dart';
 import '../../../data/models/property_listing_model.dart';
 import '../../../data/models/review_model.dart';
 import '../../../data/repositories/auth_repository.dart';
@@ -18,8 +21,170 @@ import '../../../data/repositories/tenant_residence_repository.dart';
 import '../../feed/presentation/widgets/property_feed_card.dart';
 import 'nid_verification_sheet.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final MediaPicker _mediaPicker = getPlatformMediaPicker();
+  bool _isUploadingPhoto = false;
+
+  void _showDirectPhotoSheet({required bool isCover}) {
+    final user = context.read<AuthRepository>().currentUser;
+    if (user == null) return;
+    final hasExisting = isCover
+        ? (user.coverPhotoUrl != null && user.coverPhotoUrl!.isNotEmpty)
+        : (user.profilePhotoUrl != null && user.profilePhotoUrl!.isNotEmpty);
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+              child: Text(
+                isCover
+                    ? ctx.tr('কভার ফটো পরিবর্তন করুন', 'Change Cover Photo')
+                    : ctx.tr('প্রোফাইল ছবি পরিবর্তন করুন', 'Change Profile Photo'),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded, color: AppColors.primary),
+              title: Text(ctx.tr('ক্যামেরা দিয়ে ছবি তুলুন', 'Take Photo with Camera')),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickCropAndUpload(source: MediaSourceType.camera, isCover: isCover);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded, color: AppColors.primary),
+              title: Text(ctx.tr('গ্যালারি থেকে বাছুন', 'Choose from Gallery')),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickCropAndUpload(source: MediaSourceType.gallery, isCover: isCover);
+              },
+            ),
+            if (hasExisting)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+                title: Text(
+                  ctx.tr('ছবি মুছে ফেলুন', 'Remove Photo'),
+                  style: const TextStyle(color: AppColors.error),
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  setState(() => _isUploadingPhoto = true);
+                  try {
+                    await context.read<AuthRepository>().updateProfile(
+                          clearProfilePhoto: !isCover,
+                          clearCoverPhoto: isCover,
+                        );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(context.trRead('ছবি মুছে ফেলা হয়েছে।', 'Photo removed.')),
+                        ),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => _isUploadingPhoto = false);
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickCropAndUpload({
+    required MediaSourceType source,
+    required bool isCover,
+  }) async {
+    final authRepo = context.read<AuthRepository>();
+    final user = authRepo.currentUser;
+    if (user == null) return;
+
+    try {
+      final picked = await _mediaPicker.pickImage(
+        source: source,
+        maxWidth: isCover ? 1400 : 1000,
+        maxHeight: isCover ? 1000 : 1000,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+
+      final cropped = await ImageCropperScreen.crop(
+        context,
+        imageBytes: picked.bytes,
+        aspectRatio: isCover ? 16 / 9 : 1.0,
+        isCircle: !isCover,
+        title: isCover
+            ? context.trRead('কভার ফটো ক্রপ করুন', 'Crop Cover Photo')
+            : context.trRead('প্রোফাইল ছবি ক্রপ করুন', 'Crop Profile Photo'),
+      );
+      if (cropped == null || !mounted) return;
+
+      setState(() => _isUploadingPhoto = true);
+      final uploadedUrl = isCover
+          ? await ProfileMediaService.uploadCoverPhoto(
+              userId: user.id,
+              bytes: cropped,
+              mimeType: 'image/png',
+            )
+          : await ProfileMediaService.uploadProfilePhoto(
+              userId: user.id,
+              bytes: cropped,
+              mimeType: 'image/png',
+            );
+
+      await authRepo.updateProfile(
+        profilePhotoUrl: isCover ? null : uploadedUrl,
+        coverPhotoUrl: isCover ? uploadedUrl : null,
+      );
+      await ProfileMediaService.updateFirestoreUserPhotos(
+        userId: user.id,
+        profilePhotoUrl: isCover ? user.profilePhotoUrl : uploadedUrl,
+        coverPhotoUrl: isCover ? uploadedUrl : user.coverPhotoUrl,
+        updateProfile: !isCover,
+        updateCover: isCover,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isCover
+                  ? context.trRead('কভার ফটো সফলভাবে আপডেট হয়েছে!', 'Cover photo updated!')
+                  : context.trRead('প্রোফাইল ছবি সফলভাবে আপডেট হয়েছে!', 'Profile photo updated!'),
+            ),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +260,7 @@ class ProfileScreen extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       GestureDetector(
-                        onTap: () => context.push(RouteNames.editProfile),
+                        onTap: _isUploadingPhoto ? null : () => _showDirectPhotoSheet(isCover: true),
                         child: Container(
                           height: 165 + topPad,
                           width: double.infinity,
@@ -152,7 +317,7 @@ class ProfileScreen extends StatelessWidget {
                         bottom: -44,
                         left: 18,
                         child: GestureDetector(
-                          onTap: () => context.push(RouteNames.editProfile),
+                          onTap: _isUploadingPhoto ? null : () => _showDirectPhotoSheet(isCover: false),
                           child: Stack(
                             children: [
                               Container(

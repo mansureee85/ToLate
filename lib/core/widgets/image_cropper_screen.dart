@@ -53,6 +53,30 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
 
   int _quarterTurns = 0;
   bool _isProcessing = false;
+  double? _naturalWidth;
+  double? _naturalHeight;
+  bool _centeredInitial = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _decodeImageDimensions();
+  }
+
+  Future<void> _decodeImageDimensions() async {
+    try {
+      final codec = await ui.instantiateImageCodec(widget.imageBytes);
+      final frame = await codec.getNextFrame();
+      if (mounted) {
+        setState(() {
+          _naturalWidth = frame.image.width.toDouble();
+          _naturalHeight = frame.image.height.toDouble();
+          _centeredInitial = false;
+        });
+      }
+      frame.image.dispose();
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -63,6 +87,7 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
   void _rotateLeft() {
     setState(() {
       _quarterTurns = (_quarterTurns - 1) % 4;
+      _centeredInitial = false;
       _transformController.value = Matrix4.identity();
     });
   }
@@ -70,6 +95,7 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
   void _rotateRight() {
     setState(() {
       _quarterTurns = (_quarterTurns + 1) % 4;
+      _centeredInitial = false;
       _transformController.value = Matrix4.identity();
     });
   }
@@ -77,6 +103,7 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
   void _resetTransform() {
     setState(() {
       _quarterTurns = 0;
+      _centeredInitial = false;
       _transformController.value = Matrix4.identity();
     });
   }
@@ -176,7 +203,7 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Actual captured crop region
+                    // Actual captured crop region (full natural image inside constrained: false InteractiveViewer)
                     RepaintBoundary(
                       key: _cropBoundaryKey,
                       child: ClipRRect(
@@ -185,22 +212,51 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
                         ),
                         child: Container(
                           color: Colors.black,
-                          child: InteractiveViewer(
-                            transformationController: _transformController,
-                            minScale: 0.85,
-                            maxScale: 4.5,
-                            boundaryMargin: const EdgeInsets.all(220),
-                            child: Center(
-                              child: RotatedBox(
-                                quarterTurns: _quarterTurns,
-                                child: Image.memory(
-                                  widget.imageBytes,
-                                  fit: BoxFit.cover,
-                                  width: frameWidth,
-                                  height: frameHeight,
+                          child: Builder(
+                            builder: (ctx) {
+                              final imgW = _naturalWidth ?? frameWidth;
+                              final imgH = _naturalHeight ?? frameHeight;
+                              final isRotated = _quarterTurns.isOdd;
+                              final effW = isRotated ? imgH : imgW;
+                              final effH = isRotated ? imgW : imgH;
+
+                              // Scale full image so it covers the frame without pre-clipping any edge
+                              final scaleX = frameWidth / effW;
+                              final scaleY = frameHeight / effH;
+                              final coverScale = scaleX > scaleY ? scaleX : scaleY;
+                              final displayW = effW * coverScale;
+                              final displayH = effH * coverScale;
+
+                              if (!_centeredInitial && _naturalWidth != null) {
+                                _centeredInitial = true;
+                                final dx = -(displayW - frameWidth) / 2;
+                                final dy = -(displayH - frameHeight) / 2;
+                                _transformController.value =
+                                    Matrix4.translationValues(dx, dy, 0);
+                              }
+
+                              return InteractiveViewer(
+                                transformationController: _transformController,
+                                constrained: false,
+                                minScale: 0.45,
+                                maxScale: 4.5,
+                                boundaryMargin: EdgeInsets.symmetric(
+                                  horizontal: displayW,
+                                  vertical: displayH,
                                 ),
-                              ),
-                            ),
+                                child: SizedBox(
+                                  width: displayW,
+                                  height: displayH,
+                                  child: RotatedBox(
+                                    quarterTurns: _quarterTurns,
+                                    child: Image.memory(
+                                      widget.imageBytes,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),
