@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
@@ -245,7 +246,9 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     final isSubmitting = authRepo.isPhoneLoading ||
         (authRepo.isLoading && !authRepo.isGoogleLoading);
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF3F6F9),
       body: SingleChildScrollView(
         child: Column(
@@ -389,7 +392,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             AppTextField(
                               controller: _identifierController,
                               label: context.tr('জিমেইল অথবা মোবাইল নম্বর', 'Gmail or Mobile Number'),
-                              hint: context.tr('example@gmail.com বা 017XXXXXXXX', 'example@gmail.com or 017XXXXXXXX'),
+                              hint: context.tr('জিমেইল বা 017XXXXXXXX', 'Email or 017XXXXXXXX'),
                               keyboardType: TextInputType.emailAddress,
                               prefix: const Icon(Icons.alternate_email_rounded, size: 20),
                             ),
@@ -492,19 +495,22 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                           foregroundColor: AppColors.primary,
                                           backgroundColor: AppColors.primaryLight.withValues(alpha: 0.35),
                                           side: const BorderSide(color: AppColors.primary, width: 1.3),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10),
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(12),
                                           ),
                                         ),
                                         onPressed: () => _switchMode(true),
-                                        child: Text(
-                                          context.tr('সাইন-আপ করুন', 'Sign Up'),
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w800,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            context.tr('সাইন-আপ করুন', 'Sign Up'),
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                            maxLines: 1,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     ),
@@ -553,6 +559,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }
