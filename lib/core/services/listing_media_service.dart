@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'cloudinary_service.dart';
 import 'firebase_service.dart';
 
 /// Uploads property listing photos and videos to Firebase Storage when enabled,
@@ -11,12 +12,19 @@ class ListingMediaService {
     return 'data:$safeMime;base64,${base64Encode(bytes)}';
   }
 
-  /// Uploads a listing photo and returns its usable URL or data URI.
+  /// Uploads a listing photo (Cloudinary CDN first -> Firebase Storage -> data URI fallback).
   static Future<String> uploadListingPhoto({
     required String ownerUserId,
     required Uint8List bytes,
     String mimeType = 'image/jpeg',
   }) async {
+    final cloudinaryUrl = await CloudinaryService.uploadImageBytes(
+      bytes: bytes,
+      folder: 'tolate/listings',
+      fileName: 'listing_${ownerUserId}_${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
+    if (cloudinaryUrl != null) return cloudinaryUrl;
+
     if (FirebaseService.isConfigured) {
       try {
         final storage = FirebaseService.storage ?? FirebaseStorage.instance;

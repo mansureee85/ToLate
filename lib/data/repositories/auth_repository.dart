@@ -89,8 +89,20 @@ class AuthRepository extends ChangeNotifier {
           .timeout(const Duration(seconds: 10));
       if (doc.exists && doc.data() != null) {
         final cloudUser = UserModel.fromJson(doc.data()!);
-        _currentUser = cloudUser;
-        await _persistUserLocally(cloudUser);
+        final mergedProfile = (cloudUser.profilePhotoUrl != null &&
+                cloudUser.profilePhotoUrl!.trim().isNotEmpty)
+            ? cloudUser.profilePhotoUrl
+            : _currentUser?.profilePhotoUrl;
+        final mergedCover = (cloudUser.coverPhotoUrl != null &&
+                cloudUser.coverPhotoUrl!.trim().isNotEmpty)
+            ? cloudUser.coverPhotoUrl
+            : _currentUser?.coverPhotoUrl;
+        final merged = cloudUser.copyWith(
+          profilePhotoUrl: mergedProfile,
+          coverPhotoUrl: mergedCover,
+        );
+        _currentUser = merged;
+        await _persistUserLocally(merged);
         notifyListeners();
       }
     } catch (e) {
@@ -680,12 +692,12 @@ class AuthRepository extends ChangeNotifier {
           final json = updated.toJson();
           if (updated.profilePhotoUrl != null &&
               updated.profilePhotoUrl!.startsWith('data:') &&
-              updated.profilePhotoUrl!.length > 350000) {
+              updated.profilePhotoUrl!.length > 420000) {
             json.remove('profilePhotoUrl');
           }
           if (updated.coverPhotoUrl != null &&
               updated.coverPhotoUrl!.startsWith('data:') &&
-              updated.coverPhotoUrl!.length > 350000) {
+              updated.coverPhotoUrl!.length > 420000) {
             json.remove('coverPhotoUrl');
           }
           await firestore

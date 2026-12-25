@@ -93,9 +93,15 @@ class _ImageCropperScreenState extends State<ImageCropperScreen> {
         return;
       }
 
-      final ui.Image image = await boundary.toImage(pixelRatio: 2.2);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      final bytes = byteData?.buffer.asUint8List();
+      double ratio = widget.isCircle ? 0.95 : 1.05;
+      Uint8List? bytes;
+      for (int attempt = 0; attempt < 3; attempt++) {
+        final ui.Image image = await boundary.toImage(pixelRatio: ratio);
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        bytes = byteData?.buffer.asUint8List();
+        if (bytes == null || bytes.length <= 240000) break;
+        ratio *= 0.72;
+      }
 
       if (mounted) {
         Navigator.of(context).pop(bytes ?? widget.imageBytes);
