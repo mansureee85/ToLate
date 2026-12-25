@@ -705,6 +705,25 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
+  /// Quick Admin PIN Login for the app owner (keeps admin panel protected from regular users).
+  Future<bool> adminQuickPinLogin(String pin) async {
+    final cleaned = pin.trim();
+    if (cleaned != '852026') {
+      throw const AuthError('ভুল এডমিন পিন। আবার চেষ্টা করুন।');
+    }
+    return adminLogin(
+      adminEmail: 'admin@tolate.bd',
+      adminPassword: 'ToLateSecure2026!',
+      securityKey: 'BD_ADMIN_AUTHORIZED',
+    );
+  }
+
+  /// Checks if the currently signed-in Google/Email user is the app owner.
+  bool get isAppOwnerEmail {
+    final mail = (_currentUser?.email ?? '').trim().toLowerCase();
+    return mail == 'mansureee85@gmail.com' || mail == 'admin@tolate.bd';
+  }
+
   /// Protected Admin Login.
   /// Rule: Super Admin / Admin roles are NEVER self-assignable by public users.
   Future<bool> adminLogin({

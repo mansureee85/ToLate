@@ -18,10 +18,13 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
+  final TextEditingController _pinController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _keyController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _useFullCredentials = false;
+  bool _obscurePin = true;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -35,11 +38,16 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
     try {
       final authRepo = context.read<AuthRepository>();
-      final success = await authRepo.adminLogin(
-        adminEmail: _emailController.text.trim(),
-        adminPassword: _passwordController.text.trim(),
-        securityKey: _keyController.text.trim(),
-      );
+      final bool success;
+      if (_useFullCredentials) {
+        success = await authRepo.adminLogin(
+          adminEmail: _emailController.text.trim(),
+          adminPassword: _passwordController.text.trim(),
+          securityKey: _keyController.text.trim(),
+        );
+      } else {
+        success = await authRepo.adminQuickPinLogin(_pinController.text.trim());
+      }
 
       if (success && mounted) {
         context.go(RouteNames.adminDashboard);
@@ -53,6 +61,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   void dispose() {
+    _pinController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _keyController.dispose();
@@ -62,7 +71,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A), // Dark slate
+      backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
@@ -75,22 +84,22 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+            constraints: const BoxConstraints(maxWidth: 420),
             child: Card(
               color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               child: Padding(
-                padding: const EdgeInsets.all(28.0),
+                padding: const EdgeInsets.all(24.0),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         children: [
-                          const AppLogo(size: 48, showShadow: false),
-                          const SizedBox(width: 14),
+                          const AppLogo(size: 46, showShadow: false),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,38 +107,54 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                 Text('ToLate Admin Panel', style: AppTextStyles.headingSmall),
                                 const Text(
                                   'সুরক্ষিত প্রশাসনিক ব্যবস্থাপনা পোর্টাল',
-                                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                  style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                      AppTextField(
-                        controller: _emailController,
-                        label: 'অফিসিয়াল এডমিন ইমেইল',
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _passwordController,
-                        label: 'মাস্টার পাসওয়ার্ড',
-                        obscureText: true,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        controller: _keyController,
-                        label: '2FA সিকিউরিটি কি (Security Key)',
-                        obscureText: true,
-                        helperText: 'অননুমোদিত এক্সেস কঠোরভাবে নিষিদ্ধ ও নিরীক্ষিত।',
-                      ),
+                      const SizedBox(height: 22),
+                      if (!_useFullCredentials) ...[
+                        AppTextField(
+                          controller: _pinController,
+                          label: 'এডমিন পিন (৬ সংখ্যার পিন দিন)',
+                          keyboardType: TextInputType.number,
+                          obscureText: _obscurePin,
+                          prefix: const Icon(Icons.lock_rounded, size: 20, color: Color(0xFF334155)),
+                          suffix: IconButton(
+                            icon: Icon(
+                              _obscurePin ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              size: 20,
+                            ),
+                            onPressed: () => setState(() => _obscurePin = !_obscurePin),
+                          ),
+                        ),
+                      ] else ...[
+                        AppTextField(
+                          controller: _emailController,
+                          label: 'অফিসিয়াল এডমিন ইমেইল',
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          controller: _passwordController,
+                          label: 'মাস্টার পাসওয়ার্ড',
+                          obscureText: true,
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          controller: _keyController,
+                          label: '2FA সিকিউরিটি কি',
+                          obscureText: true,
+                        ),
+                      ],
                       if (_errorMessage != null) ...[
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppColors.error.withOpacity(0.1),
+                            color: AppColors.error.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -138,13 +163,27 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: AppButton(
-                          label: 'এডমিন পোর্টাল প্রবেশ করুন',
-                          isLoading: _isLoading,
-                          onPressed: _handleAdminLogin,
+                      const SizedBox(height: 20),
+                      AppButton(
+                        label: 'এডমিন প্যানেলে প্রবেশ করুন',
+                        isLoading: _isLoading,
+                        onPressed: _handleAdminLogin,
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _useFullCredentials = !_useFullCredentials;
+                          _errorMessage = null;
+                        }),
+                        child: Text(
+                          _useFullCredentials
+                              ? '৬ সংখ্যার পিন দিয়ে সহজ লগইন'
+                              : 'ইমেইল ও পাসওয়ার্ড দিয়ে লগইন',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                     ],

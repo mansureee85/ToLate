@@ -393,6 +393,19 @@ $_playStoreUrl''';
       body: ListView(
         children: [
           const SizedBox(height: 8),
+          if (authRepo.isAppOwnerEmail)
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings_rounded, color: AppColors.primary),
+              title: Text(context.tr('অ্যাডমিন প্যানেল (Admin Panel)', 'Admin Panel')),
+              subtitle: Text(
+                context.tr(
+                  'বিজ্ঞাপন, ইউজার, রিপোর্ট ও AI সেটিংস নিয়ন্ত্রণ করুন',
+                  'Manage listings, users, reports & AI settings',
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(RouteNames.adminLogin),
+            ),
           ListTile(
             leading: const Icon(Icons.language_rounded, color: AppColors.primary),
             title: Text(context.tr('ভাষা (Language)', 'Language')),
