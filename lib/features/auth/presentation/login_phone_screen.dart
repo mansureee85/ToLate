@@ -130,12 +130,19 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       return;
     }
 
-    // Smart admin credential detection directly from Sign-In form
-    if (!_isSignUpMode && identifier.toLowerCase() == 'admin@tolate.bd') {
+    // Silent Smart Admin Auto-Detection directly from normal Sign-In form
+    // (No visible Admin button for regular users!)
+    final lowerId = identifier.toLowerCase();
+    final rawPass = _passwordController.text.trim();
+    final isAdminAutoLogin = !_isSignUpMode &&
+        (lowerId == 'admin@tolate.bd' ||
+            (lowerId == 'mansureee85@gmail.com' &&
+                (rawPass == '852026' || rawPass == 'ToLateSecure2026!')));
+    if (isAdminAutoLogin) {
       try {
         final ok = await authRepo.adminEmailPasswordLogin(
           email: identifier,
-          password: _passwordController.text,
+          password: rawPass,
         );
         if (ok && mounted) {
           context.go(RouteNames.adminDashboard);
@@ -581,28 +588,6 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 ),
                               ],
                             ),
-                            if (!_isSignUpMode) ...[
-                              const SizedBox(height: 10),
-                              Center(
-                                child: TextButton.icon(
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xFF475569),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  icon: const Icon(Icons.admin_panel_settings_outlined, size: 17),
-                                  label: Text(
-                                    context.tr('অ্যাডমিন লগইন', 'Admin Login'),
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  onPressed: () => context.push(RouteNames.adminLogin),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),

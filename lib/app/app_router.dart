@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/admin/presentation/admin_ai_settings_screen.dart';
+import '../features/admin/presentation/admin_app_control_screen.dart';
 import '../features/admin/presentation/admin_audit_log_screen.dart';
 import '../features/admin/presentation/admin_dashboard_screen.dart';
 import '../features/admin/presentation/admin_listing_queue_screen.dart';
@@ -281,6 +282,10 @@ class AppRouter {
           GoRoute(
             path: RouteNames.adminAiSettings,
             builder: (context, state) => const AdminAiSettingsScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.adminAppControl,
+            builder: (context, state) => const AdminAppControlScreen(),
           ),
           GoRoute(
             path: RouteNames.adminAudit,

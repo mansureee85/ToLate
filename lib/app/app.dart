@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import '../core/services/admin_app_config_service.dart';
 import '../core/services/ai_config_service.dart';
 import '../core/services/push_notification_service.dart';
 import '../core/services/settings_preferences_service.dart';
@@ -52,6 +53,7 @@ class ToLateApp extends StatelessWidget {
           update: (ctx, propertyRepo, previous) =>
               previous ?? AdminRepository(propertyRepo),
         ),
+        ChangeNotifierProvider(create: (_) => AdminAppConfigService()..initialize()),
         ChangeNotifierProvider(create: (_) => AiConfigService()..initialize()),
         ChangeNotifierProvider(create: (_) => SettingsPreferencesService()..initialize()),
         ChangeNotifierProvider(create: (_) => PushNotificationService()),
@@ -61,23 +63,43 @@ class ToLateApp extends StatelessWidget {
               (previous ?? SpeechInputService(aiConfig: aiConfig))..updateAiConfig(aiConfig),
         ),
       ],
-      child: Consumer<SettingsPreferencesService>(
-        builder: (context, settingsPrefs, _) => MaterialApp.router(
-          title: 'ToLate - Bangladesh Property Marketplace',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          routerConfig: AppRouter.router,
-          locale: settingsPrefs.locale,
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: const [
-            Locale('bn', 'BD'), // Bangla (Bangladesh)
-            Locale('en', 'US'), // English
-          ],
-        ),
+      child: Consumer2<SettingsPreferencesService, AdminAppConfigService>(
+        builder: (context, settingsPrefs, adminCfg, _) {
+          final seed = adminCfg.primaryColor;
+          final liveLightTheme = AppTheme.lightTheme.copyWith(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: seed,
+              primary: seed,
+            ),
+            appBarTheme: AppTheme.lightTheme.appBarTheme.copyWith(
+              foregroundColor: seed,
+            ),
+          );
+          final liveDarkTheme = ThemeData.dark(useMaterial3: true).copyWith(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: seed,
+              brightness: Brightness.dark,
+            ),
+          );
+          return MaterialApp.router(
+            title: '${adminCfg.appName} - Bangladesh Property Marketplace',
+            debugShowCheckedModeBanner: false,
+            theme: liveLightTheme,
+            darkTheme: liveDarkTheme,
+            themeMode: adminCfg.enableDarkMode ? ThemeMode.dark : ThemeMode.light,
+            routerConfig: AppRouter.router,
+            locale: settingsPrefs.locale,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('bn', 'BD'), // Bangla (Bangladesh)
+              Locale('en', 'US'), // English
+            ],
+          );
+        },
       ),
     );
   }

@@ -53,6 +53,7 @@ class RouteNames {
   static const String adminReports = '/admin/reports';
   static const String adminLocations = '/admin/locations';
   static const String adminAiSettings = '/admin/ai-settings';
+  static const String adminAppControl = '/admin/app-control';
   static const String adminAudit = '/admin/audit';
 }
 

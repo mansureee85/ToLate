@@ -39,6 +39,7 @@ class AdminDashboardScreen extends StatelessWidget {
       _MetricItem('রিপোর্ট / অভিযোগ', '$pendingReports', Icons.flag_rounded, Colors.orange, RouteNames.adminReports),
       _MetricItem('প্রস্তাবিত এরিয়া', '$pendingProposedAreas', Icons.add_location_alt_rounded, Colors.blue, RouteNames.adminLocations),
       _MetricItem('অডিট লগ রেকর্ড', '$totalAuditLogs', Icons.history_edu_rounded, Colors.blueGrey, RouteNames.adminAudit),
+      _MetricItem('অ্যাপ থিম ও লোগো', 'কন্ট্রোল', Icons.palette_rounded, Colors.pink, RouteNames.adminAppControl),
     ];
 
     return Scaffold(

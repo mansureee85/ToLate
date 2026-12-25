@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/property_enums.dart';
 import '../core/localization/app_localizations.dart';
+import '../core/services/admin_app_config_service.dart';
 import '../core/widgets/app_logo.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/community_members_repository.dart';
@@ -393,7 +394,9 @@ class _CustomerShellState extends State<CustomerShell> {
     final authUser = context.watch<AuthRepository>().currentUser;
     final residenceRepo = context.watch<TenantResidenceRepository>();
     final propRepo = context.watch<PropertyRepository>();
-    final needsResidenceSetup = authUser != null &&
+    final adminAppCfg = context.watch<AdminAppConfigService>();
+    final needsResidenceSetup = adminAppCfg.enableResidencePrompt &&
+        authUser != null &&
         authUser.adminRole == null &&
         residenceRepo.getResidenceForTenant(authUser.id) == null &&
         propRepo.getBuildingsForOwner(authUser.id).isEmpty;

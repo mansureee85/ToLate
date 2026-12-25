@@ -88,7 +88,11 @@ class _SplashScreenState extends State<SplashScreen>
     _navTimer = Timer(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
       if (authRepo.isAuthenticated) {
-        context.go(RouteNames.home);
+        if (authRepo.currentUser?.adminRole != null) {
+          context.go(RouteNames.adminDashboard);
+        } else {
+          context.go(RouteNames.home);
+        }
       } else {
         context.go(RouteNames.onboarding);
       }
