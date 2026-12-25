@@ -25,6 +25,7 @@ class CustomerShell extends StatefulWidget {
 
 class _CustomerShellState extends State<CustomerShell> {
   DateTime? _lastBackPressedAt;
+  bool _residenceGateDismissedThisSession = false;
 
   void _handleShellBackPress(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
@@ -439,7 +440,9 @@ class _CustomerShellState extends State<CustomerShell> {
       ),
     );
 
-    if (!needsResidenceSetup) return mobileScaffold;
+    if (!needsResidenceSetup || _residenceGateDismissedThisSession) {
+      return mobileScaffold;
+    }
 
     return Stack(
       children: [
@@ -558,6 +561,54 @@ class _CustomerShellState extends State<CustomerShell> {
                           ),
                           onPressed: () => context.push(RouteNames.currentResidence),
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => setState(
+                                () => _residenceGateDismissedThisSession = true,
+                              ),
+                              child: Text(
+                                context.tr('পরে দেব', 'Skip for now'),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 18,
+                            color: Colors.grey.shade300,
+                          ),
+                          Expanded(
+                            child: TextButton.icon(
+                              icon: const Icon(
+                                Icons.logout_rounded,
+                                size: 16,
+                                color: AppColors.error,
+                              ),
+                              label: Text(
+                                context.tr('লগআউট', 'Log Out'),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                              onPressed: () async {
+                                await context.read<AuthRepository>().logout();
+                                if (context.mounted) {
+                                  context.go(RouteNames.loginPhone);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
