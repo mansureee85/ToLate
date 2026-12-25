@@ -161,6 +161,35 @@ class CommunityMembersRepository extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Forces an immediate one-shot Firestore fetch of all registered users
+  /// (and restarts the live snapshot stream if needed).
+  Future<void> refreshMembersNow({String? currentUserId}) async {
+    if (currentUserId != null) _activeUserId = currentUserId;
+    if (!FirebaseService.isConfigured) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .limit(200)
+          .get()
+          .timeout(const Duration(seconds: 8));
+      final parsed = <UserModel>[];
+      for (final doc in snap.docs) {
+        try {
+          final data = Map<String, dynamic>.from(doc.data());
+          if ((data['id'] ?? '').toString().isEmpty) {
+            data['id'] = doc.id;
+          }
+          parsed.add(UserModel.fromJson(data));
+        } catch (_) {}
+      }
+      _members
+        ..clear()
+        ..addAll(parsed);
+      notifyListeners();
+    } catch (_) {}
+    await startListening(_activeUserId);
+  }
+
   /// Fetches any user's public profile by ID (from live cache or Firestore).
   Future<UserModel?> fetchUserProfile(String userId) async {
     for (final m in _members) {

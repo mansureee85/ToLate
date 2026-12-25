@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../../app/app_colors.dart';
 import '../../../app/route_names.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/community_members_repository.dart';
+import '../../../data/repositories/property_repository.dart';
 
 class AdminShellScreen extends StatefulWidget {
   final Widget child;
@@ -26,8 +30,25 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final uid = context.read<AuthRepository>().currentUser?.id;
-      context.read<CommunityMembersRepository>().startListening(uid);
+      context.read<CommunityMembersRepository>().refreshMembersNow(currentUserId: uid);
+      context.read<PropertyRepository>().fetchListingsFromCloud();
     });
+  }
+
+  Future<void> _refreshAdminData() async {
+    final uid = context.read<AuthRepository>().currentUser?.id;
+    await Future.wait([
+      context.read<CommunityMembersRepository>().refreshMembersNow(currentUserId: uid),
+      context.read<PropertyRepository>().fetchListingsFromCloud(),
+    ]);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('অ্যাডমিন ডাটাবেজ রিফ্রেশ হয়েছে!'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   void _handleAdminBackPress(BuildContext context) {
@@ -88,8 +109,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       {'title': 'ভেরিফিকেশন সেন্টার', 'icon': Icons.verified_user_rounded, 'route': RouteNames.adminVerification},
       {'title': 'অভিযোগ ও রিপোর্ট কিউ', 'icon': Icons.flag_rounded, 'route': RouteNames.adminReports},
       {'title': 'লোকেশন ও এরিয়া ম্যানেজার', 'icon': Icons.location_city_rounded, 'route': RouteNames.adminLocations},
-      {'title': 'অ্যাপ থিম, নাম ও লোগো', 'icon': Icons.palette_rounded, 'route': RouteNames.adminAppControl},
-      {'title': 'AI ও API Key সেটিংস', 'icon': Icons.auto_awesome_rounded, 'route': RouteNames.adminAiSettings},
+      {'title': 'অ্যাপ কন্ট্রোল (থিম, লোগো ও AI)', 'icon': Icons.tune_rounded, 'route': RouteNames.adminAppControl},
       {'title': 'সিকিউরিটি অডিট লগ', 'icon': Icons.history_edu_rounded, 'route': RouteNames.adminAudit},
     ];
 
@@ -189,12 +209,86 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             appBar: AppBar(
               title: const Text('ToLate Admin Panel'),
               actions: [
-                if (currentLocation != RouteNames.adminDashboard)
-                  IconButton(
-                    icon: const Icon(Icons.dashboard_outlined),
-                    tooltip: 'ড্যাশবোর্ডে ফিরুন',
-                    onPressed: () => context.go(RouteNames.adminDashboard),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: 'রিফ্রেশ করুন',
+                  onPressed: _refreshAdminData,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Center(
+                    child: Builder(
+                      builder: (ctx) {
+                        final isEn = ctx.isEnglish;
+                        return Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => ctx
+                                    .read<SettingsPreferencesService>()
+                                    .setLanguage('bn'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: !isEn
+                                        ? AppColors.primary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: Text(
+                                    'B',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: !isEn
+                                          ? Colors.white
+                                          : AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => ctx
+                                    .read<SettingsPreferencesService>()
+                                    .setLanguage('en'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: isEn
+                                        ? AppColors.primary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: Text(
+                                    'E',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: isEn
+                                          ? Colors.white
+                                          : AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
+                ),
               ],
             ),
             body: widget.child,

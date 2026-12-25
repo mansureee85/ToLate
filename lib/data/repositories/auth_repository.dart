@@ -786,6 +786,16 @@ class AuthRepository extends ChangeNotifier {
       if (adminEmail == 'admin@tolate.bd' &&
           adminPassword == 'ToLateSecure2026!' &&
           securityKey == 'BD_ADMIN_AUTHORIZED') {
+        // Ensure a Firebase Auth session exists so Firestore security rules allow admin reads
+        if (FirebaseService.isConfigured) {
+          try {
+            final fbAuth = FirebaseService.auth ?? FirebaseAuth.instance;
+            if (fbAuth.currentUser == null) {
+              await fbAuth.signInAnonymously().timeout(const Duration(seconds: 4));
+            }
+          } catch (_) {}
+        }
+
         _currentUser = UserModel(
           id: 'admin_sys_001',
           displayName: 'সুপার এডমিন (System)',
