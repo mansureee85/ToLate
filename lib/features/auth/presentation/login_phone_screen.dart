@@ -231,306 +231,528 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
   Widget build(BuildContext context) {
     final authRepo = context.watch<AuthRepository>();
     final isWide = MediaQuery.of(context).size.width > 600;
+    final topPadding = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: isWide ? 32 : 24,
-              vertical: 24,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Centered Facebook/WhatsApp-style Brand Logo & Title
-                    Center(
-                      child: GestureDetector(
-                        onTap: _handleSecretLogoTap,
-                        child: const AppLogo(size: 68),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      _isSignUpMode
-                          ? context.tr('নতুন অ্যাকাউন্ট খুলুন', 'Create New Account')
-                          : context.tr('সাইন-ইন করুন', 'Sign In'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _isSignUpMode
-                          ? context.tr(
-                              'Google, জিমেইল অথবা মোবাইল নম্বর দিয়ে নতুন অ্যাকাউন্ট তৈরি করুন',
-                              'Sign up with Google, Gmail, or your mobile number',
-                            )
-                          : context.tr(
-                              'Google অথবা মোবাইল নম্বর বেছে নিয়ে আপনার অ্যাকাউন্টে প্রবেশ করুন',
-                              'Choose Google or your mobile number to continue',
-                            ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-
-                    if (_errorMessage != null) ...[
-                      AuthErrorBanner(message: _errorMessage!),
-                      const SizedBox(height: 14),
-                    ],
-
-                    // Choice 1: Google 1-Tap Sign In / Sign Up
-                    GoogleSignInButton(
-                      isLoading: authRepo.isGoogleLoading,
-                      onPressed: _handleGoogleAuth,
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Choice 2: Mobile Number (OTP)
-                    SizedBox(
-                      height: 50,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _selectedMethod == _AuthMethod.phone
-                              ? Colors.white
-                              : AppColors.primary,
-                          backgroundColor: _selectedMethod == _AuthMethod.phone
-                              ? AppColors.primary
-                              : Colors.white,
-                          side: const BorderSide(color: AppColors.primary, width: 1.4),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.phone_android_rounded, size: 20),
-                        label: Text(
-                          _isSignUpMode
-                              ? context.tr('মোবাইল নম্বর দিয়ে সাইন-আপ করুন', 'Sign up with Mobile Number')
-                              : context.tr('মোবাইল নম্বর দিয়ে সাইন-ইন করুন', 'Sign in with Mobile Number'),
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-                        ),
-                        onPressed: () => setState(() {
-                          _selectedMethod = _selectedMethod == _AuthMethod.phone
-                              ? _AuthMethod.none
-                              : _AuthMethod.phone;
-                          _errorMessage = null;
-                        }),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Choice 3: Manual Gmail + Password (if Gmail isn't on this phone)
-                    TextButton.icon(
-                      icon: Icon(
-                        Icons.email_outlined,
-                        size: 18,
-                        color: _selectedMethod == _AuthMethod.email
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                      ),
-                      label: Text(
-                        _isSignUpMode
-                            ? context.tr('জিমেইল ও পাসওয়ার্ড দিয়ে সাইন-আপ করুন', 'Sign up with Gmail & Password')
-                            : context.tr('অন্য জিমেইল ও পাসওয়ার্ড দিয়ে সাইন-ইন করুন', 'Sign in with Gmail & Password'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: _selectedMethod == _AuthMethod.email
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                      onPressed: () => setState(() {
-                        _selectedMethod = _selectedMethod == _AuthMethod.email
-                            ? _AuthMethod.none
-                            : _AuthMethod.email;
-                        _errorMessage = null;
-                      }),
-                    ),
-
-                    // Expanded Mobile OTP Form (only when user taps Mobile Number)
-                    if (_selectedMethod == _AuthMethod.phone) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            PhoneInputField(controller: _phoneController),
-                            const SizedBox(height: 12),
-                            if (_isSignUpMode) ...[
-                              TermsAgreementCheckbox(
-                                value: _termsAccepted,
-                                onChanged: (val) => setState(() => _termsAccepted = val ?? false),
-                              ),
-                              const SizedBox(height: 8),
-                            ] else ...[
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton(
-                                  onPressed: _showForgotPasswordDialog,
-                                  child: Text(
-                                    context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot Password?'),
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            AppButton(
-                              label: context.tr('ওটিপি (OTP) কোড পাঠান', 'Send OTP Code'),
-                              isLoading: authRepo.isPhoneLoading,
-                              onPressed: _handleSendOtp,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
-                    // Expanded Gmail + Password Form (only when user taps Gmail & Password)
-                    if (_selectedMethod == _AuthMethod.email) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_isSignUpMode) ...[
-                              AppTextField(
-                                controller: _nameController,
-                                label: context.tr('আপনার পূর্ণ নাম', 'Full Name'),
-                                hint: context.tr('যেমন: মোঃ রফিকুল ইসলাম', 'e.g. Rafiqul Islam'),
-                                prefix: const Icon(Icons.person_outline_rounded, size: 20),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                            AppTextField(
-                              controller: _emailController,
-                              label: context.tr('জিমেইল / ইমেইল', 'Gmail / Email'),
-                              hint: 'example@gmail.com',
-                              keyboardType: TextInputType.emailAddress,
-                              prefix: const Icon(Icons.email_outlined, size: 20),
-                            ),
-                            const SizedBox(height: 10),
-                            AppTextField(
-                              controller: _passwordController,
-                              label: context.tr('পাসওয়ার্ড', 'Password'),
-                              hint: context.tr('কমপক্ষে ৬ অক্ষর', 'At least 6 characters'),
-                              obscureText: _obscurePassword,
-                              prefix: const Icon(Icons.lock_outline_rounded, size: 20),
-                              suffix: IconButton(
-                                icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                                  size: 20,
-                                  color: AppColors.textMuted,
-                                ),
-                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            if (_isSignUpMode) ...[
-                              TermsAgreementCheckbox(
-                                value: _termsAccepted,
-                                onChanged: (val) => setState(() => _termsAccepted = val ?? false),
-                              ),
-                              const SizedBox(height: 8),
-                            ] else ...[
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton(
-                                  onPressed: _showForgotPasswordDialog,
-                                  child: Text(
-                                    context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot Password?'),
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            AppButton(
-                              label: _isSignUpMode
-                                  ? context.tr('সাইন-আপ সম্পন্ন করুন', 'Create Account')
-                                  : context.tr('সাইন-ইন করুন', 'Sign In'),
-                              isLoading: authRepo.isLoading &&
-                                  !authRepo.isGoogleLoading &&
-                                  !authRepo.isPhoneLoading,
-                              onPressed: _handleEmailAuth,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 28),
-                    const Divider(),
-                    const SizedBox(height: 16),
-
-                    // Facebook-style bottom CTA to switch between Sign In and Create New Account
-                    Text(
-                      _isSignUpMode
-                          ? context.tr('আগে থেকেই আপনার অ্যাকাউন্ট আছে?', 'Already have an account?')
-                          : context.tr('আপনি কি নতুন ইউজার?', 'New to ToLate?'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 46,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.6)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: _toggleSignUpMode,
-                        child: Text(
-                          _isSignUpMode
-                              ? context.tr('সাইন-ইন করুন', 'Sign In')
-                              : context.tr('নতুন অ্যাকাউন্ট খুলুন (সাইন-আপ)', 'Create New Account (Sign Up)'),
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ),
+      backgroundColor: const Color(0xFFF3F6F9),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Premium Emerald Curved Brand Hero Header
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(24, topPadding + 28, 24, 58),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF064E3B),
+                    Color(0xFF0D7A5F),
+                    Color(0xFF149E7A),
                   ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(36),
+                ),
+              ),
+              child: Column(
+                children: [
+                  GestureDetector(
+                    onTap: _handleSecretLogoTap,
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: const AppLogo(size: 56, showShadow: false),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'ToLate',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    context.tr(
+                      'বাসা ভাড়া, মেস ও পারিবারিক হিসাব — এক অ্যাপে',
+                      'Rent, Mess & Family Finance — All in One App',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Overlapping Elevated White Auth Card
+            Transform.translate(
+              offset: const Offset(0, -34),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: isWide ? 24 : 18),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Clean Segmented Pill Toggle: Sign In | Sign Up
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            if (_isSignUpMode) _toggleSignUpMode();
+                                          },
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 10),
+                                            decoration: BoxDecoration(
+                                              color: !_isSignUpMode ? Colors.white : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(10),
+                                              boxShadow: !_isSignUpMode
+                                                  ? [
+                                                      BoxShadow(
+                                                        color: Colors.black.withValues(alpha: 0.06),
+                                                        blurRadius: 6,
+                                                        offset: const Offset(0, 2),
+                                                      ),
+                                                    ]
+                                                  : null,
+                                            ),
+                                            child: Text(
+                                              context.tr('সাইন-ইন করুন', 'Sign In'),
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: !_isSignUpMode
+                                                    ? AppColors.primary
+                                                    : AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            if (!_isSignUpMode) _toggleSignUpMode();
+                                          },
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 10),
+                                            decoration: BoxDecoration(
+                                              color: _isSignUpMode ? Colors.white : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(10),
+                                              boxShadow: _isSignUpMode
+                                                  ? [
+                                                      BoxShadow(
+                                                        color: Colors.black.withValues(alpha: 0.06),
+                                                        blurRadius: 6,
+                                                        offset: const Offset(0, 2),
+                                                      ),
+                                                    ]
+                                                  : null,
+                                            ),
+                                            child: Text(
+                                              context.tr('নতুন অ্যাকাউন্ট', 'Sign Up'),
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: _isSignUpMode
+                                                    ? AppColors.primary
+                                                    : AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+
+                                Text(
+                                  _isSignUpMode
+                                      ? context.tr(
+                                          'পছন্দের মাধ্যম বেছে নিয়ে নতুন অ্যাকাউন্ট খুলুন',
+                                          'Choose a method to create your account',
+                                        )
+                                      : context.tr(
+                                          'আপনার পছন্দের মাধ্যম বেছে নিয়ে প্রবেশ করুন',
+                                          'Choose your preferred sign-in method',
+                                        ),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+
+                                if (_errorMessage != null) ...[
+                                  AuthErrorBanner(message: _errorMessage!),
+                                  const SizedBox(height: 14),
+                                ],
+
+                                // Option 1: Official Google 1-Tap Sign In / Sign Up
+                                GoogleSignInButton(
+                                  isLoading: authRepo.isGoogleLoading,
+                                  label: _isSignUpMode
+                                      ? context.tr('Google দিয়ে সাইন-আপ করুন', 'Sign up with Google')
+                                      : context.tr('Google দিয়ে সাইন-ইন করুন', 'Sign in with Google'),
+                                  onPressed: _handleGoogleAuth,
+                                ),
+                                const SizedBox(height: 12),
+
+                                // Option 2: Primary Solid Mobile Number (OTP) Button
+                                SizedBox(
+                                  height: 52,
+                                  child: ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      elevation: _selectedMethod == _AuthMethod.phone ? 0 : 2,
+                                      shadowColor: AppColors.primary.withValues(alpha: 0.35),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.phone_android_rounded, size: 20),
+                                    label: Text(
+                                      _isSignUpMode
+                                          ? context.tr('মোবাইল নম্বর দিয়ে সাইন-আপ', 'Sign up with Mobile')
+                                          : context.tr('মোবাইল নম্বর দিয়ে সাইন-ইন', 'Sign in with Mobile'),
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    onPressed: () => setState(() {
+                                      _selectedMethod = _selectedMethod == _AuthMethod.phone
+                                          ? _AuthMethod.none
+                                          : _AuthMethod.phone;
+                                      _errorMessage = null;
+                                    }),
+                                  ),
+                                ),
+
+                                // Smoothly expanded Mobile OTP Form
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeInOut,
+                                  child: _selectedMethod == _AuthMethod.phone
+                                      ? Container(
+                                          margin: const EdgeInsets.only(top: 14),
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF8FAFC),
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(
+                                              color: AppColors.primary.withValues(alpha: 0.25),
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            children: [
+                                              PhoneInputField(controller: _phoneController),
+                                              const SizedBox(height: 12),
+                                              if (_isSignUpMode) ...[
+                                                TermsAgreementCheckbox(
+                                                  value: _termsAccepted,
+                                                  onChanged: (val) =>
+                                                      setState(() => _termsAccepted = val ?? false),
+                                                ),
+                                                const SizedBox(height: 8),
+                                              ],
+                                              AppButton(
+                                                label: context.tr('ওটিপি (OTP) কোড পাঠান', 'Send OTP Code'),
+                                                isLoading: authRepo.isPhoneLoading,
+                                                onPressed: _handleSendOtp,
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                      child: Text(
+                                        context.tr('অথবা', 'OR'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.grey.shade500,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+
+                                // Option 3: Clean Single-Line Gmail & Password Pill Button
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: _selectedMethod == _AuthMethod.email
+                                          ? AppColors.primary
+                                          : AppColors.textPrimary,
+                                      backgroundColor: _selectedMethod == _AuthMethod.email
+                                          ? AppColors.primaryLight.withValues(alpha: 0.5)
+                                          : const Color(0xFFF8FAFC),
+                                      side: BorderSide(
+                                        color: _selectedMethod == _AuthMethod.email
+                                            ? AppColors.primary
+                                            : Colors.grey.shade300,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.email_outlined, size: 19),
+                                    label: Text(
+                                      _isSignUpMode
+                                          ? context.tr('জিমেইল ও পাসওয়ার্ড দিয়ে খুলুন', 'Sign up with Email')
+                                          : context.tr('জিমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ', 'Sign in with Email'),
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    onPressed: () => setState(() {
+                                      _selectedMethod = _selectedMethod == _AuthMethod.email
+                                          ? _AuthMethod.none
+                                          : _AuthMethod.email;
+                                      _errorMessage = null;
+                                    }),
+                                  ),
+                                ),
+
+                                // Smoothly expanded Gmail + Password Form
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeInOut,
+                                  child: _selectedMethod == _AuthMethod.email
+                                      ? Container(
+                                          margin: const EdgeInsets.only(top: 14),
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF8FAFC),
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(
+                                              color: AppColors.primary.withValues(alpha: 0.25),
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (_isSignUpMode) ...[
+                                                AppTextField(
+                                                  controller: _nameController,
+                                                  label: context.tr('আপনার পূর্ণ নাম', 'Full Name'),
+                                                  hint: context.tr('যেমন: মোঃ রফিকুল ইসলাম', 'e.g. Rafiqul Islam'),
+                                                  prefix: const Icon(Icons.person_outline_rounded, size: 20),
+                                                ),
+                                                const SizedBox(height: 10),
+                                              ],
+                                              AppTextField(
+                                                controller: _emailController,
+                                                label: context.tr('জিমেইল / ইমেইল', 'Gmail / Email'),
+                                                hint: 'example@gmail.com',
+                                                keyboardType: TextInputType.emailAddress,
+                                                prefix: const Icon(Icons.email_outlined, size: 20),
+                                              ),
+                                              const SizedBox(height: 10),
+                                              AppTextField(
+                                                controller: _passwordController,
+                                                label: context.tr('পাসওয়ার্ড', 'Password'),
+                                                hint: context.tr('কমপক্ষে ৬ অক্ষর', 'At least 6 characters'),
+                                                obscureText: _obscurePassword,
+                                                prefix: const Icon(Icons.lock_outline_rounded, size: 20),
+                                                suffix: IconButton(
+                                                  icon: Icon(
+                                                    _obscurePassword
+                                                        ? Icons.visibility_off_outlined
+                                                        : Icons.visibility_outlined,
+                                                    size: 20,
+                                                    color: AppColors.textMuted,
+                                                  ),
+                                                  onPressed: () => setState(
+                                                    () => _obscurePassword = !_obscurePassword,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 10),
+                                              if (_isSignUpMode) ...[
+                                                TermsAgreementCheckbox(
+                                                  value: _termsAccepted,
+                                                  onChanged: (val) =>
+                                                      setState(() => _termsAccepted = val ?? false),
+                                                ),
+                                                const SizedBox(height: 8),
+                                              ] else ...[
+                                                Align(
+                                                  alignment: Alignment.centerRight,
+                                                  child: TextButton(
+                                                    style: TextButton.styleFrom(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      minimumSize: Size.zero,
+                                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                    ),
+                                                    onPressed: _showForgotPasswordDialog,
+                                                    child: Text(
+                                                      context.tr('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot Password?'),
+                                                      style: const TextStyle(
+                                                        fontSize: 12.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: AppColors.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 8),
+                                              ],
+                                              AppButton(
+                                                label: _isSignUpMode
+                                                    ? context.tr('সাইন-আপ সম্পন্ন করুন', 'Create Account')
+                                                    : context.tr('সাইন-ইন করুন', 'Sign In'),
+                                                isLoading: authRepo.isLoading &&
+                                                    !authRepo.isGoogleLoading &&
+                                                    !authRepo.isPhoneLoading,
+                                                onPressed: _handleEmailAuth,
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+
+                          // Feature Highlights Strip (Warm, trustworthy, fills viewport naturally)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _trustChip(Icons.verified_user_outlined, context.tr('নিরাপদ লগইন', 'Secure')),
+                              _trustChip(Icons.cloud_done_outlined, context.tr('ক্লাউড সিঙ্ক', 'Cloud Sync')),
+                              _trustChip(Icons.home_work_outlined, context.tr('৬৪ জেলা কভারেজ', '64 Districts')),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Clean Bottom Switch Link
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _isSignUpMode
+                                    ? context.tr('আগে থেকেই অ্যাকাউন্ট আছে?', 'Already have an account?')
+                                    : context.tr('নতুন ইউজার?', 'New to ToLate?'),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _toggleSignUpMode,
+                                child: Text(
+                                  _isSignUpMode
+                                      ? context.tr('সাইন-ইন করুন', 'Sign In')
+                                      : context.tr('নতুন অ্যাকাউন্ট খুলুন', 'Create Account'),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _trustChip(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: AppColors.primary),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }
