@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/property_enums.dart';
@@ -6,6 +7,7 @@ import '../core/localization/app_localizations.dart';
 import '../core/widgets/app_logo.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/community_members_repository.dart';
+import '../paribarik_khoroch/app/app.dart';
 import 'app_colors.dart';
 import 'route_names.dart';
 
@@ -19,6 +21,49 @@ class CustomerShell extends StatefulWidget {
 }
 
 class _CustomerShellState extends State<CustomerShell> {
+  DateTime? _lastBackPressedAt;
+
+  void _handleShellBackPress(BuildContext context) {
+    final location = GoRouterState.of(context).matchedLocation;
+
+    // 1. If inside Family Finance nested app and it has inner pages, pop them first.
+    if (location.startsWith(RouteNames.familyFinance)) {
+      final innerNav = ParibarikKhorochApp.activeNavigatorKey?.currentState;
+      if (innerNav != null && innerNav.canPop()) {
+        innerNav.pop();
+        return;
+      }
+    }
+
+    // 2. If on any non-Home tab (Post, Finance, Mess Meal, Saved, Profile), return to Home.
+    if (location != RouteNames.home) {
+      context.go(RouteNames.home);
+      return;
+    }
+
+    // 3. On Home tab: require double-back within 2 seconds to exit cleanly.
+    final now = DateTime.now();
+    if (_lastBackPressedAt == null ||
+        now.difference(_lastBackPressedAt!) > const Duration(seconds: 2)) {
+      _lastBackPressedAt = now;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              context.trRead(
+                'অ্যাপ বন্ধ করতে আবার ব্যাক চাপুন',
+                'Press back again to exit',
+              ),
+            ),
+          ),
+        );
+      return;
+    }
+    SystemNavigator.pop();
+  }
+
   bool _isMessMode(BuildContext context) {
     try {
       final user = context.watch<AuthRepository>().currentUser;
@@ -341,39 +386,45 @@ class _CustomerShellState extends State<CustomerShell> {
       );
     }
 
-    return Scaffold(
-      body: widget.child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: (idx) => _onItemTapped(idx, context, isMessMode),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: context.tr('হোম', 'Home'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 26),
-            selectedIcon: const Icon(Icons.add_circle, color: AppColors.accent, size: 26),
-            label: context.tr('পোস্ট', 'Post'),
-          ),
-          NavigationDestination(
-            icon: Icon(financeIcon, color: AppColors.primary),
-            selectedIcon: Icon(financeSelectedIcon, color: AppColors.primary),
-            label: financeLabel,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.grid_view_outlined),
-            selectedIcon: const Icon(Icons.grid_view_rounded),
-            label: context.tr('সার্ভিস', 'Services'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: context.tr('প্রোফাইল', 'Profile'),
-          ),
-        ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleShellBackPress(context);
+      },
+      child: Scaffold(
+        body: widget.child,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: currentIndex,
+          onDestinationSelected: (idx) => _onItemTapped(idx, context, isMessMode),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: context.tr('হোম', 'Home'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.add_circle_outline, color: AppColors.accent, size: 26),
+              selectedIcon: const Icon(Icons.add_circle, color: AppColors.accent, size: 26),
+              label: context.tr('পোস্ট', 'Post'),
+            ),
+            NavigationDestination(
+              icon: Icon(financeIcon, color: AppColors.primary),
+              selectedIcon: Icon(financeSelectedIcon, color: AppColors.primary),
+              label: financeLabel,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.grid_view_outlined),
+              selectedIcon: const Icon(Icons.grid_view_rounded),
+              label: context.tr('সার্ভিস', 'Services'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded),
+              label: context.tr('প্রোফাইল', 'Profile'),
+            ),
+          ],
+        ),
       ),
     );
   }

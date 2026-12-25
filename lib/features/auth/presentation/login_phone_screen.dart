@@ -247,9 +247,16 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     final isSubmitting = authRepo.isPhoneLoading ||
         (authRepo.isLoading && !authRepo.isGoogleLoading);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
+    return PopScope(
+      canPop: !_isSignUpMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isSignUpMode) {
+          _switchMode(false);
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
       backgroundColor: const Color(0xFFF3F6F9),
       body: SingleChildScrollView(
         child: Column(
@@ -434,13 +441,13 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 Expanded(
                                   child: Text(
                                     _isSignUpMode
-                                        ? context.tr('সাইন-আপ করুন', 'Sign Up')
-                                        : context.tr('সাইন-ইন করুন', 'Sign In'),
+                                        ? context.tr('সাইন আপ', 'Sign Up')
+                                        : context.tr('সাইন ইন', 'Sign In'),
                                     textAlign: _isSignUpMode ? TextAlign.start : TextAlign.center,
                                     style: const TextStyle(
-                                      fontSize: 21,
+                                      fontSize: 22,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.textPrimary,
+                                      color: Color(0xFF0F172A),
                                     ),
                                   ),
                                 ),
@@ -458,36 +465,33 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               AppTextField(
                                 controller: _nameController,
                                 label: context.tr('আপনার নাম', 'Full Name'),
-                                hint: context.tr('যেমন: মোঃ রফিকুল ইসলাম', 'e.g. Rafiqul Islam'),
-                                prefix: const Icon(Icons.person_outline_rounded, size: 20),
+                                prefix: const Icon(Icons.person_outline_rounded, size: 20, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 12),
                             ],
 
-                            // Field 1: Gmail or Mobile Number
+                            // Field 1: Gmail or Mobile Number (clean blank box)
                             AppTextField(
                               controller: _identifierController,
                               label: context.tr('জিমেইল অথবা মোবাইল নম্বর', 'Gmail or Mobile Number'),
-                              hint: context.tr('জিমেইল বা মোবাইল নম্বর দিন', 'Enter Gmail or Mobile'),
                               keyboardType: TextInputType.emailAddress,
-                              prefix: const Icon(Icons.alternate_email_rounded, size: 20),
+                              prefix: const Icon(Icons.alternate_email_rounded, size: 20, color: Color(0xFF334155)),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
 
-                            // Field 2: Password
+                            // Field 2: Password (clean blank box)
                             AppTextField(
                               controller: _passwordController,
                               label: context.tr('পাসওয়ার্ড', 'Password'),
-                              hint: context.tr('আপনার পাসওয়ার্ড দিন', 'Enter your password'),
                               obscureText: _obscurePassword,
-                              prefix: const Icon(Icons.lock_outline_rounded, size: 20),
+                              prefix: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF334155)),
                               suffix: IconButton(
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
                                   size: 20,
-                                  color: AppColors.textMuted,
+                                  color: const Color(0xFF475569),
                                 ),
                                 onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
@@ -525,8 +529,8 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             // Primary Submit CTA
                             AppButton(
                               label: _isSignUpMode
-                                  ? context.tr('সাইন-আপ করুন', 'Sign Up')
-                                  : context.tr('সাইন-ইন করুন', 'Sign In'),
+                                  ? context.tr('সাইন আপ', 'Sign Up')
+                                  : context.tr('সাইন ইন', 'Sign In'),
                               isLoading: isSubmitting,
                               onPressed: _handlePrimarySubmit,
                             ),
@@ -580,9 +584,9 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
-                                            context.tr('সাইন-আপ করুন', 'Sign Up'),
+                                            context.tr('সাইন আপ', 'Sign Up'),
                                             style: const TextStyle(
-                                              fontSize: 13.5,
+                                              fontSize: 14,
                                               fontWeight: FontWeight.w800,
                                             ),
                                             maxLines: 1,
@@ -596,7 +600,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             else ...[
                               GoogleSignInButton(
                                 isLoading: authRepo.isGoogleLoading,
-                                label: context.tr('Google দিয়ে সাইন-আপ করুন', 'Sign up with Google'),
+                                label: context.tr('Google দিয়ে সাইন আপ', 'Sign up with Google'),
                                 onPressed: _handleGoogleAuth,
                               ),
                               const SizedBox(height: 12),
@@ -613,7 +617,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                   TextButton(
                                     onPressed: () => _switchMode(false),
                                     child: Text(
-                                      context.tr('সাইন-ইন করুন', 'Sign In'),
+                                      context.tr('সাইন ইন', 'Sign In'),
                                       style: const TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w800,
@@ -635,6 +639,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
           ],
         ),
       ),
+    ),
     ),
     );
   }

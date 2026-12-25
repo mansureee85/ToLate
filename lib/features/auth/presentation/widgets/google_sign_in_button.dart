@@ -89,53 +89,40 @@ class _GoogleLogoPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
     final double h = size.height;
-    final double strokeWidth = w * 0.22;
+    final double strokeWidth = w * 0.21;
     final center = Offset(w / 2, h / 2);
     final radius = (w - strokeWidth) / 2;
-
     final rect = Rect.fromCircle(center: center, radius: radius);
 
-    // Red arc (Top)
-    final redPaint = Paint()
-      ..color = const Color(0xFFEA4335)
+    const double deg = 3.141592653589793 / 180.0;
+
+    Paint arcPaint(Color c) => Paint()
+      ..color = c
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.butt;
-    canvas.drawArc(rect, -3.14159 * 0.75, 3.14159 * 0.5, false, redPaint);
 
-    // Yellow arc (Left / Bottom-Left)
-    final yellowPaint = Paint()
-      ..color = const Color(0xFFFBBC05)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawArc(rect, -3.14159 * 1.25, 3.14159 * 0.5, false, yellowPaint);
+    // Red (top-left to top-right, stopping cleanly at -42° to leave the iconic 'G' gap)
+    canvas.drawArc(rect, 212 * deg, 106 * deg, false, arcPaint(const Color(0xFFEA4335)));
 
-    // Green arc (Bottom)
-    final greenPaint = Paint()
-      ..color = const Color(0xFF34A853)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawArc(rect, 3.14159 * 0.25, 3.14159 * 0.5, false, greenPaint);
+    // Yellow (left side: 148° to 214°)
+    canvas.drawArc(rect, 148 * deg, 66 * deg, false, arcPaint(const Color(0xFFFBBC05)));
 
-    // Blue arc & Crossbar (Right / Center)
-    final bluePaint = Paint()
-      ..color = const Color(0xFF4285F4)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawArc(rect, -3.14159 * 0.25, 3.14159 * 0.5, false, bluePaint);
+    // Green (bottom: 42° to 150°)
+    canvas.drawArc(rect, 42 * deg, 108 * deg, false, arcPaint(const Color(0xFF34A853)));
 
-    // Blue Horizontal Bar
+    // Blue (right-bottom curve: -6° to +45°)
+    canvas.drawArc(rect, -6 * deg, 51 * deg, false, arcPaint(const Color(0xFF4285F4)));
+
+    // Blue horizontal crossbar of 'G' (from center to right edge)
     final barPaint = Paint()
       ..color = const Color(0xFF4285F4)
       ..style = PaintingStyle.fill;
     final barRect = Rect.fromLTRB(
-      w * 0.45,
-      h * 0.5 - strokeWidth / 2,
-      w * 0.95,
-      h * 0.5 + strokeWidth / 2,
+      w * 0.50,
+      h * 0.50 - strokeWidth * 0.48,
+      w * 0.98,
+      h * 0.50 + strokeWidth * 0.48,
     );
     canvas.drawRect(barRect, barPaint);
   }

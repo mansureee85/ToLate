@@ -13,6 +13,10 @@ class ParibarikKhorochApp extends StatefulWidget {
   final FinanceRepository repository;
   final String initialRoute;
 
+  /// Exposed so the host shell's hardware Back handler can pop nested
+  /// Paribarik Khoroch screens step-by-step before leaving the tab.
+  static GlobalKey<NavigatorState>? activeNavigatorKey;
+
   const ParibarikKhorochApp({
     super.key,
     required this.repository,
@@ -26,6 +30,20 @@ class ParibarikKhorochApp extends StatefulWidget {
 class _ParibarikKhorochAppState extends State<ParibarikKhorochApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final GlobalVoiceRouteObserver _routeObserver = GlobalVoiceRouteObserver();
+
+  @override
+  void initState() {
+    super.initState();
+    ParibarikKhorochApp.activeNavigatorKey = _navigatorKey;
+  }
+
+  @override
+  void dispose() {
+    if (ParibarikKhorochApp.activeNavigatorKey == _navigatorKey) {
+      ParibarikKhorochApp.activeNavigatorKey = null;
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
