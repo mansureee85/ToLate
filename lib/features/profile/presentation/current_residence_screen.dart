@@ -9,6 +9,7 @@ import '../../../core/services/contact_picker_helper.dart';
 import '../../../core/services/location_auto_fill_service.dart';
 import '../../../core/services/residence_reminder_service.dart';
 import '../../../core/services/settings_preferences_service.dart';
+import '../../../core/services/voice_learning_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
@@ -83,6 +84,8 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
   bool _isVoiceParsing = false;
   bool _isSaving = false;
   bool _retryGpsOnResume = false;
+  String? _lastVoiceTranscript;
+  Map<String, String?> _lastVoiceAiSnapshot = {};
 
   @override
   void initState() {
@@ -351,14 +354,51 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
         spokenText: spoken,
       );
       if (!mounted) return;
+      final aiPredicted = <String, String?>{
+        'division': parsed.division,
+        'district': parsed.district,
+        'upazila': parsed.upazilaThana,
+        'area': parsed.area,
+        'houseName': parsed.houseName,
+        'ownerName': parsed.ownerName,
+        'buildingType': _buildingType,
+      };
+      final learned = VoiceLearningService.instance.findLearnedOverrides(
+        domain: 'residence',
+        spokenTranscript: spoken,
+        aiPredicted: aiPredicted,
+      );
+      final effDiv = learned['division'] ?? parsed.division;
+      final effDist = learned['district'] ?? parsed.district;
+      final effUpa = learned['upazila'] ?? parsed.upazilaThana;
+      final effArea = learned['area'] ?? parsed.area;
+      final effHouse = learned['houseName'] ?? parsed.houseName;
+      final effOwner = learned['ownerName'] ?? parsed.ownerName;
+      final effType = learned['buildingType'];
+
       setState(() {
-        if (parsed.houseName.isNotEmpty) _houseNameCtrl.text = parsed.houseName;
+        _lastVoiceTranscript = spoken;
+        _lastVoiceAiSnapshot = {
+          'division': effDiv,
+          'district': effDist,
+          'upazila': effUpa,
+          'area': effArea,
+          'houseName': effHouse,
+          'ownerName': effOwner,
+          'buildingType': (effType != null && _buildingTypes.contains(effType))
+              ? effType
+              : _buildingType,
+        };
+        if (effHouse.isNotEmpty) _houseNameCtrl.text = effHouse;
         if (parsed.houseNumber.isNotEmpty) _houseNumberCtrl.text = parsed.houseNumber;
         if (parsed.flatOrRoomNumber.isNotEmpty) _flatRoomCtrl.text = parsed.flatOrRoomNumber;
-        if (parsed.area.isNotEmpty) _areaCtrl.text = parsed.area;
+        if (effArea.isNotEmpty) _areaCtrl.text = effArea;
         if (parsed.detailedAddress.isNotEmpty) _detailAddrCtrl.text = parsed.detailedAddress;
-        if (parsed.ownerName.isNotEmpty) _ownerNameCtrl.text = parsed.ownerName;
+        if (effOwner.isNotEmpty) _ownerNameCtrl.text = effOwner;
         if (parsed.ownerPhone.isNotEmpty) _ownerPhoneCtrl.text = parsed.ownerPhone;
+        if (effType != null && _buildingTypes.contains(effType)) {
+          _buildingType = effType;
+        }
         if (parsed.totalBuildingFloors != null) {
           _totalBuildingFloors = parsed.totalBuildingFloors!.clamp(1, 25);
         }
@@ -373,17 +413,24 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
         if (parsed.serviceCharge != null) _serviceChargeCtrl.text = parsed.serviceCharge!.toStringAsFixed(0);
         _matchLocationDropdowns(
           locRepo,
-          divisionText: parsed.division,
-          districtText: parsed.district,
-          upazilaText: parsed.upazilaThana,
+          divisionText: effDiv,
+          districtText: effDist,
+          upazilaText: effUpa,
         );
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.trRead(
-            'ভয়েস থেকে বাসার তথ্য ফর্মে পূরণ হয়েছে! যাচাই করে সেভ করুন।',
-            'Voice details filled into the form! Review and save.',
-          )),
+          content: Text(
+            learned.isNotEmpty
+                ? context.trRead(
+                    'আপনার শেখানো নিয়ম অনুযায়ী ভয়েস থেকে তথ্য পূরণ হয়েছে!',
+                    'Auto-filled using your learned voice preferences!',
+                  )
+                : context.trRead(
+                    'ভয়েস থেকে বাসার তথ্য ফর্মে পূরণ হয়েছে! ভুল থাকলে ঠিক করে সেভ করুন—এআই শিখে নেবে।',
+                    'Voice details filled! Edit any mistake before saving so AI learns it.',
+                  ),
+          ),
           backgroundColor: AppColors.primary,
         ),
       );
@@ -458,20 +505,46 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
       try {
         await ResidenceReminderService.cancelAll().timeout(const Duration(seconds: 2));
       } catch (_) {}
+
+      int learnedCount = 0;
+      if (_lastVoiceTranscript != null && _lastVoiceTranscript!.isNotEmpty) {
+        learnedCount = await VoiceLearningService.instance.recordCorrections(
+          domain: 'residence',
+          spokenTranscript: _lastVoiceTranscript!,
+          aiPredicted: _lastVoiceAiSnapshot,
+          userFinal: {
+            'division': divName,
+            'district': distName,
+            'upazila': upaName,
+            'area': _areaCtrl.text.trim(),
+            'houseName': _houseNameCtrl.text.trim(),
+            'ownerName': _ownerNameCtrl.text.trim(),
+            'buildingType': _buildingType,
+          },
+        );
+      }
+
       if (mounted) {
         Navigator.of(context).pop();
+        final learnedSuffix = learnedCount > 0
+            ? context.trRead(
+                ' (এআই আপনার $learnedCountটি সংশোধন শিখে নিয়েছে!)',
+                ' (AI learned $learnedCount correction(s)!)',
+              )
+            : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              matched
-                  ? context.trRead(
-                      'বাসার তথ্য সেভ হয়েছে ও বাড়ির মালিকের কাছে অটো-যাচাই নোটিফিকেশন পাঠানো হয়েছে!',
-                      'Residence saved & auto-verification sent to the landlord!',
-                    )
-                  : context.trRead(
-                      'বর্তমান বাসার তথ্য সেভ হয়েছে! মালিক অ্যাপে যুক্ত হলেই অটো-ম্যাচ নোটিফিকেশন চলে যাবে।',
-                      'Residence saved! Auto-match notification will be sent when the owner joins.',
-                    ),
+              (matched
+                      ? context.trRead(
+                          'বাসার তথ্য সেভ হয়েছে ও বাড়ির মালিকের কাছে অটো-যাচাই নোটিফিকেশন পাঠানো হয়েছে!',
+                          'Residence saved & auto-verification sent to the landlord!',
+                        )
+                      : context.trRead(
+                          'বর্তমান বাসার তথ্য সেভ হয়েছে! মালিক অ্যাপে যুক্ত হলেই অটো-ম্যাচ নোটিফিকেশন চলে যাবে।',
+                          'Residence saved! Auto-match notification will be sent when the owner joins.',
+                        )) +
+                  learnedSuffix,
             ),
             backgroundColor: AppColors.success,
           ),

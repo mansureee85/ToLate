@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/services/voice_learning_service.dart';
 import 'dynamic_ai_rules_service.dart';
 
 class GeminiAiService {
@@ -192,10 +193,14 @@ Return ONLY a valid JSON object without any code fences or markdown:
     try {
       final apiKey = await getApiKey();
 
+      final learnedHints =
+          VoiceLearningService.instance.buildPromptHints(domain: 'expense') +
+          VoiceLearningService.instance.buildPromptHints(domain: 'income');
+
       final systemInstruction = '''
 You are an expert Bangladeshi Family & Office Expense accounting assistant.
 Your job is to analyze spoken or typed financial transaction sentences (in Bengali, Banglish, or English) and extract structured data.
-
+$learnedHints
 Rules:
 1. "amount": Number (extract total taka/amount).
 2. "forWhom": Exact person/member name mentioned by the user (e.g., if user says "সামিয়ার জন্য" or "রাইসার জন্য", return "সামিয়া" or "রাইসা" even if not in Known members yet!), or 'Office', or 'Family'. Known members: ${familyMembers.join(', ')}. Only set "forWhom": "Office" if explicitly related to office/daptorik/khata/pen/conveyance for work.

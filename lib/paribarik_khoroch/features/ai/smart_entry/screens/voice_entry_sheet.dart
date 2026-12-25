@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../../core/services/voice_learning_service.dart';
 import '../../../../app/constants/app_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/brand_colors.dart';
@@ -119,6 +120,8 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
   VoiceFarmingDraft? _farmingDraft;
   String? _matchedReimbursementId;
   TransactionType _transactionType = TransactionType.expense;
+  String? _voiceLearningTranscript;
+  Map<String, String?> _voiceLearningAiSnapshot = {};
 
   @override
   void initState() {

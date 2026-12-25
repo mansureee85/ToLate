@@ -826,6 +826,23 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
     } else {
       await finance.addTransaction(tx);
     }
+
+    int learnedCount = 0;
+    if (_voiceLearningTranscript != null && _voiceLearningTranscript!.isNotEmpty) {
+      learnedCount = await VoiceLearningService.instance.recordCorrections(
+        domain: _transactionType == TransactionType.income ? 'income' : 'expense',
+        spokenTranscript: _voiceLearningTranscript!,
+        aiPredicted: _voiceLearningAiSnapshot,
+        userFinal: {
+          'category': _parsedCategory,
+          'forWhom': _parsedForWhom,
+          'paidBy': _parsedPaidBy,
+          'transportFrom': _fromController.text.trim(),
+          'transportTo': _toController.text.trim(),
+        },
+      );
+    }
+
     if (mounted) {
       final baseMsg = _transactionType == TransactionType.reimbursement
           ? '🏢 অফিস রিফান্ড সফলভাবে জমা হয়েছে!'
@@ -834,9 +851,12 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
               : (_isOffice
                   ? '🏢 Office expense posted successfully!'
                   : '✅ Expense posted successfully to ledger!'));
+      final learnedNote = learnedCount > 0
+          ? '\n🧠 এআই আপনার $learnedCountটি সংশোধন শিখে নিয়েছে!'
+          : '';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$baseMsg${impactLine.isNotEmpty ? '\n$impactLine' : ''}'),
+          content: Text('$baseMsg${impactLine.isNotEmpty ? '\n$impactLine' : ''}$learnedNote'),
           backgroundColor: isIncoming
               ? AppColors.incomeGreen
               : (_isOffice ? const Color(0xFF00897B) : BrandColors.primary),

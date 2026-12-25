@@ -303,6 +303,46 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
             _matchedReimbursementId = null;
           }
         }
+
+        // Apply any previously learned user voice corrections automatically!
+        final learningDomain =
+            _transactionType == TransactionType.income ? 'income' : 'expense';
+        final aiSnap = <String, String?>{
+          'category': _parsedCategory,
+          'forWhom': _parsedForWhom,
+          'paidBy': _parsedPaidBy,
+          'transportFrom': _fromController.text.trim(),
+          'transportTo': _toController.text.trim(),
+        };
+        final overrides = VoiceLearningService.instance.findLearnedOverrides(
+          domain: learningDomain,
+          spokenTranscript: result.rawSpokenText,
+          aiPredicted: aiSnap,
+        );
+        if (overrides.containsKey('category') && overrides['category']!.isNotEmpty) {
+          _parsedCategory = overrides['category']!;
+        }
+        if (overrides.containsKey('forWhom') && overrides['forWhom']!.isNotEmpty) {
+          _parsedForWhom = overrides['forWhom']!;
+          _isOffice = _parsedForWhom == 'Office';
+        }
+        if (overrides.containsKey('paidBy') && overrides['paidBy']!.isNotEmpty) {
+          _parsedPaidBy = overrides['paidBy']!;
+        }
+        if (overrides.containsKey('transportFrom') && overrides['transportFrom']!.isNotEmpty) {
+          _fromController.text = overrides['transportFrom']!;
+        }
+        if (overrides.containsKey('transportTo') && overrides['transportTo']!.isNotEmpty) {
+          _toController.text = overrides['transportTo']!;
+        }
+        _voiceLearningTranscript = result.rawSpokenText;
+        _voiceLearningAiSnapshot = {
+          'category': _parsedCategory,
+          'forWhom': _parsedForWhom,
+          'paidBy': _parsedPaidBy,
+          'transportFrom': _fromController.text.trim(),
+          'transportTo': _toController.text.trim(),
+        };
       });
     }
   }

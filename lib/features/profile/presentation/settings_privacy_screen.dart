@@ -8,6 +8,7 @@ import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/settings_preferences_service.dart';
+import '../../../core/services/voice_learning_service.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../data/repositories/auth_repository.dart';
 import 'widgets/settings_sheets.dart';
@@ -54,6 +55,138 @@ class _SettingsPrivacyScreenState extends State<SettingsPrivacyScreen> {
 
 📲 এখনই Google Play Store থেকে ডাউনলোড করুন:
 $_playStoreUrl''';
+
+  void _showLearnedVoiceRulesSheet(BuildContext context) {
+    VoiceLearningService.instance.init();
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => AnimatedBuilder(
+        animation: VoiceLearningService.instance,
+        builder: (ctx, _) {
+          final rules = VoiceLearningService.instance.rules;
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.68,
+            maxChildSize: 0.9,
+            minChildSize: 0.45,
+            builder: (_, scrollCtrl) => Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.psychology_alt_rounded, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          ctx.tr('AI ভয়েস লার্নিং মেমোরি (${rules.length})', 'AI Voice Memory (${rules.length})'),
+                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (rules.isNotEmpty)
+                        TextButton(
+                          onPressed: () async {
+                            await VoiceLearningService.instance.clearAllRules();
+                          },
+                          child: Text(
+                            ctx.tr('সব মুছুন', 'Clear All'),
+                            style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: rules.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              ctx.tr(
+                                'ভয়েস দিয়ে তথ্য দেওয়ার পর আপনি কোনো ভুল সংশোধন করে সেভ করলেই এআই সেটি এখানে স্বয়ংক্রিয়ভাবে শিখে রাখবে এবং পরের বার নিজেই সঠিকটা বসিয়ে দেবে।',
+                                'Whenever you edit an AI-filled voice entry before saving, ToLate automatically learns it here and applies it next time.',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          controller: scrollCtrl,
+                          padding: const EdgeInsets.all(14),
+                          itemCount: rules.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (_, idx) {
+                            final r = rules[idx];
+                            return Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '🎙️ "${r.triggerPhrase}"',
+                                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${r.field} → ${r.correctedValue}',
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        if (r.aiGuessedValue != null && r.aiGuessedValue!.isNotEmpty)
+                                          Text(
+                                            'আগে ভুল ছিল: ${r.aiGuessedValue} • ব্যবহৃত: ${r.hitCount} বার',
+                                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+                                    onPressed: () => VoiceLearningService.instance.deleteRule(r.id),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   void _showShareAppSheet(BuildContext context) {
     showModalBottomSheet(
@@ -280,6 +413,18 @@ $_playStoreUrl''';
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showNotificationPreferencesSheet(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.psychology_alt_rounded, color: AppColors.primary),
+            title: Text(context.tr('AI ভয়েস লার্নিং মেমোরি', 'AI Voice Learning Memory')),
+            subtitle: Text(
+              context.tr(
+                'ভয়েস সংশোধন থেকে এআই যা শিখেছে তা দেখুন ও পরিচালনা করুন',
+                'View & manage rules AI learned from your voice corrections',
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showLearnedVoiceRulesSheet(context),
           ),
           ListTile(
             leading: const Icon(Icons.security_rounded, color: AppColors.primary),

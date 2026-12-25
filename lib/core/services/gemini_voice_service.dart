@@ -8,6 +8,7 @@ import '../constants/property_enums.dart';
 import '../errors/app_error.dart';
 import '../speech/audio_recorder_adapter.dart';
 import 'ai_config_service.dart';
+import 'voice_learning_service.dart';
 
 /// Structured property search parameters extracted from natural Bangla/English speech.
 /// Mirrors all manual SearchWizardScreen parameters for 100% search parity.
@@ -165,10 +166,13 @@ class GeminiVoiceService {
       return VoiceSearchExtraction(transcript: transcript);
     }
 
+    final learnedHints =
+        VoiceLearningService.instance.buildPromptHints(domain: 'property');
+
     final extractionPrompt = '''
 Extract Bangladesh property search filters from this query:
 "$transcript"
-
+$learnedHints
 Return a valid JSON object with these exact keys (use null if not mentioned):
 {
   "transcript": "$transcript",
@@ -198,23 +202,30 @@ Return valid JSON only.
       );
 
       final parsed = parseSearchExtractionJson(rawJson);
-      if (parsed.transcript.isEmpty) {
-        return VoiceSearchExtraction(
-          transcript: transcript,
-          intent: parsed.intent,
-          division: parsed.division,
-          district: parsed.district,
-          upazilaThana: parsed.upazilaThana,
-          unionWard: parsed.unionWard,
-          area: parsed.area,
-          minPrice: parsed.minPrice,
-          maxPrice: parsed.maxPrice,
-          minBedrooms: parsed.minBedrooms,
-          minBathrooms: parsed.minBathrooms,
-          amenities: parsed.amenities,
-        );
-      }
-      return parsed;
+      final overrides = VoiceLearningService.instance.findLearnedOverrides(
+        domain: 'property',
+        spokenTranscript: transcript,
+        aiPredicted: {
+          'division': parsed.division,
+          'district': parsed.district,
+          'upazila': parsed.upazilaThana,
+          'area': parsed.area,
+        },
+      );
+      return VoiceSearchExtraction(
+        transcript: parsed.transcript.isEmpty ? transcript : parsed.transcript,
+        intent: parsed.intent,
+        division: overrides['division'] ?? parsed.division,
+        district: overrides['district'] ?? parsed.district,
+        upazilaThana: overrides['upazila'] ?? parsed.upazilaThana,
+        unionWard: parsed.unionWard,
+        area: overrides['area'] ?? parsed.area,
+        minPrice: parsed.minPrice,
+        maxPrice: parsed.maxPrice,
+        minBedrooms: parsed.minBedrooms,
+        minBathrooms: parsed.minBathrooms,
+        amenities: parsed.amenities,
+      );
     } catch (e) {
       debugPrint('[GeminiVoiceService] Smart filter fallback notice: $e');
       return VoiceSearchExtraction(transcript: transcript);

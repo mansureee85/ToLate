@@ -6,6 +6,7 @@ import '../../data/repositories/interaction_repository.dart';
 import '../../data/repositories/property_repository.dart';
 import '../../data/repositories/tenant_residence_repository.dart';
 import '../../paribarik_khoroch/core/services/cloud_sync_service.dart';
+import 'voice_learning_service.dart';
 
 /// Unified post-login & cross-device cloud sync trigger.
 /// Ensures that logging into the same account on a second phone pulls
@@ -28,6 +29,7 @@ class UserDataSyncService {
       residenceRepo.refreshFromCloud(),
       propertyRepo.fetchListingsFromCloud(),
       membersRepo.startListening(uid),
+      VoiceLearningService.instance.init(userId: uid),
       CloudSyncService.instance.init(),
     ]);
   }
