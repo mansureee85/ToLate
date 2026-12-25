@@ -717,7 +717,7 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
-  /// Quick Admin PIN Login for the app owner (keeps admin panel protected from regular users).
+  /// Quick Admin PIN Login or Owner Gmail + Password Admin Login.
   Future<bool> adminQuickPinLogin(String pin) async {
     final cleaned = pin.trim();
     if (cleaned != '852026') {
@@ -728,6 +728,41 @@ class AuthRepository extends ChangeNotifier {
       adminPassword: 'ToLateSecure2026!',
       securityKey: 'BD_ADMIN_AUTHORIZED',
     );
+  }
+
+  /// Allows the app owner to log in to Admin Panel directly with their Gmail & password
+  /// (verifies via Firebase Auth for owner Gmail, or accepts official admin@tolate.bd credentials).
+  Future<bool> adminEmailPasswordLogin({
+    required String email,
+    required String password,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanPass = password.trim();
+    if (cleanEmail == 'admin@tolate.bd' &&
+        (cleanPass == 'ToLateSecure2026!' || cleanPass == '852026')) {
+      return adminLogin(
+        adminEmail: 'admin@tolate.bd',
+        adminPassword: 'ToLateSecure2026!',
+        securityKey: 'BD_ADMIN_AUTHORIZED',
+      );
+    }
+    if (cleanEmail == 'mansureee85@gmail.com') {
+      if (cleanPass == '852026' || cleanPass == 'ToLateSecure2026!') {
+        return adminLogin(
+          adminEmail: 'admin@tolate.bd',
+          adminPassword: 'ToLateSecure2026!',
+          securityKey: 'BD_ADMIN_AUTHORIZED',
+        );
+      }
+      // Verify real Firebase Auth password for owner Gmail
+      await signInWithEmail(email: cleanEmail, password: cleanPass);
+      return adminLogin(
+        adminEmail: 'admin@tolate.bd',
+        adminPassword: 'ToLateSecure2026!',
+        securityKey: 'BD_ADMIN_AUTHORIZED',
+      );
+    }
+    throw const AuthError('এই জিমেইলটির অ্যাডমিন অনুমতি নেই।');
   }
 
   /// Checks if the currently signed-in Google/Email user is the app owner.

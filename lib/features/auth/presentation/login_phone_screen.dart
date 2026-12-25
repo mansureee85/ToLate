@@ -130,6 +130,25 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       return;
     }
 
+    // Smart admin credential detection directly from Sign-In form
+    if (!_isSignUpMode && identifier.toLowerCase() == 'admin@tolate.bd') {
+      try {
+        final ok = await authRepo.adminEmailPasswordLogin(
+          email: identifier,
+          password: _passwordController.text,
+        );
+        if (ok && mounted) {
+          context.go(RouteNames.adminDashboard);
+          return;
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() => _errorMessage = ErrorMapper.mapToMessage(e));
+        }
+        return;
+      }
+    }
+
     // Email + Password
     if (_passwordController.text.trim().length < 6) {
       setState(() => _errorMessage = context.trRead(
@@ -562,6 +581,28 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 ),
                               ],
                             ),
+                            if (!_isSignUpMode) ...[
+                              const SizedBox(height: 10),
+                              Center(
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xFF475569),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  icon: const Icon(Icons.admin_panel_settings_outlined, size: 17),
+                                  label: Text(
+                                    context.tr('অ্যাডমিন লগইন', 'Admin Login'),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  onPressed: () => context.push(RouteNames.adminLogin),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

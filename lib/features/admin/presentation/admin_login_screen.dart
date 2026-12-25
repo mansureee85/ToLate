@@ -23,7 +23,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _keyController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  bool _useFullCredentials = false;
+  bool _useFullCredentials = true;
   bool _obscurePin = true;
   bool _isLoading = false;
   String? _errorMessage;
@@ -40,10 +40,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       final authRepo = context.read<AuthRepository>();
       final bool success;
       if (_useFullCredentials) {
-        success = await authRepo.adminLogin(
-          adminEmail: _emailController.text.trim(),
-          adminPassword: _passwordController.text.trim(),
-          securityKey: _keyController.text.trim(),
+        success = await authRepo.adminEmailPasswordLogin(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
         );
       } else {
         success = await authRepo.adminQuickPinLogin(_pinController.text.trim());
@@ -133,20 +132,23 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       ] else ...[
                         AppTextField(
                           controller: _emailController,
-                          label: 'অফিসিয়াল এডমিন ইমেইল',
+                          label: 'অ্যাডমিন জিমেইল',
                           keyboardType: TextInputType.emailAddress,
+                          prefix: const Icon(Icons.alternate_email_rounded, size: 20, color: Color(0xFF334155)),
                         ),
                         const SizedBox(height: 12),
                         AppTextField(
                           controller: _passwordController,
-                          label: 'মাস্টার পাসওয়ার্ড',
-                          obscureText: true,
-                        ),
-                        const SizedBox(height: 12),
-                        AppTextField(
-                          controller: _keyController,
-                          label: '2FA সিকিউরিটি কি',
-                          obscureText: true,
+                          label: 'পাসওয়ার্ড (অথবা ৬ সংখ্যার পিন)',
+                          obscureText: _obscurePin,
+                          prefix: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF334155)),
+                          suffix: IconButton(
+                            icon: Icon(
+                              _obscurePin ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              size: 20,
+                            ),
+                            onPressed: () => setState(() => _obscurePin = !_obscurePin),
+                          ),
                         ),
                       ],
                       if (_errorMessage != null) ...[
