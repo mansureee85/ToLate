@@ -21,6 +21,7 @@ import '../../../../shared/models/transaction_model.dart';
 import '../../../../shared/models/transport_route_model.dart';
 import '../../../../shared/utils/custom_dropdown_helper.dart';
 import '../../../../shared/widgets/balance_impact_preview_box.dart';
+import '../../../../shared/widgets/event_name_field.dart';
 import '../../../loans/presentation/widgets/loan_remaining_preview_box.dart';
 import '../../../../shared/widgets/transport_location_field.dart';
 import '../../voice/voice_ai_parser.dart';
@@ -119,6 +120,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
   VoiceOfficeMealDraft? _officeMealDraft;
   VoiceFarmingDraft? _farmingDraft;
   String? _matchedReimbursementId;
+  bool _isStandaloneEventCreation = false;
   TransactionType _transactionType = TransactionType.expense;
   String? _voiceLearningTranscript;
   Map<String, String?> _voiceLearningAiSnapshot = {};

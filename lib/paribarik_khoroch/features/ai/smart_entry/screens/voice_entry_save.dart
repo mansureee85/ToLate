@@ -3,6 +3,26 @@ part of 'voice_entry_sheet.dart';
 extension _VoiceEntrySave on _VoiceEntrySheetState {
   void _confirmAndSave() async {
     final finance = context.read<FinanceProvider>();
+    if (_isStandaloneEventCreation) {
+      final ev = _eventController.text.trim();
+      if (ev.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ইভেন্টের নাম লিখুন।')),
+        );
+        return;
+      }
+      await EventNameHelper.remember(finance, ev);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ইভেন্ট সেভ হয়েছে: $ev'), backgroundColor: Colors.indigo),
+        );
+        Navigator.pop(context);
+      }
+      return;
+    }
+    if (_eventController.text.trim().isNotEmpty) {
+      EventNameHelper.remember(finance, _eventController.text);
+    }
 
     if (_farmingDraft != null) {
       final d = _farmingDraft!;

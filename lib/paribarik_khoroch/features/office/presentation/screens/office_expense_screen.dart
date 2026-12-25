@@ -7,6 +7,7 @@ import '../../../../shared/models/transaction_model.dart';
 import '../../../../shared/enums/reimbursement_status.dart';
 import '../../../../shared/enums/transaction_type.dart';
 import '../../../expense/presentation/screens/expense_entry_screen.dart';
+import '../../../expense/presentation/widgets/expandable_date_section.dart';
 import '../widgets/office_3d_box_card.dart';
 import '../widgets/office_expense_summary_card.dart';
 import '../widgets/office_expense_list_item.dart';
@@ -21,12 +22,13 @@ class OfficeExpenseScreen extends StatefulWidget {
 
 class _OfficeExpenseScreenState extends State<OfficeExpenseScreen> {
   int _filterIndex = 0; // 0 = All, 1 = Pending, 2 = Settled
+  final Set<String> _expandedDays = {};
+
+  String _dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
   void _showSettlementDialog(BuildContext context, TransactionModel tx) {
     final amountController = TextEditingController(text: tx.pendingReimbursementAmount.toStringAsFixed(2));
-    final finance = context.read<FinanceProvider>();
-    final walletOptions = finance.accounts.map((a) => a.name).toList();
-    String destinationAccount = walletOptions.isNotEmpty ? walletOptions.first : 'My Pocket (আমার পকেট)';
+    String destinationAccount = 'Mansur Pocket';
 
     showDialog(
       context: context,
@@ -49,10 +51,12 @@ class _OfficeExpenseScreenState extends State<OfficeExpenseScreen> {
             DropdownButtonFormField<String>(
               initialValue: destinationAccount,
               decoration: const InputDecoration(labelText: 'Received To'),
-              items: walletOptions
-                  .map((w) => DropdownMenuItem(value: w, child: Text(w)))
-                  .toList(),
-              onChanged: (val) => destinationAccount = val ?? destinationAccount,
+              items: const [
+                DropdownMenuItem(value: 'Mansur Pocket', child: Text('Mansur Pocket')),
+                DropdownMenuItem(value: 'Pubali Bank', child: Text('Pubali Bank')),
+                DropdownMenuItem(value: 'Sarmin', child: Text('Sarmin')),
+              ],
+              onChanged: (val) => destinationAccount = val ?? 'Mansur Pocket',
             ),
           ],
         ),
@@ -175,23 +179,51 @@ class _OfficeExpenseScreenState extends State<OfficeExpenseScreen> {
                       MaterialPageRoute(builder: (_) => const ExpenseEntryScreen(initialForWhom: 'Office', initialCategory: 'Office')),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 84),
-                    itemCount: visibleList.length,
-                    itemBuilder: (context, index) {
-                      final item = visibleList[index];
-                      return OfficeExpenseListItem(
-                        transaction: item,
-                        onTap: () => Office3dBoxCard.showDetailSheet(context, item, finance),
-                        onReimburse: item.isReimbursable && item.reimbursementStatus != ReimbursementStatus.settled
-                            ? () => _showSettlementDialog(context, item)
-                            : null,
-                      );
-                    },
-                  ),
+                : _buildGroupedList(context, visibleList, finance),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildGroupedList(BuildContext context, List<TransactionModel> list, FinanceProvider finance) {
+    final Map<String, List<TransactionModel>> grouped = {};
+    for (final tx in list) {
+      grouped.putIfAbsent(_dayKey(tx.date), () => []).add(tx);
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 84),
+      children: grouped.entries.map((entry) {
+        final items = entry.value;
+        final dayDate = DateTime(items.first.date.year, items.first.date.month, items.first.date.day);
+        final dayTotal = items.fold(0.0, (s, t) => s + t.amount);
+        final key = entry.key;
+        final expanded = _expandedDays.contains(key);
+        return ExpandableDateSection(
+          date: dayDate,
+          dayTotal: dayTotal,
+          expenseCount: items.length,
+          isExpanded: expanded,
+          onToggle: () => setState(() {
+            if (expanded) {
+              _expandedDays.remove(key);
+            } else {
+              _expandedDays.add(key);
+            }
+          }),
+          children: items
+              .map(
+                (item) => OfficeExpenseListItem(
+                  transaction: item,
+                  onTap: () => Office3dBoxCard.showDetailSheet(context, item, finance),
+                  onReimburse: item.isReimbursable && item.reimbursementStatus != ReimbursementStatus.settled
+                      ? () => _showSettlementDialog(context, item)
+                      : null,
+                ),
+              )
+              .toList(),
+        );
+      }).toList(),
     );
   }
 

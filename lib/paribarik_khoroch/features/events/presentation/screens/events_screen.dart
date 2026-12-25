@@ -5,6 +5,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../../../shared/enums/transaction_type.dart';
+import '../../../../shared/widgets/event_name_field.dart';
 import '../../domain/event_expense_calculator.dart';
 import '../widgets/event_action_dialogs.dart';
 
@@ -17,18 +18,61 @@ class EventsScreen extends StatefulWidget {
 class _EventsScreenState extends State<EventsScreen> {
   EventPeriod _period = EventPeriod.thisYear;
 
+  Future<void> _showCreateEventDialog(BuildContext context, FinanceProvider finance) async {
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('নতুন ইভেন্ট তৈরি করুন', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'ইভেন্টের নাম',
+            hintText: 'যেমন: শারমিনের ফুফাতো ভাইয়ের বিয়ে',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সেভ করুন')),
+        ],
+      ),
+    );
+    final name = ctrl.text.trim();
+    if (ok == true && name.isNotEmpty) {
+      await EventNameHelper.remember(finance, name);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ইভেন্ট সেভ হয়েছে: $name'), backgroundColor: Colors.indigo),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
     final allTx = finance.getAllTransactions();
-    final events = EventExpenseCalculator.calculate(allTx, period: _period);
-    final suggestions = EventExpenseCalculator.distinctEventNames(allTx);
+    final savedNames = EventNameHelper.savedEvents(finance);
+    final events = EventExpenseCalculator.calculate(allTx, period: _period, extraSavedEvents: savedNames);
+    final suggestions = savedNames;
     final totalExp = events.fold(0.0, (s, e) => s + e.totalExpense);
     final totalRef = events.fold(0.0, (s, e) => s + e.totalRefund);
     final totalNet = (totalExp - totalRef).clamp(0.0, double.infinity);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('ইভেন্ট ও সফর (Events)')),
+      appBar: AppBar(
+        title: const Text('ইভেন্ট ও সফর (Events)'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline),
+            tooltip: 'নতুন ইভেন্ট তৈরি করুন',
+            onPressed: () => _showCreateEventDialog(context, finance),
+          ),
+          const SizedBox(width: 44),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color(0xFF3949AB),
         onPressed: () => EventActionDialogs.showTagExistingExpenses(context, suggestions),

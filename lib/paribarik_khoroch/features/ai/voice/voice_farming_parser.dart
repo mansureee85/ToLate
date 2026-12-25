@@ -90,12 +90,18 @@ class VoiceFarmingParser {
 
   static bool isFarmingPhrase(String rawText) {
     final l = rawText.toLowerCase();
+    // Never hijack charity/donation entries
+    if (l.contains('দান') || l.contains('ফকির') || l.contains('ভিক্ষা') || l.contains('সদকা') || l.contains('যাকাত')) {
+      return false;
+    }
     const contextWords = [
       'জমি', 'জমিতে', 'কৃষি', 'বাগান', 'বাগানে', 'ক্ষেত', 'খেত',
-      'বীজ', 'চারা', 'সার', 'কীটনাশক', 'নিড়ানি', 'নিড়ানি', 'সেচ',
+      'বীজ', 'চারা', 'কীটনাশক', 'নিড়ানি', 'নিড়ানি', 'সেচ',
       'লাগিয়েছি', 'লাগিয়েছি', 'লাগাইছি', 'রোপণ', 'ফসল', 'ফলন', 'জমি থেকে',
+      'গোবর', 'ইউরিয়া', 'ইউরিয়া', 'পটাশ', 'কম্পোস্ট', 'জৈব সার',
     ];
-    final hasContext = contextWords.any(l.contains);
+    final hasStandaloneSar = RegExp(r'(?:^|\s)সার(?:ের)?(?:\s|$|[।,.!?])').hasMatch(l);
+    final hasContext = hasStandaloneSar || contextWords.any(l.contains);
     if (!hasContext) return false;
     // Exclude reimbursable office expenses or office flower/fruit ornamental garden unless a specific vegetable crop is named
     final isReimbursableOffice = l.contains('ফেরত') ||

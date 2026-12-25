@@ -14,13 +14,27 @@ class _EmojiRule {
 }
 
 class ItemVisualHelper {
+  /// Normalize Bengali decomposed nukta characters (য় -> য়, ড় -> ড়, ঢ় -> ঢ়)
+  static String _norm(String input) => input
+      .toLowerCase()
+      .replaceAll('য়', 'য়')
+      .replaceAll('ড়', 'ড়')
+      .replaceAll('ঢ়', 'ঢ়');
+
   static const List<_EmojiRule> _rules = [
+    // Farming & Fertilizer (checked BEFORE crops/vegetables so গোবর/সার for টমেটো never shows 🍅!)
+    _EmojiRule(['গোবর', 'বিষ্ঠা', 'সার', 'কম্পোস্ট', 'কীটনাশক', 'বীজ', 'চারা', 'মজুরি', 'লেবার', 'fertilizer', 'manure', 'compost', 'seed', 'labor'], '🌱', Color(0xFFE8F5E9)),
+
+    // Personal Care, Grooming & Tissue
+    _EmojiRule(['টিস্যু', 'ন্যাপকিন', 'tissue', 'napkin'], '🧻', Color(0xFFE0F7FA)),
+    _EmojiRule(['চুল', 'দাড়ি', 'সেলুন', 'শেভ', 'hair', 'barber', 'salon', 'shave'], '💇‍♂️', Color(0xFFF3E5F5)),
+
     // Fruits & Vegetables (specific before general: আমড়া before আম!)
-    _EmojiRule(['আমড়া', 'আমড়া', 'আমরা', 'পেয়ারা', 'পেয়ারা', 'লেবু', 'আমলকি', 'guava', 'lemon'], '🍏', Color(0xFFE8F5E9)),
+    _EmojiRule(['আমড়া', 'আমরা', 'পেয়ারা', 'লেবু', 'আমলকি', 'guava', 'lemon'], '🍏', Color(0xFFE8F5E9)),
     _EmojiRule(['আম ', 'আমের', 'mango'], '🥭', Color(0xFFFFF8E1)),
     _EmojiRule(['টমেটো', 'tomato'], '🍅', Color(0xFFFFEBEE)),
     _EmojiRule(['আলু', 'potato'], '🥔', Color(0xFFEFEBE9)),
-    _EmojiRule(['পেঁয়াজ', 'পেয়াজ', 'রসুন', 'আদা', 'onion', 'garlic'], '🧅', Color(0xFFF3E5F5)),
+    _EmojiRule(['পেঁয়াজ', 'পেয়াজ', 'পিয়াজ', 'রসুন', 'আদা', 'onion', 'garlic', 'ginger'], '🧅', Color(0xFFF3E5F5)),
     _EmojiRule(['ফুলকপি', 'ফুলকা', 'বাঁধাকপি', 'সবজি', 'শাক', 'পটল', 'লাউ', 'কুমড়া', 'ঢেঁড়স', 'vegetable'], '🥦', Color(0xFFE8F5E9)),
     _EmojiRule(['বেগুন', 'eggplant', 'brinjal'], '🍆', Color(0xFFF3E5F5)),
     _EmojiRule(['মরিচ', 'কাঁচামরিচ', 'chili'], '🌶️', Color(0xFFFFEBEE)),
@@ -85,8 +99,8 @@ class ItemVisualHelper {
     bool isCredit = false,
   }) {
     if (isCredit) return const [ItemVisual('💰', Color(0xFFE8F5E9))];
-    final itemText = ' ${(item ?? '').toLowerCase()} ';
-    final fullText = ' ${(item ?? '').toLowerCase()} ${(category ?? '').toLowerCase()} ${(note ?? '').toLowerCase()} ';
+    final itemText = ' ${_norm(item ?? '')} ';
+    final fullText = ' ${_norm(item ?? '')} ${_norm(category ?? '')} ${_norm(note ?? '')} ';
 
     final found = <ItemVisual>[];
     final seenEmoji = <String>{};

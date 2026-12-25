@@ -18,20 +18,11 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
         ? <String>[AppConstants.accountSarminMoney]
         : finance.getActivePaymentOptions(includeCards: true);
 
-    final allMemberOptions = isSarminUser
-        ? <String>[
-            'Family',
-            ...finance.familyMembers.map((m) => m.name),
-            AppConstants.userMansur,
-            AppConstants.userSarmin,
-          ]
-        : <String>{
-            'Office',
-            ...finance.familyMembers.map((m) => m.name),
-            AppConstants.userSarmin,
-            AppConstants.userMansur,
-            'Family',
-          }.toList();
+    final allMemberOptions = <String>{
+      'Family',
+      'Office',
+      ...finance.familyMembers.map((m) => m.name),
+    }.toList();
 
     return Material(
       color: Colors.transparent,
@@ -203,7 +194,47 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                   const SizedBox(height: 8),
                 ],
 
-                if (_farmingDraft != null)
+                if (_isStandaloneEventCreation)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.indigo.shade50,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.indigo.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.event_available, color: Colors.indigo.shade700, size: 22),
+                            const SizedBox(width: 8),
+                            Text(
+                              'নতুন ইভেন্ট তৈরি করুন',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.indigo.shade900),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _eventController,
+                          decoration: const InputDecoration(
+                            labelText: 'ইভেন্টের নাম',
+                            prefixIcon: Icon(Icons.event_note, size: 18),
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'সেভ করলে এই ইভেন্টটি ইভেন্ট লিস্টে এবং পরবর্তীতে সব খরচের ইভেন্ট ড্রপডাউনে চলে আসবে।',
+                          style: TextStyle(fontSize: 11.5, color: Colors.indigo.shade700),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_farmingDraft != null)
                   VoiceFarmingCard(
                     draft: _farmingDraft!,
                     cropOptions: OfficeFarmingCalculator.allCropNames(
@@ -557,32 +588,28 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                 }),
                               ],
 
-                              // For Whom / Sector Dropdown (or Charity Purpose for donations)
+                              // For Whom / Sector Dropdown (with custom Other/Add New persistence)
                               Builder(builder: (_) {
                                 final isCharity = _parsedCategory == CharityCalculator.categoryName;
-                                final baseSectors = isCharity ? CharityCalculator.purposes : allMemberOptions;
-                                final isNewMember = !isCharity &&
-                                    _parsedForWhom.trim().isNotEmpty &&
-                                    !baseSectors.contains(_parsedForWhom);
+                                final prefix = isCharity ? 'charity_purpose:' : 'member:';
+                                final baseList = isCharity ? CharityCalculator.purposes : allMemberOptions;
+                                final savedList = CustomDropdownHelper.options(finance, prefix, baseList, otherLabel: '__none__');
                                 final sectorOptions = <String>[
-                                  if (isNewMember) _parsedForWhom,
-                                  ...baseSectors,
+                                  ...savedList,
+                                  if (_parsedForWhom.trim().isNotEmpty && !savedList.contains(_parsedForWhom))
+                                    _parsedForWhom,
+                                  CustomDropdownHelper.addNewOption,
                                 ];
-                                final safeSector = sectorOptions.contains(_parsedForWhom)
-                                    ? _parsedForWhom
-                                    : (sectorOptions.contains('Family') ? 'Family' : sectorOptions.first);
+                                final safeSector = sectorOptions.contains(_parsedForWhom) ? _parsedForWhom : sectorOptions.first;
                                 return DropdownButtonFormField<String>(
                                   value: safeSector,
                                   isExpanded: true,
                                   decoration: InputDecoration(
                                     labelText: isCharity ? 'দানের খাত (Charity Purpose)' : 'For Whom / খাত',
-                                    helperText: isNewMember
-                                        ? 'নতুন সদস্য "$_parsedForWhom" সেভ করলে অটোমেটিক ড্রপডাউনে যুক্ত হয়ে যাবে'
-                                        : null,
-                                    helperStyle: const TextStyle(color: Color(0xFF0F766E), fontWeight: FontWeight.w600),
                                     border: const OutlineInputBorder(),
                                   ),
                                   items: sectorOptions.map((m) {
+                                    final isAdd = m == CustomDropdownHelper.addNewOption;
                                     return DropdownMenuItem(
                                       value: m,
                                       child: Row(
@@ -590,22 +617,43 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                           if (m == 'Office') ...[
                                             const Icon(Icons.business, size: 18, color: Color(0xFF00897B)),
                                             const SizedBox(width: 6),
-                                          ] else if (isNewMember && m == _parsedForWhom) ...[
-                                            const Icon(Icons.person_add_alt_1, size: 18, color: Color(0xFF0F766E)),
+                                          ] else if (isAdd) ...[
+                                            const Icon(Icons.add_circle_outline, size: 17, color: Colors.indigo),
                                             const SizedBox(width: 6),
                                           ],
-                                          Expanded(child: Text(m, overflow: TextOverflow.ellipsis)),
+                                          Expanded(
+                                            child: Text(
+                                              m,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: isAdd ? const TextStyle(color: Colors.indigo, fontWeight: FontWeight.w600) : null,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     );
                                   }).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      _update(() {
-                                        _parsedForWhom = val;
-                                        _isOffice = (val == 'Office');
-                                      });
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    if (val == CustomDropdownHelper.addNewOption) {
+                                      final added = await CustomDropdownHelper.promptAndSave(
+                                        context,
+                                        finance,
+                                        prefix: prefix,
+                                        title: isCharity ? 'নতুন দানের খাত লিখুন' : 'নতুন নাম / খাত লিখুন',
+                                        hint: isCharity ? 'যেমন: এতিমখানা' : 'যেমন: বড় আপা, মামা',
+                                      );
+                                      if (added != null && mounted) {
+                                        _update(() {
+                                          _parsedForWhom = added;
+                                          _isOffice = false;
+                                        });
+                                      }
+                                      return;
                                     }
+                                    _update(() {
+                                      _parsedForWhom = val;
+                                      _isOffice = (val == 'Office');
+                                    });
                                   },
                                 );
                               }),
@@ -668,28 +716,20 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                 const SizedBox(height: 14),
                               ],
 
-                              // Account Dropdown (Received To for Income/Refund, Paid By for Expense, In-Kind for Charity goods)
+                              // Account Dropdown (with custom Other/Add New persistence for non-locked builds)
                               Builder(builder: (_) {
                                 final isCharity = _parsedCategory == CharityCalculator.categoryName;
-                                final basePayOptions = isIncoming && !isSarminUser
-                                    ? <String>{
-                                        AppConstants.accountMansurPocket,
-                                        ...finance.accounts.map((a) => a.name),
-                                      }.toList()
-                                    : allPayOptions;
-                                final isExplicitWallet = finance.accounts.any(
-                                  (a) => a.name.toLowerCase() == _parsedPaidBy.toLowerCase(),
-                                );
-                                final payList = <String>{
-                                  if (isCharity) CharityCalculator.inKindSource,
-                                  ...basePayOptions,
-                                  if (isExplicitWallet) _parsedPaidBy,
-                                }.toList();
-                                final safePay = payList.contains(_parsedPaidBy)
-                                    ? _parsedPaidBy
-                                    : (payList.contains(AppConstants.accountMansurPocket)
-                                        ? AppConstants.accountMansurPocket
-                                        : payList.first);
+                                final basePay = isCharity ? [CharityCalculator.inKindSource, ...allPayOptions] : allPayOptions;
+                                final savedPay = isSarminUser
+                                    ? basePay
+                                    : CustomDropdownHelper.options(finance, 'pay:', basePay, otherLabel: '__none__');
+                                final payList = <String>[
+                                  ...savedPay,
+                                  if (_parsedPaidBy.trim().isNotEmpty && !savedPay.contains(_parsedPaidBy))
+                                    _parsedPaidBy,
+                                  if (!isSarminUser) CustomDropdownHelper.addNewOption,
+                                ];
+                                final safePay = payList.contains(_parsedPaidBy) ? _parsedPaidBy : payList.first;
                                 return DropdownButtonFormField<String>(
                                   value: safePay,
                                   isExpanded: true,
@@ -700,16 +740,38 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                     border: const OutlineInputBorder(),
                                   ),
                                   items: payList.map((p) {
-                                    return DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis));
+                                    final isAdd = p == CustomDropdownHelper.addNewOption;
+                                    return DropdownMenuItem(
+                                      value: p,
+                                      child: Text(
+                                        p,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: isAdd ? const TextStyle(color: Colors.indigo, fontWeight: FontWeight.w600) : null,
+                                      ),
+                                    );
                                   }).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) _update(() => _parsedPaidBy = val);
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    if (val == CustomDropdownHelper.addNewOption) {
+                                      final added = await CustomDropdownHelper.promptAndSave(
+                                        context,
+                                        finance,
+                                        prefix: 'pay:',
+                                        title: 'নতুন পেমেন্ট মাধ্যম লিখুন',
+                                        hint: 'যেমন: উপায়, ডচ-বাংলা, ক্যাশ',
+                                      );
+                                      if (added != null && mounted) {
+                                        _update(() => _parsedPaidBy = added);
+                                      }
+                                      return;
+                                    }
+                                    _update(() => _parsedPaidBy = val);
                                   },
                                 );
                               }),
                               const SizedBox(height: 14),
 
-                              // Quantity & Unit Row (always available in manual mode, or when spoken)
+                              // Quantity & Unit Row (with custom Other/Add New unit persistence)
                               if (!isIncoming && (widget.manualMode || _qtyController.text.trim().isNotEmpty)) ...[
                                 Row(
                                   children: [
@@ -728,19 +790,57 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       flex: 2,
-                                      child: DropdownButtonFormField<String>(
-                                        value: VoiceQuantityParser.units.contains(_parsedUnit) ? _parsedUnit : 'kg',
-                                        decoration: const InputDecoration(
-                                          labelText: 'একক',
-                                          border: OutlineInputBorder(),
-                                        ),
-                                        items: VoiceQuantityParser.units
-                                            .map((u) => DropdownMenuItem(value: u, child: Text(u)))
-                                            .toList(),
-                                        onChanged: (v) {
-                                          if (v != null) _update(() => _parsedUnit = v);
-                                        },
-                                      ),
+                                      child: Builder(builder: (_) {
+                                        final savedUnits = CustomDropdownHelper.options(
+                                          finance,
+                                          'unit:',
+                                          VoiceQuantityParser.units,
+                                          otherLabel: '__none__',
+                                        );
+                                        final unitList = <String>[
+                                          ...savedUnits,
+                                          if (_parsedUnit.trim().isNotEmpty && !savedUnits.contains(_parsedUnit))
+                                            _parsedUnit,
+                                          CustomDropdownHelper.addNewOption,
+                                        ];
+                                        final safeUnit = unitList.contains(_parsedUnit) ? _parsedUnit : unitList.first;
+                                        return DropdownButtonFormField<String>(
+                                          value: safeUnit,
+                                          isExpanded: true,
+                                          decoration: const InputDecoration(
+                                            labelText: 'একক',
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          items: unitList.map((u) {
+                                            final isAdd = u == CustomDropdownHelper.addNewOption;
+                                            return DropdownMenuItem(
+                                              value: u,
+                                              child: Text(
+                                                u,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: isAdd ? const TextStyle(color: Colors.indigo, fontWeight: FontWeight.w600, fontSize: 12) : null,
+                                              ),
+                                            );
+                                          }).toList(),
+                                          onChanged: (v) async {
+                                            if (v == null) return;
+                                            if (v == CustomDropdownHelper.addNewOption) {
+                                              final added = await CustomDropdownHelper.promptAndSave(
+                                                context,
+                                                finance,
+                                                prefix: 'unit:',
+                                                title: 'নতুন একক লিখুন',
+                                                hint: 'যেমন: বস্তা, হালি, প্যাকেট',
+                                              );
+                                              if (added != null && mounted) {
+                                                _update(() => _parsedUnit = added);
+                                              }
+                                              return;
+                                            }
+                                            _update(() => _parsedUnit = v);
+                                          },
+                                        );
+                                      }),
                                     ),
                                   ],
                                 ),
@@ -767,7 +867,8 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                       );
                     },
                   ),
-                if (!_isTransfer &&
+                if (!_isStandaloneEventCreation &&
+                    !_isTransfer &&
                     _transactionType != TransactionType.income &&
                     _transactionType != TransactionType.reimbursement &&
                     _transactionType != TransactionType.loanTaken &&
@@ -777,17 +878,9 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                     _transactionType != TransactionType.creditCardPayment &&
                     _transactionType != TransactionType.openingBalance) ...[
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _eventController,
-                    decoration: const InputDecoration(
-                      labelText: 'ইভেন্ট / উপলক্ষ (ঐচ্ছিক)',
-                      hintText: 'যেমন: ডিপপ্রকৌশল ঢাকা সফর, মেজো মামির মৃত্যু',
-                      prefixIcon: Icon(Icons.event_note, size: 18),
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
+                  EventNameField(controller: _eventController),
                 ],
+                if (!_isStandaloneEventCreation)
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _amountController,
                   builder: (_, val, _) {
@@ -842,7 +935,9 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                   onPressed: _confirmAndSave,
                   icon: const Icon(Icons.check_circle_outline),
                   label: Text(
-                    _splitItems.length >= 2
+                    _isStandaloneEventCreation
+                        ? 'ইভেন্ট সেভ করুন (Save Event)'
+                        : (_splitItems.length >= 2
                         ? (VoiceSplitParser.isMemberSplit(_splitItems)
                             ? 'Save Split Expenses (${_splitItems.length} জনের নামে সেভ করুন)'
                             : 'সব আইটেম সেভ করুন (${_splitItems.length}টি • ৳${_splitItems.fold(0.0, (s, e) => s + e.amount).toStringAsFixed(0)})')
@@ -868,7 +963,7 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                                 ? 'Save Transport Fare (ভাড়া সেভ করুন)'
                                                 : (_transactionType == TransactionType.openingBalance
                                                     ? 'Save Opening Balance (আগের জের যোগ করুন)'
-                                                    : 'Confirm & Save to Ledger'))))))))),
+                                                    : 'Confirm & Save to Ledger')))))))))),
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: (_transactionType == TransactionType.loanTaken ||

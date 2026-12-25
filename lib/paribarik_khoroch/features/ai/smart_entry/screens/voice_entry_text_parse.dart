@@ -111,7 +111,13 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
             : '';
         _lenderController.text = result.item;
         _installmentController.clear();
-        _eventController.text = EventExpenseCalculator.detectEventFromVoice(result.rawSpokenText) ?? '';
+        final standaloneEv = EventExpenseCalculator.detectStandaloneEventCreation(
+          result.rawSpokenText,
+          parsedAmount: result.amount,
+        );
+        _isStandaloneEventCreation = standaloneEv != null;
+        _eventController.text = standaloneEv ??
+            (EventExpenseCalculator.detectEventFromVoice(result.rawSpokenText) ?? '');
         _noteController.text = _parsedCategory == 'Credit Card Reward'
             ? 'Reward Points Redeem'
             : ((_transactionType == TransactionType.loanTaken ||

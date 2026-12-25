@@ -50,10 +50,33 @@ class EventExpenseCalculator {
     return null;
   }
 
+  /// Detects when the user speaks a standalone event creation without an amount,
+  /// e.g. "শারমিনের ফুফাতো ভাইয়ের বিয়ে এটা একটা ইভেন্ট।"
+  static String? detectStandaloneEventCreation(String rawText, {required double parsedAmount}) {
+    if (parsedAmount > 0) return null;
+    final clean = rawText.trim();
+    if (clean.isEmpty) return null;
+    final lower = clean.toLowerCase();
+    final hasEventWord = lower.contains('ইভেন্ট') ||
+        lower.contains('event') ||
+        lower.contains('উপলক্ষ') ||
+        lower.contains('অনুষ্ঠান');
+    if (!hasEventWord) return null;
+
+    var title = clean
+        .replaceAll(RegExp(r'[।\.!?]+$'), '')
+        .replaceAll(RegExp(r'(এটা|এটি|এইটা)?\s*(একটা|একটি)?\s*(নতুন)?\s*(ইভেন্ট|উপলক্ষ|event)(\s*(হিসেবে|করে|নামে|বানাও|বানান|তৈরি কর|তৈরি করো|যোগ কর|যোগ করো|সেভ কর|সেভ করো|অ্যাড কর|অ্যাড করো|রাখো|করো|হবে))*\s*$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'^(নতুন\s*)?(একটা\s*|একটি\s*)?(ইভেন্ট|event)\s*(যোগ কর|যোগ করো|তৈরি কর|তৈরি করো|অ্যাড কর|অ্যাড করো|নামে|হলো|হল|:|-)?\s*', caseSensitive: false), '')
+        .trim();
+    if (title.isEmpty) return clean;
+    return title;
+  }
+
   static List<EventSummary> calculate(
     List<TransactionModel> allTransactions, {
     EventPeriod period = EventPeriod.thisYear,
     DateTime? referenceDate,
+    List<String> extraSavedEvents = const [],
   }) {
     final now = referenceDate ?? DateTime.now();
     final grouped = <String, List<TransactionModel>>{};
@@ -65,6 +88,13 @@ class EventExpenseCalculator {
       if (period == EventPeriod.thisMonth && (t.date.year != now.year || t.date.month != now.month)) continue;
       if (period == EventPeriod.thisYear && t.date.year != now.year) continue;
       grouped.putIfAbsent(name, () => []).add(t);
+    }
+
+    for (final ev in extraSavedEvents) {
+      final clean = ev.trim();
+      if (clean.isNotEmpty) {
+        grouped.putIfAbsent(clean, () => []);
+      }
     }
 
     final list = grouped.entries.map((e) {
@@ -81,7 +111,7 @@ class EventExpenseCalculator {
         eventName: e.key,
         totalExpense: exp,
         totalRefund: ref,
-        latestDate: txs.first.date,
+        latestDate: txs.isNotEmpty ? txs.first.date : now,
         transactions: txs,
       );
     }).toList();

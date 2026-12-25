@@ -7,6 +7,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../../../shared/enums/transaction_type.dart';
 import '../../../../shared/models/transaction_model.dart';
+import '../../../../shared/widgets/event_name_field.dart';
 
 class EventActionDialogs {
   static Future<void> showAddRefund(BuildContext context, String eventName) {
@@ -100,9 +101,11 @@ class EventActionDialogs {
           content: SizedBox(
             width: double.maxFinite,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(
+              EventNameField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'ইভেন্ট / উপলক্ষের নাম', hintText: 'যেমন: ডিপপ্রকৌশল ঢাকা সফর', border: OutlineInputBorder()),
+                labelText: 'ইভেন্ট / উপলক্ষের নাম',
+                hintText: 'যেমন: ডিপপ্রকৌশল ঢাকা সফর',
+                onChanged: (_) => setState(() {}),
               ),
               if (suggestions.isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -143,6 +146,7 @@ class EventActionDialogs {
               onPressed: () async {
                 final ev = nameCtrl.text.trim();
                 if (ev.isEmpty || selectedIds.isEmpty) return;
+                await EventNameHelper.remember(finance, ev);
                 for (final tx in visible.where((t) => selectedIds.contains(t.id))) {
                   await finance.updateTransaction(tx.copyWith(eventName: ev));
                 }
