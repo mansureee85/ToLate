@@ -6,6 +6,7 @@ import '../../../app/app_colors.dart';
 import '../../../app/route_names.dart';
 import '../../../core/errors/error_mapper.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/services/user_data_sync_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_logo.dart';
@@ -256,7 +257,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
             // Premium Emerald Curved Brand Hero Header
             Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(24, topPadding + 24, 24, 52),
+              padding: EdgeInsets.fromLTRB(20, topPadding + 10, 20, 48),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -273,6 +274,81 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
               ),
               child: Column(
                 children: [
+                  // Top-right Bangla / English Language Switcher Pill
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Builder(
+                      builder: (ctx) {
+                        final isEn = ctx.isEnglish;
+                        return Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => ctx
+                                    .read<SettingsPreferencesService>()
+                                    .setLanguage('bn'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: !isEn
+                                        ? Colors.white
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    'বাংলা',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: !isEn
+                                          ? AppColors.primary
+                                          : Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => ctx
+                                    .read<SettingsPreferencesService>()
+                                    .setLanguage('en'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isEn
+                                        ? Colors.white
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    'EN',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isEn
+                                          ? AppColors.primary
+                                          : Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   GestureDetector(
                     onTap: _handleSecretLogoTap,
                     child: Container(
@@ -392,7 +468,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             AppTextField(
                               controller: _identifierController,
                               label: context.tr('জিমেইল অথবা মোবাইল নম্বর', 'Gmail or Mobile Number'),
-                              hint: context.tr('জিমেইল বা 017XXXXXXXX', 'Email or 017XXXXXXXX'),
+                              hint: context.tr('জিমেইল বা মোবাইল নম্বর দিন', 'Enter Gmail or Mobile'),
                               keyboardType: TextInputType.emailAddress,
                               prefix: const Icon(Icons.alternate_email_rounded, size: 20),
                             ),
