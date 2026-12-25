@@ -361,7 +361,7 @@ class InteractionRepository extends ChangeNotifier {
               'isRead': true,
               'status': MessageDeliveryStatus.seen.name,
               'readAt': now.toIso8601String(),
-            });
+            }).timeout(const Duration(seconds: 3));
           } catch (_) {}
         }
       }
@@ -375,7 +375,8 @@ class InteractionRepository extends ChangeNotifier {
       final snap = await FirebaseFirestore.instance
           .collection('users')
           .limit(40)
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 5));
       final result = <ChatDirectoryUser>[];
       for (final doc in snap.docs) {
         final data = doc.data();
@@ -454,7 +455,8 @@ class InteractionRepository extends ChangeNotifier {
         await FirebaseFirestore.instance
             .collection('tolate_conversations')
             .doc(conversation.id)
-            .set(conversation.toJson(), SetOptions(merge: true));
+            .set(conversation.toJson(), SetOptions(merge: true))
+            .timeout(const Duration(seconds: 4));
       } catch (_) {}
     }
     return conversation;
@@ -534,9 +536,12 @@ class InteractionRepository extends ChangeNotifier {
         await convRef
             .collection('messages')
             .doc(deliveredMsg.id)
-            .set(deliveredMsg.toJson());
+            .set(deliveredMsg.toJson())
+            .timeout(const Duration(seconds: 4));
         if (convIndex != -1) {
-          await convRef.set(_conversations[convIndex].toJson(), SetOptions(merge: true));
+          await convRef
+              .set(_conversations[convIndex].toJson(), SetOptions(merge: true))
+              .timeout(const Duration(seconds: 4));
         }
       } catch (_) {}
     }
@@ -566,7 +571,7 @@ class InteractionRepository extends ChangeNotifier {
             .update({
           'isDeleted': true,
           'content': deleted.content,
-        });
+        }).timeout(const Duration(seconds: 4));
       } catch (_) {}
     }
   }

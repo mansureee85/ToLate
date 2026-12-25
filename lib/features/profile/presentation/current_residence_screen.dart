@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
@@ -7,6 +8,7 @@ import '../../../core/services/ai_config_service.dart';
 import '../../../core/services/contact_picker_helper.dart';
 import '../../../core/services/location_auto_fill_service.dart';
 import '../../../core/services/residence_reminder_service.dart';
+import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
@@ -30,7 +32,8 @@ class CurrentResidenceScreen extends StatefulWidget {
   State<CurrentResidenceScreen> createState() => _CurrentResidenceScreenState();
 }
 
-class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
+class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
+    with WidgetsBindingObserver {
   final _houseNameCtrl = TextEditingController();
   final _houseNumberCtrl = TextEditingController();
   final _flatRoomCtrl = TextEditingController();
@@ -79,11 +82,21 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
   bool _isLocating = false;
   bool _isVoiceParsing = false;
   bool _isSaving = false;
+  bool _retryGpsOnResume = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadExisting());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _retryGpsOnResume) {
+      _retryGpsOnResume = false;
+      _autoFillFromGps();
+    }
   }
 
   void _loadExisting() {
@@ -173,6 +186,7 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _houseNameCtrl.dispose();
     _houseNumberCtrl.dispose();
     _flatRoomCtrl.dispose();
@@ -189,6 +203,45 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
   Future<void> _autoFillFromGps() async {
     setState(() => _isLocating = true);
     try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _retryGpsOnResume = true;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.trRead(
+                'ফোনের GPS চালু করুন—সেটিংস ওপেন হচ্ছে...',
+                'Turn on GPS — opening phone location settings...',
+              )),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        }
+        await Geolocator.openLocationSettings();
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        _retryGpsOnResume = true;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.trRead(
+                'লোকেশন পারমিশন চালু করতে অ্যাপ সেটিংস ওপেন হচ্ছে...',
+                'Opening app settings to enable location permission...',
+              )),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        }
+        await Geolocator.openAppSettings();
+        return;
+      }
+
       final locRepo = context.read<LocationRepository>();
       final aiConfig = context.read<AiConfigService>();
       final resolved = await LocationAutoFillService.resolveCurrentGps(
@@ -402,7 +455,9 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
             propertyRepo: context.read<PropertyRepository>(),
             tenancyRepo: context.read<TenancyRepository>(),
           );
-      await ResidenceReminderService.cancelAll();
+      try {
+        await ResidenceReminderService.cancelAll().timeout(const Duration(seconds: 2));
+      } catch (_) {}
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -446,6 +501,80 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen> {
       backgroundColor: const Color(0xFFF6F8FA),
       appBar: AppBar(
         title: Text(context.tr('আমার বর্তমান বাসা', 'My Current Residence')),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: Builder(
+                builder: (ctx) {
+                  final isEn = ctx.isEnglish;
+                  return Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GestureDetector(
+                          onTap: () => ctx
+                              .read<SettingsPreferencesService>()
+                              .setLanguage('bn'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: !isEn
+                                  ? AppColors.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              'B',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color:
+                                    !isEn ? Colors.white : AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => ctx
+                              .read<SettingsPreferencesService>()
+                              .setLanguage('en'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: isEn
+                                  ? AppColors.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              'E',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: isEn ? Colors.white : AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

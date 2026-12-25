@@ -57,7 +57,8 @@ class TenantResidenceRepository extends ChangeNotifier {
         final snap = await FirebaseFirestore.instance
             .collection(_collection)
             .limit(100)
-            .get();
+            .get()
+            .timeout(const Duration(seconds: 5));
         bool changed = false;
         for (final doc in snap.docs) {
           try {
@@ -96,7 +97,8 @@ class TenantResidenceRepository extends ChangeNotifier {
       await FirebaseFirestore.instance
           .collection(_collection)
           .doc(item.id)
-          .set(item.toJson(), SetOptions(merge: true));
+          .set(item.toJson(), SetOptions(merge: true))
+          .timeout(const Duration(seconds: 4));
     } catch (_) {}
   }
 
