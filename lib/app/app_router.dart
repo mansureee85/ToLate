@@ -10,6 +10,7 @@ import '../features/admin/presentation/admin_reports_queue_screen.dart';
 import '../features/admin/presentation/admin_shell_screen.dart';
 import '../features/admin/presentation/admin_users_screen.dart';
 import '../features/admin/presentation/admin_verification_center_screen.dart';
+import '../features/auth/presentation/email_verification_screen.dart';
 import '../features/auth/presentation/login_phone_screen.dart';
 import '../features/auth/presentation/onboarding_screen.dart';
 import '../features/auth/presentation/otp_verification_screen.dart';
@@ -86,6 +87,10 @@ class AppRouter {
       GoRoute(
         path: RouteNames.otpVerify,
         builder: (context, state) => const OtpVerificationScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.verifyEmail,
+        builder: (context, state) => const EmailVerificationScreen(),
       ),
       GoRoute(
         path: RouteNames.roleSelection,

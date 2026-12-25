@@ -151,11 +151,13 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
               password: _passwordController.text,
             );
       if (!mounted) return;
+      if (_isSignUpMode || !authRepo.isCurrentEmailVerified) {
+        context.go(RouteNames.verifyEmail);
+        return;
+      }
       await UserDataSyncService.syncAfterLogin(context);
       if (!mounted) return;
-      if (_isSignUpMode) {
-        context.go(RouteNames.roleSelection);
-      } else if (user.roles.isNotEmpty) {
+      if (user.roles.isNotEmpty) {
         context.go(RouteNames.home);
       } else {
         context.go(RouteNames.roleSelection);
@@ -261,10 +263,12 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Premium Emerald Curved Brand Hero Header
+            // Brand Hero Header: Full on Sign-In, Compact 1-bar on Sign-Up so entire Sign-Up fits on 1 page!
             Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(20, topPadding + 10, 20, 48),
+              padding: _isSignUpMode
+                  ? EdgeInsets.fromLTRB(18, topPadding + 10, 18, 34)
+                  : EdgeInsets.fromLTRB(20, topPadding + 10, 20, 48),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -276,134 +280,92 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(34),
+                  bottom: Radius.circular(30),
                 ),
               ),
-              child: Column(
-                children: [
-                  // Top-right Bangla / English Language Switcher Pill
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Builder(
-                      builder: (ctx) {
-                        final isEn = ctx.isEnglish;
-                        return Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.28),
+              child: _isSignUpMode
+                  ? Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _handleSecretLogoTap,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
                             ),
+                            child: const AppLogo(size: 32, showShadow: false),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              GestureDetector(
-                                onTap: () => ctx
-                                    .read<SettingsPreferencesService>()
-                                    .setLanguage('bn'),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: !isEn
-                                        ? Colors.white
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Text(
-                                    'বাংলা',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: !isEn
-                                          ? AppColors.primary
-                                          : Colors.white,
-                                    ),
-                                  ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'ToLate',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                        const Spacer(),
+                        _buildLanguagePill(context),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: _buildLanguagePill(context),
+                        ),
+                        const SizedBox(height: 8),
+                        GestureDetector(
+                          onTap: _handleSecretLogoTap,
+                          child: Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.18),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
                                 ),
-                              ),
-                              GestureDetector(
-                                onTap: () => ctx
-                                    .read<SettingsPreferencesService>()
-                                    .setLanguage('en'),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: isEn
-                                        ? Colors.white
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Text(
-                                    'EN',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isEn
-                                          ? AppColors.primary
-                                          : Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            child: const AppLogo(size: 52, showShadow: false),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: _handleSecretLogoTap,
-                    child: Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'ToLate',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.4,
                           ),
-                        ],
-                      ),
-                      child: const AppLogo(size: 52, showShadow: false),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.tr(
+                            'বাসা ভাড়া, মেস ও পারিবারিক হিসাব — এক অ্যাপে',
+                            'Rent, Mess & Family Finance — All in One App',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'ToLate',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    context.tr(
-                      'বাসা ভাড়া, মেস ও পারিবারিক হিসাব — এক অ্যাপে',
-                      'Rent, Mess & Family Finance — All in One App',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
             ),
 
             // Overlapping Elevated White Auth Card
             Transform.translate(
-              offset: const Offset(0, -32),
+              offset: Offset(0, _isSignUpMode ? -20 : -32),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
@@ -412,7 +374,9 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                     child: Form(
                       key: _formKey,
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+                        padding: _isSignUpMode
+                            ? const EdgeInsets.fromLTRB(18, 16, 18, 16)
+                            : const EdgeInsets.fromLTRB(20, 22, 20, 22),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
@@ -444,20 +408,20 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                         ? context.tr('সাইন আপ', 'Sign Up')
                                         : context.tr('সাইন ইন', 'Sign In'),
                                     textAlign: _isSignUpMode ? TextAlign.start : TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 22,
+                                    style: TextStyle(
+                                      fontSize: _isSignUpMode ? 20 : 22,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F172A),
+                                      color: const Color(0xFF0F172A),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            SizedBox(height: _isSignUpMode ? 10 : 16),
 
                             if (_errorMessage != null) ...[
                               AuthErrorBanner(message: _errorMessage!),
-                              const SizedBox(height: 14),
+                              SizedBox(height: _isSignUpMode ? 8 : 14),
                             ],
 
                             // Sign-Up Only: Full Name
@@ -467,7 +431,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 label: context.tr('আপনার নাম', 'Full Name'),
                                 prefix: const Icon(Icons.person_outline_rounded, size: 20, color: Color(0xFF334155)),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 9),
                             ],
 
                             // Field 1: Gmail or Mobile Number (clean blank box)
@@ -477,7 +441,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               keyboardType: TextInputType.emailAddress,
                               prefix: const Icon(Icons.alternate_email_rounded, size: 20, color: Color(0xFF334155)),
                             ),
-                            const SizedBox(height: 14),
+                            SizedBox(height: _isSignUpMode ? 9 : 14),
 
                             // Field 2: Password (clean blank box)
                             AppTextField(
@@ -518,13 +482,13 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 ),
                               ),
                             ] else ...[
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                               TermsAgreementCheckbox(
                                 value: _termsAccepted,
                                 onChanged: (val) => setState(() => _termsAccepted = val ?? false),
                               ),
                             ],
-                            const SizedBox(height: 12),
+                            SizedBox(height: _isSignUpMode ? 8 : 12),
 
                             // Primary Submit CTA
                             AppButton(
@@ -535,7 +499,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               onPressed: _handlePrimarySubmit,
                             ),
 
-                            const SizedBox(height: 18),
+                            SizedBox(height: _isSignUpMode ? 12 : 18),
                             Row(
                               children: [
                                 Expanded(child: Divider(color: Colors.grey.shade300)),
@@ -553,81 +517,51 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 Expanded(child: Divider(color: Colors.grey.shade300)),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            SizedBox(height: _isSignUpMode ? 10 : 16),
 
-                            // Bottom Row: Google / Gmail Logo + Sign Up (or Sign In) side by side
-                            if (!_isSignUpMode)
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: GoogleSignInButton(
-                                      isLoading: authRepo.isGoogleLoading,
-                                      label: 'Google',
-                                      onPressed: _handleGoogleAuth,
-                                    ),
+                            // Bottom Row: Google Logo + Sign Up / Sign In side by side (keeps Sign-Up on 1 page!)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: GoogleSignInButton(
+                                    isLoading: authRepo.isGoogleLoading,
+                                    label: 'Google',
+                                    onPressed: _handleGoogleAuth,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 52,
-                                      child: OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: AppColors.primary,
-                                          backgroundColor: AppColors.primaryLight.withValues(alpha: 0.35),
-                                          side: const BorderSide(color: AppColors.primary, width: 1.3),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 52,
+                                    child: OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: AppColors.primary,
+                                        backgroundColor: AppColors.primaryLight.withValues(alpha: 0.35),
+                                        side: const BorderSide(color: AppColors.primary, width: 1.3),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(12),
                                         ),
-                                        onPressed: () => _switchMode(true),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            context.tr('সাইন আপ', 'Sign Up'),
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                            maxLines: 1,
+                                      ),
+                                      onPressed: () => _switchMode(!_isSignUpMode),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          _isSignUpMode
+                                              ? context.tr('সাইন ইন', 'Sign In')
+                                              : context.tr('সাইন আপ', 'Sign Up'),
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
                                           ),
+                                          maxLines: 1,
                                         ),
                                       ),
                                     ),
                                   ),
-                                ],
-                              )
-                            else ...[
-                              GoogleSignInButton(
-                                isLoading: authRepo.isGoogleLoading,
-                                label: context.tr('Google দিয়ে সাইন আপ', 'Sign up with Google'),
-                                onPressed: _handleGoogleAuth,
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    context.tr('আগে থেকেই অ্যাকাউন্ট আছে?', 'Already have an account?'),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => _switchMode(false),
-                                    child: Text(
-                                      context.tr('সাইন ইন', 'Sign In'),
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -641,6 +575,61 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       ),
     ),
     ),
+    );
+  }
+
+  Widget _buildLanguagePill(BuildContext ctx) {
+    final isEn = ctx.isEnglish;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: () => ctx.read<SettingsPreferencesService>().setLanguage('bn'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: !isEn ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                'বাংলা',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: !isEn ? AppColors.primary : Colors.white,
+                ),
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: () => ctx.read<SettingsPreferencesService>().setLanguage('en'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: isEn ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                'EN',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: isEn ? AppColors.primary : Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

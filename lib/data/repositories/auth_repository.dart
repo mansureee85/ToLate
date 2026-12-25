@@ -201,6 +201,9 @@ class AuthRepository extends ChangeNotifier {
       );
       final fbUser = cred.user!;
       await fbUser.updateDisplayName(cleanName);
+      try {
+        await fbUser.sendEmailVerification();
+      } catch (_) {}
 
       final user = UserModel(
         id: fbUser.uid,
@@ -305,6 +308,58 @@ class AuthRepository extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  /// Whether the active Firebase email user has verified their Gmail address.
+  bool get isCurrentEmailVerified {
+    try {
+      final fbUser = (FirebaseService.auth ?? FirebaseAuth.instance).currentUser;
+      if (fbUser == null) return false;
+      if (fbUser.providerData.any((p) => p.providerId == 'google.com' || p.providerId == 'phone')) {
+        return true;
+      }
+      return fbUser.emailVerified;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Reloads Firebase user to check if the Gmail verification link has been clicked.
+  Future<bool> checkEmailVerified() async {
+    try {
+      final auth = FirebaseService.auth ?? FirebaseAuth.instance;
+      final fbUser = auth.currentUser;
+      if (fbUser == null) return false;
+      await fbUser.reload();
+      final refreshed = auth.currentUser;
+      if (refreshed != null && refreshed.emailVerified) {
+        if (_currentUser != null) {
+          unawaited(CommunityMembersRepository.publishNewMemberEvent(_currentUser!));
+        }
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Resends the Firebase Gmail verification link.
+  Future<void> resendEmailVerification() async {
+    try {
+      final auth = FirebaseService.auth ?? FirebaseAuth.instance;
+      final fbUser = auth.currentUser;
+      if (fbUser == null) {
+        throw const AuthError('দয়া করে আবার সাইন ইন করুন।');
+      }
+      await fbUser.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'too-many-requests') {
+        throw const AuthError('অনেকবার চেষ্টা করা হয়েছে। ১ মিনিট পর আবার চেষ্টা করুন।');
+      }
+      throw AuthError(e.message ?? 'ভেরিফিকেশন ইমেইল পাঠানো যায়নি।');
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,8 @@ import '../core/localization/app_localizations.dart';
 import '../core/widgets/app_logo.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/community_members_repository.dart';
+import '../data/repositories/property_repository.dart';
+import '../data/repositories/tenant_residence_repository.dart';
 import '../paribarik_khoroch/app/app.dart';
 import 'app_colors.dart';
 import 'route_names.dart';
@@ -386,7 +389,15 @@ class _CustomerShellState extends State<CustomerShell> {
       );
     }
 
-    return PopScope(
+    final authUser = context.watch<AuthRepository>().currentUser;
+    final residenceRepo = context.watch<TenantResidenceRepository>();
+    final propRepo = context.watch<PropertyRepository>();
+    final needsResidenceSetup = authUser != null &&
+        authUser.adminRole == null &&
+        residenceRepo.getResidenceForTenant(authUser.id) == null &&
+        propRepo.getBuildingsForOwner(authUser.id).isEmpty;
+
+    final mobileScaffold = PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _handleShellBackPress(context);
@@ -426,6 +437,136 @@ class _CustomerShellState extends State<CustomerShell> {
           ],
         ),
       ),
+    );
+
+    if (!needsResidenceSetup) return mobileScaffold;
+
+    return Stack(
+      children: [
+        AbsorbPointer(child: mobileScaffold),
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+            child: Container(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.42),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.22),
+                        blurRadius: 28,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.home_work_rounded,
+                              color: AppColors.primary,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.tr(
+                                    'বর্তমান বাসার তথ্য যুক্ত করুন',
+                                    'Add Your Home Details',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  context.tr(
+                                    'শুরু করার আগে আবশ্যক ধাপ',
+                                    'Required step before continuing',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        context.tr(
+                          'আপনি বর্তমানে কোন বাসায় বা এলাকায় থাকেন তার বিস্তারিত (বিভাগ, জেলা, এলাকা, বাসার নাম/নম্বর ও রুমের বিবরণ) যুক্ত করুন। তথ্য সংরক্ষণ করলেই পুরো অ্যাপ আনলক হয়ে যাবে।',
+                          'Please add your current home/residence details (area, house name/number & room info). Saving unlocks the full app immediately.',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 1.45,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          icon: const Icon(Icons.add_location_alt_rounded, size: 20),
+                          label: Text(
+                            context.tr('বাসার তথ্য দিন', 'Add Residence Details'),
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          onPressed: () => context.push(RouteNames.currentResidence),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -4,6 +4,7 @@ class RouteNames {
   static const String onboarding = '/onboarding';
   static const String loginPhone = '/login';
   static const String otpVerify = '/otp-verify';
+  static const String verifyEmail = '/verify-email';
   static const String roleSelection = '/role-selection';
   static const String terms = '/terms';
 
