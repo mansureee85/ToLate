@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
@@ -12,6 +11,7 @@ import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/services/voice_learning_service.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_labeled_field.dart';
+import '../../../core/widgets/precise_location_picker_sheet.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/location_models.dart';
 import '../../../data/models/tenant_residence_model.dart';
@@ -204,76 +204,23 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
   }
 
   Future<void> _autoFillFromGps() async {
-    setState(() => _isLocating = true);
-    try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        _retryGpsOnResume = true;
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(context.trRead(
-                'ফোনের GPS চালু করুন—সেটিংস ওপেন হচ্ছে...',
-                'Turn on GPS — opening phone location settings...',
-              )),
-              backgroundColor: AppColors.primary,
-            ),
-          );
-        }
-        await Geolocator.openLocationSettings();
-        return;
-      }
-
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.deniedForever) {
-        _retryGpsOnResume = true;
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(context.trRead(
-                'লোকেশন পারমিশন চালু করতে অ্যাপ সেটিংস ওপেন হচ্ছে...',
-                'Opening app settings to enable location permission...',
-              )),
-              backgroundColor: AppColors.primary,
-            ),
-          );
-        }
-        await Geolocator.openAppSettings();
-        return;
-      }
-
-      final locRepo = context.read<LocationRepository>();
-      final aiConfig = context.read<AiConfigService>();
-      final resolved = await LocationAutoFillService.resolveCurrentGps(
-        locRepo,
-        aiConfig: aiConfig,
-      );
-      if (!mounted) return;
-      _applyResolvedAddress(resolved);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.trRead(
-            'GPS লোকেশন থেকে বিভাগ, জেলা, থানা ও এলাকা অটো-ফিল হয়েছে!',
-            'Address auto-filled from your GPS location!',
-          )),
-          backgroundColor: AppColors.success,
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLocating = false);
-    }
+    final resolved = await PreciseLocationPickerSheet.pick(
+      context,
+      initialLat: _latitude,
+      initialLng: _longitude,
+      title: context.trRead('বাসার প্রিসাইজ লোকেশন পিন করুন', 'Pin Precise Home Location'),
+    );
+    if (resolved == null || !mounted) return;
+    _applyResolvedAddress(resolved);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.trRead(
+          'প্রিসাইজ GPS ও ম্যাপ পিন থেকে বিভাগ, জেলা, থানা ও এলাকা অটো-ফিল হয়েছে!',
+          'Address auto-filled from precise GPS & map pin!',
+        )),
+        backgroundColor: AppColors.success,
+      ),
+    );
   }
 
   Future<void> _autoFillFromMapsLink() async {

@@ -84,6 +84,7 @@ class SmartLocationService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefTasksKey, jsonEncode(_tasks.map((e) => e.toMap()).toList()));
     notifyListeners();
+    await syncTaskAlarms();
   }
 
   Future<void> updateZone(LocationZoneModel updated) async {
@@ -122,6 +123,8 @@ class SmartLocationService extends ChangeNotifier {
     required String title,
     int quantity = 1,
     bool isDailyRepeat = false,
+    String? scheduledDateIso,
+    String? scheduledTime,
   }) async {
     final clean = title.trim();
     if (clean.isEmpty) return;
@@ -133,6 +136,8 @@ class SmartLocationService extends ChangeNotifier {
         title: clean,
         quantity: quantity.clamp(1, 999),
         isDailyRepeat: isDailyRepeat,
+        scheduledDateIso: scheduledDateIso,
+        scheduledTime: scheduledTime,
         createdAtIso: DateTime.now().toIso8601String(),
       ),
     );
@@ -162,13 +167,24 @@ class SmartLocationService extends ChangeNotifier {
     await _saveTasks();
   }
 
-  Future<void> editTask(String taskId, {required String title, required bool isDailyRepeat, required int quantity}) async {
+  Future<void> editTask(
+    String taskId, {
+    required String title,
+    required bool isDailyRepeat,
+    required int quantity,
+    String? scheduledDateIso,
+    String? scheduledTime,
+  }) async {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx == -1) return;
     _tasks[idx] = _tasks[idx].copyWith(
       title: title.trim(),
       isDailyRepeat: isDailyRepeat,
       quantity: quantity.clamp(1, 999),
+      scheduledDateIso: scheduledDateIso,
+      clearScheduledDate: scheduledDateIso == null,
+      scheduledTime: scheduledTime,
+      clearScheduledTime: scheduledTime == null,
     );
     await _saveTasks();
   }
@@ -288,6 +304,11 @@ class SmartLocationService extends ChangeNotifier {
   Future<void> cancelZoneAlarm(String zoneId) async {
     if (kIsWeb) return;
     try { await _channel.invokeMethod('cancelZoneAlarm', {'zoneId': zoneId}); } catch (_) {}
+  }
+
+  Future<void> syncTaskAlarms() async {
+    if (kIsWeb) return;
+    try { await _channel.invokeMethod('syncTaskAlarms'); } catch (_) {}
   }
 
   Future<bool> setSilentMode(bool silent) async {

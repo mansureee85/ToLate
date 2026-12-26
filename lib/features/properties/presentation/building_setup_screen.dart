@@ -9,6 +9,7 @@ import '../../../core/services/gemini_voice_service.dart';
 import '../../../core/services/maps_link_helper.dart';
 import '../../../core/speech/voice_location_resolver.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/precise_location_picker_sheet.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/building_model.dart';
 import '../../../data/models/location_models.dart';
@@ -829,6 +830,76 @@ class _BuildingSetupScreenState extends State<BuildingSetupScreen> {
             TextField(
               controller: _mapsCtrl,
               decoration: _cleanBoxDecoration(hint: 'https://maps.app.goo.gl/...'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+              ),
+              icon: const Icon(Icons.my_location_rounded, size: 18),
+              label: Text(
+                context.tr(
+                  'প্রিসাইজ GPS ও ম্যাপ পিন (অটো ঠিকানা)',
+                  'Precise GPS & Map Pin (Auto-Fill)',
+                ),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              onPressed: () async {
+                final locRepo = context.read<LocationRepository>();
+                final resolved = await PreciseLocationPickerSheet.pick(
+                  context,
+                  title: context.trRead(
+                    'ভবন / মেসের প্রিসাইজ লোকেশন পিন করুন',
+                    'Pin Precise Building Location',
+                  ),
+                );
+                if (resolved == null || !mounted) return;
+                setState(() {
+                  if (resolved.divisionId != null) {
+                    for (final d in locRepo.divisions) {
+                      if (d.id == resolved.divisionId) {
+                        _division = d;
+                        break;
+                      }
+                    }
+                  }
+                  if (_division != null && resolved.districtId != null) {
+                    for (final dist in locRepo.getDistrictsForDivision(_division!.id)) {
+                      if (dist.id == resolved.districtId) {
+                        _district = dist;
+                        break;
+                      }
+                    }
+                  }
+                  if (_district != null && resolved.upazilaId != null) {
+                    for (final u in locRepo.getUpazilasForDistrict(_district!.id)) {
+                      if (u.id == resolved.upazilaId) {
+                        _upazila = u;
+                        break;
+                      }
+                    }
+                  }
+                  if (resolved.area.isNotEmpty) _areaCtrl.text = resolved.area;
+                  if (resolved.detailedAddress.isNotEmpty &&
+                      _addressCtrl.text.trim().isEmpty) {
+                    _addressCtrl.text = resolved.detailedAddress;
+                  }
+                  _mapsCtrl.text = resolved.googleMapsUrl;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.trRead(
+                      'প্রিসাইজ GPS ও ম্যাপ পিন থেকে ভবনের ঠিকানা অটো-ফিল হয়েছে!',
+                      'Building address auto-filled from precise GPS & map pin!',
+                    )),
+                    backgroundColor: AppColors.success,
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 12),

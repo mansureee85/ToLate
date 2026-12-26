@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../models/location_zone_model.dart';
 import '../../services/smart_location_service.dart';
 import '../widgets/add_location_task_sheet.dart';
@@ -77,14 +78,44 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
       zone: zone,
       zoneColor: _colorOf(zone.type),
       editing: editing,
-      onSave: (title, qty, daily) async {
+      onSave: (title, qty, daily, dateIso, timeStr) async {
         if (editing == null) {
-          await _service.addTask(zoneId: zone.id, title: title, quantity: qty, isDailyRepeat: daily);
+          await _service.addTask(
+            zoneId: zone.id,
+            title: title,
+            quantity: qty,
+            isDailyRepeat: daily,
+            scheduledDateIso: dateIso,
+            scheduledTime: timeStr,
+          );
         } else {
-          await _service.editTask(editing.id, title: title, isDailyRepeat: daily, quantity: qty);
+          await _service.editTask(
+            editing.id,
+            title: title,
+            isDailyRepeat: daily,
+            quantity: qty,
+            scheduledDateIso: dateIso,
+            scheduledTime: timeStr,
+          );
         }
       },
     );
+  }
+
+  String _formatScheduleBadge(LocationTaskModel t) {
+    final parts = <String>[];
+    if (t.scheduledTime != null && t.scheduledTime!.contains(':')) {
+      final p = t.scheduledTime!.split(':');
+      final h = int.tryParse(p[0]) ?? 0;
+      final m = int.tryParse(p[1]) ?? 0;
+      parts.add(TimeOfDay(hour: h, minute: m).format(context));
+    }
+    if (!t.isDailyRepeat && t.scheduledDateIso != null) {
+      final d = DateTime.tryParse(t.scheduledDateIso!);
+      if (d != null) parts.add(DateFormatter.formatShortDate(d));
+    }
+    if (t.isDailyRepeat) parts.add('প্রতিদিন');
+    return parts.join(' • ');
   }
 
   Future<void> _addExtraMosque() async {
@@ -445,10 +476,24 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
                             color: t.isCompleted ? Colors.grey : Colors.black87,
                           ),
                         ),
-                        if (t.isDailyRepeat)
+                        if (t.isDailyRepeat || t.scheduledTime != null || t.scheduledDateIso != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text('প্রতিদিন (Daily)', style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w600)),
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.schedule_rounded, size: 12, color: color),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    _formatScheduleBadge(t),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                       ],
                     ),

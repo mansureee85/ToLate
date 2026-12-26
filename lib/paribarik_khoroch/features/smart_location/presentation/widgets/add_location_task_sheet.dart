@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../ai/smart_entry/screens/voice_entry_sheet.dart';
 import '../../models/location_zone_model.dart';
 
 /// Modern rounded bottom sheet for adding/editing a location task with
-/// quick suggestions, quantity stepper pill, daily repeat toggle & voice mic shortcut.
+/// quick suggestions, quantity stepper pill, Date & Clock picker, daily repeat & voice mic shortcut.
 class AddLocationTaskSheet extends StatefulWidget {
   final LocationZoneModel zone;
   final LocationTaskModel? editing;
   final Color zoneColor;
-  final Future<void> Function(String title, int qty, bool isDaily) onSave;
+  final Future<void> Function(
+    String title,
+    int qty,
+    bool isDaily,
+    String? scheduledDateIso,
+    String? scheduledTime,
+  ) onSave;
 
   const AddLocationTaskSheet({
     super.key,
@@ -22,7 +29,13 @@ class AddLocationTaskSheet extends StatefulWidget {
     BuildContext context, {
     required LocationZoneModel zone,
     required Color zoneColor,
-    required Future<void> Function(String title, int qty, bool isDaily) onSave,
+    required Future<void> Function(
+      String title,
+      int qty,
+      bool isDaily,
+      String? scheduledDateIso,
+      String? scheduledTime,
+    ) onSave,
     LocationTaskModel? editing,
   }) {
     return showModalBottomSheet(
@@ -46,6 +59,8 @@ class _AddLocationTaskSheetState extends State<AddLocationTaskSheet> {
   late final TextEditingController _titleCtrl;
   late int _qty;
   late bool _daily;
+  DateTime? _pickedDate;
+  TimeOfDay? _pickedTime;
 
   List<String> get _quickSuggestions => widget.zone.type == ZoneType.office
       ? const ['ফাইল সাইন করা', 'বিল চেক করা', 'স্যারের সাথে মিটিং', 'চিঠি পাঠানো', 'মিলের টাকা দেওয়া']
@@ -57,6 +72,41 @@ class _AddLocationTaskSheetState extends State<AddLocationTaskSheet> {
     _titleCtrl = TextEditingController(text: widget.editing?.title ?? '');
     _qty = widget.editing?.quantity ?? 1;
     _daily = widget.editing?.isDailyRepeat ?? false;
+    final sd = widget.editing?.scheduledDateIso;
+    if (sd != null && sd.isNotEmpty) {
+      _pickedDate = DateTime.tryParse(sd);
+    }
+    final st = widget.editing?.scheduledTime;
+    if (st != null && st.contains(':')) {
+      final parts = st.split(':');
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h != null && m != null) _pickedTime = TimeOfDay(hour: h, minute: m);
+    }
+  }
+
+  Future<void> _pickClockTime() async {
+    final res = await showTimePicker(
+      context: context,
+      initialTime: _pickedTime ?? TimeOfDay.now(),
+    );
+    if (res != null) {
+      setState(() {
+        _pickedTime = res;
+        if (!_daily && _pickedDate == null) _pickedDate = DateTime.now();
+      });
+    }
+  }
+
+  Future<void> _pickCalendarDate() async {
+    final now = DateTime.now();
+    final res = await showDatePicker(
+      context: context,
+      initialDate: _pickedDate ?? now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365 * 2)),
+    );
+    if (res != null) setState(() => _pickedDate = res);
   }
 
   @override
@@ -199,6 +249,81 @@ class _AddLocationTaskSheetState extends State<AddLocationTaskSheet> {
               ),
             ),
             const SizedBox(height: 10),
+            // Date & Clock Time Picker Card
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _pickedTime != null ? c.withOpacity(0.06) : Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _pickedTime != null ? c.withOpacity(0.4) : Colors.grey.shade200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.access_time_filled_rounded, size: 18, color: _pickedTime != null ? c : Colors.blueGrey),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text('নির্দিষ্ট তারিখ ও সময় (ঐচ্ছিক)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      ),
+                      if (_pickedTime != null || _pickedDate != null)
+                        InkWell(
+                          onTap: () => setState(() {
+                            _pickedTime = null;
+                            _pickedDate = null;
+                          }),
+                          child: const Text('মুছুন', style: TextStyle(fontSize: 11.5, color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickClockTime,
+                          icon: Icon(Icons.schedule_rounded, size: 17, color: c),
+                          label: Text(
+                            _pickedTime == null ? 'সময় (ঘড়ি)' : _pickedTime!.format(context),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: _pickedTime != null ? c : Colors.black87),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            side: BorderSide(color: _pickedTime != null ? c : Colors.grey.shade300),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                      if (!_daily) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _pickCalendarDate,
+                            icon: Icon(Icons.calendar_today_rounded, size: 16, color: c),
+                            label: Text(
+                              _pickedDate == null ? 'তারিখ (Date)' : DateFormatter.formatShortDate(_pickedDate!),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _pickedDate != null ? c : Colors.black87),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              side: BorderSide(color: _pickedDate != null ? c : Colors.grey.shade300),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'সময় সেট করলে ওই নির্দিষ্ট সময়ে এই লোকেশনে থাকলেই অ্যালার্ম বাজবে।',
+                    style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
             Container(
               decoration: BoxDecoration(
                 color: _daily ? c.withOpacity(0.08) : Colors.grey.shade50,
@@ -220,7 +345,13 @@ class _AddLocationTaskSheetState extends State<AddLocationTaskSheet> {
               onPressed: () async {
                 final t = _titleCtrl.text.trim();
                 if (t.isEmpty) return;
-                await widget.onSave(t, _qty, _daily);
+                final timeStr = _pickedTime == null
+                    ? null
+                    : '${_pickedTime!.hour.toString().padLeft(2, '0')}:${_pickedTime!.minute.toString().padLeft(2, '0')}';
+                final dateStr = (_daily || _pickedDate == null)
+                    ? null
+                    : '${_pickedDate!.year}-${_pickedDate!.month.toString().padLeft(2, '0')}-${_pickedDate!.day.toString().padLeft(2, '0')}';
+                await widget.onSave(t, _qty, _daily, dateStr, timeStr);
                 if (context.mounted) Navigator.pop(context);
               },
               style: FilledButton.styleFrom(

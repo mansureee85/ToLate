@@ -89,6 +89,8 @@ class LocationTaskModel {
   final int quantity;
   final bool isDailyRepeat;
   final bool isCompleted;
+  final String? scheduledDateIso; // YYYY-MM-DD (optional)
+  final String? scheduledTime; // HH:mm 24h (optional)
   final String? completedDateIso;
   final String createdAtIso;
 
@@ -99,6 +101,8 @@ class LocationTaskModel {
     this.quantity = 1,
     this.isDailyRepeat = false,
     this.isCompleted = false,
+    this.scheduledDateIso,
+    this.scheduledTime,
     this.completedDateIso,
     required this.createdAtIso,
   });
@@ -108,6 +112,10 @@ class LocationTaskModel {
     int? quantity,
     bool? isDailyRepeat,
     bool? isCompleted,
+    String? scheduledDateIso,
+    bool clearScheduledDate = false,
+    String? scheduledTime,
+    bool clearScheduledTime = false,
     String? completedDateIso,
   }) =>
       LocationTaskModel(
@@ -117,6 +125,8 @@ class LocationTaskModel {
         quantity: quantity ?? this.quantity,
         isDailyRepeat: isDailyRepeat ?? this.isDailyRepeat,
         isCompleted: isCompleted ?? this.isCompleted,
+        scheduledDateIso: clearScheduledDate ? null : (scheduledDateIso ?? this.scheduledDateIso),
+        scheduledTime: clearScheduledTime ? null : (scheduledTime ?? this.scheduledTime),
         completedDateIso: completedDateIso ?? this.completedDateIso,
         createdAtIso: createdAtIso,
       );
@@ -128,6 +138,8 @@ class LocationTaskModel {
         'quantity': quantity,
         'isDailyRepeat': isDailyRepeat,
         'isCompleted': isCompleted,
+        'scheduledDateIso': scheduledDateIso,
+        'scheduledTime': scheduledTime,
         'completedDateIso': completedDateIso,
         'createdAtIso': createdAtIso,
       };
@@ -139,6 +151,8 @@ class LocationTaskModel {
         quantity: (m['quantity'] is num) ? (m['quantity'] as num).toInt().clamp(1, 999) : 1,
         isDailyRepeat: m['isDailyRepeat'] == true,
         isCompleted: m['isCompleted'] == true,
+        scheduledDateIso: m['scheduledDateIso']?.toString(),
+        scheduledTime: m['scheduledTime']?.toString(),
         completedDateIso: m['completedDateIso']?.toString(),
         createdAtIso: (m['createdAtIso'] ?? DateTime.now().toIso8601String()).toString(),
       );

@@ -25,7 +25,9 @@ data class NativeTask(
     val title: String,
     val quantity: Int,
     val isDailyRepeat: Boolean,
-    val isCompleted: Boolean
+    val isCompleted: Boolean,
+    val scheduledDateIso: String? = null,
+    val scheduledTime: String? = null
 )
 
 object LocationZoneStore {
@@ -63,7 +65,7 @@ object LocationZoneStore {
     fun getZoneById(context: Context, zoneId: String): NativeZone? =
         loadZones(context).firstOrNull { it.id == zoneId }
 
-    fun loadPendingTasks(context: Context, zoneId: String): List<NativeTask> {
+    fun loadAllTasks(context: Context): List<NativeTask> {
         val raw = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
             .getString(KEY_TASKS, null) ?: return emptyList()
         val list = mutableListOf<NativeTask>()
@@ -71,22 +73,27 @@ object LocationZoneStore {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                if (o.optString("zoneId") == zoneId && !o.optBoolean("isCompleted", false)) {
-                    list.add(
-                        NativeTask(
-                            id = o.optString("id"),
-                            zoneId = zoneId,
-                            title = o.optString("title"),
-                            quantity = o.optInt("quantity", 1),
-                            isDailyRepeat = o.optBoolean("isDailyRepeat", false),
-                            isCompleted = false
-                        )
+                val sd = o.optString("scheduledDateIso", "").takeIf { it.isNotBlank() && it != "null" }
+                val st = o.optString("scheduledTime", "").takeIf { it.isNotBlank() && it != "null" }
+                list.add(
+                    NativeTask(
+                        id = o.optString("id"),
+                        zoneId = o.optString("zoneId"),
+                        title = o.optString("title"),
+                        quantity = o.optInt("quantity", 1),
+                        isDailyRepeat = o.optBoolean("isDailyRepeat", false),
+                        isCompleted = o.optBoolean("isCompleted", false),
+                        scheduledDateIso = sd,
+                        scheduledTime = st
                     )
-                }
+                )
             }
         } catch (_: Exception) {}
         return list
     }
+
+    fun loadPendingTasks(context: Context, zoneId: String): List<NativeTask> =
+        loadAllTasks(context).filter { it.zoneId == zoneId && !it.isCompleted }
 
     fun resetDailyTasksIfNewDay(context: Context, zoneId: String) {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())

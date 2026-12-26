@@ -77,6 +77,10 @@ class MainActivity : FlutterActivity() {
                         if (zoneId != null) ZoneAlarmReceiver.cancelAlarm(this, zoneId)
                         result.success(true)
                     }
+                    "syncTaskAlarms" -> {
+                        ZoneAlarmReceiver.syncAllTaskTimeAlarms(this)
+                        result.success(true)
+                    }
                     "setSilentMode" -> {
                         val silent = call.argument<Boolean>("silent") ?: true
                         result.success(GeofenceManager.setSilentMode(this, silent))

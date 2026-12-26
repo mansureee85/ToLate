@@ -16,6 +16,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/area_autocomplete_field.dart';
+import '../../../core/widgets/precise_location_picker_sheet.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/location_models.dart';
 import '../../../data/models/property_listing_model.dart';
@@ -704,6 +705,55 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
     );
   }
 
+  Future<void> _pickPreciseLocationForListing(LocationRepository locRepo) async {
+    final resolved = await PreciseLocationPickerSheet.pick(
+      context,
+      title: 'প্রপার্টি / জমির প্রিসাইজ লোকেশন পিন করুন',
+    );
+    if (resolved == null || !mounted) return;
+    setState(() {
+      if (resolved.divisionId != null) {
+        for (final d in locRepo.divisions) {
+          if (d.id == resolved.divisionId) {
+            _division = d;
+            break;
+          }
+        }
+      }
+      if (_division != null && resolved.districtId != null) {
+        for (final dist in locRepo.getDistrictsForDivision(_division!.id)) {
+          if (dist.id == resolved.districtId) {
+            _district = dist;
+            break;
+          }
+        }
+      }
+      if (_district != null && resolved.upazilaId != null) {
+        for (final u in locRepo.getUpazilasForDistrict(_district!.id)) {
+          if (u.id == resolved.upazilaId) {
+            _upazila = u;
+            break;
+          }
+        }
+      }
+      if (resolved.area.isNotEmpty) {
+        _areaName = resolved.area;
+        _customAreaController.text = resolved.area;
+      }
+      if (resolved.detailedAddress.isNotEmpty &&
+          _addressDetailController.text.trim().isEmpty) {
+        _addressDetailController.text = resolved.detailedAddress;
+      }
+      _googleMapsUrlController.text = resolved.googleMapsUrl;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('প্রিসাইজ GPS ও ম্যাপ পিন থেকে বিভাগ, জেলা, থানা ও এলাকা অটো-ফিল হয়েছে!'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+  }
+
   // STEP 2: Location
   Widget _step2Location(LocationRepository locRepo) {
     final districts = _division != null ? locRepo.getDistrictsForDivision(_division!.id) : <LocationDistrict>[];
@@ -714,7 +764,23 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('প্রপার্টির সঠিক লোকেশন নির্ধারণ করুন', style: AppTextStyles.headingMedium),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            icon: const Icon(Icons.my_location_rounded, size: 19),
+            label: const Text(
+              'প্রিসাইজ GPS ও ম্যাপ পিন (অটো ঠিকানা)',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            onPressed: () => _pickPreciseLocationForListing(locRepo),
+          ),
+        ),
+        const SizedBox(height: 14),
         AppLabeledField(
           label: 'বিভাগ',
           child: DropdownButtonFormField<LocationDivision>(

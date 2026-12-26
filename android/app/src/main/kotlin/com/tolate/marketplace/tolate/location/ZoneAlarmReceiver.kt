@@ -17,6 +17,21 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val zoneId = intent.getStringExtra(EXTRA_ZONE_ID) ?: return
         when (intent.action) {
+            ACTION_TASK_TIME_ALARM -> {
+                val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+                val task = LocationZoneStore.loadAllTasks(context).firstOrNull { it.id == taskId } ?: return
+                if (task.isCompleted) return
+                val zone = LocationZoneStore.getZoneById(context, task.zoneId) ?: return
+                if (!zone.isEnabled) return
+                val hasLoc = zone.latitude != 0.0 || zone.longitude != 0.0
+                val shouldRing = !hasLoc || LocationZoneStore.isInZone(context, zone.id)
+                if (shouldRing) {
+                    showReminderNotification(context, zone, listOf(task))
+                }
+                if (task.isDailyRepeat && !task.scheduledTime.isNullOrBlank()) {
+                    scheduleSingleTaskAlarm(context, task, forceTomorrow = true)
+                }
+            }
             ACTION_SNOOZE -> {
                 cancelNotification(context, zoneId)
                 scheduleNextAlarm(context, zoneId, 30)
@@ -45,11 +60,85 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_ZONE_ALARM = "com.paribarikkhoroch.ACTION_ZONE_ALARM"
+        const val ACTION_TASK_TIME_ALARM = "com.paribarikkhoroch.ACTION_TASK_TIME_ALARM"
         const val ACTION_SNOOZE = "com.paribarikkhoroch.ACTION_ZONE_SNOOZE"
         const val ACTION_MARK_ALL_DONE = "com.paribarikkhoroch.ACTION_ZONE_DONE"
         const val EXTRA_ZONE_ID = "zone_id"
+        const val EXTRA_TASK_ID = "task_id"
         private const val ALARM_CHANNEL_ID = "smart_location_alarm_v1"
         private const val QUIET_CHANNEL_ID = "smart_location_quiet_v1"
+
+        fun syncAllTaskTimeAlarms(context: Context) {
+            val all = LocationZoneStore.loadAllTasks(context)
+            for (t in all) {
+                if (!t.isCompleted && !t.scheduledTime.isNullOrBlank()) {
+                    scheduleSingleTaskAlarm(context, t, forceTomorrow = false)
+                } else {
+                    cancelTaskAlarm(context, t.id)
+                }
+            }
+        }
+
+        fun scheduleSingleTaskAlarm(context: Context, task: NativeTask, forceTomorrow: Boolean) {
+            val timeStr = task.scheduledTime ?: return
+            val parts = timeStr.split(":")
+            if (parts.size < 2) return
+            val hour = parts[0].toIntOrNull() ?: return
+            val minute = parts[1].toIntOrNull() ?: return
+
+            val cal = java.util.Calendar.getInstance()
+            val nowMs = cal.timeInMillis
+            if (!task.isDailyRepeat && !task.scheduledDateIso.isNullOrBlank()) {
+                val dp = task.scheduledDateIso.split("-")
+                if (dp.size == 3) {
+                    cal.set(java.util.Calendar.YEAR, dp[0].toIntOrNull() ?: cal.get(java.util.Calendar.YEAR))
+                    cal.set(java.util.Calendar.MONTH, (dp[1].toIntOrNull() ?: 1) - 1)
+                    cal.set(java.util.Calendar.DAY_OF_MONTH, dp[2].toIntOrNull() ?: cal.get(java.util.Calendar.DAY_OF_MONTH))
+                }
+            }
+            cal.set(java.util.Calendar.HOUR_OF_DAY, hour)
+            cal.set(java.util.Calendar.MINUTE, minute)
+            cal.set(java.util.Calendar.SECOND, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+
+            if (forceTomorrow || (task.isDailyRepeat && cal.timeInMillis <= nowMs)) {
+                cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+            }
+            if (cal.timeInMillis <= nowMs) return
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pi = taskAlarmPendingIntent(context, task.id, task.zoneId)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } else {
+                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                }
+            } catch (_: Exception) {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            }
+        }
+
+        fun cancelTaskAlarm(context: Context, taskId: String) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.cancel(taskAlarmPendingIntent(context, taskId, ""))
+        }
+
+        private fun taskAlarmPendingIntent(context: Context, taskId: String, zoneId: String): PendingIntent {
+            val intent = Intent(context, ZoneAlarmReceiver::class.java).apply {
+                action = ACTION_TASK_TIME_ALARM
+                putExtra(EXTRA_TASK_ID, taskId)
+                putExtra(EXTRA_ZONE_ID, zoneId)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                ("task_$taskId").hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
 
         fun fireAndSchedule(context: Context, zone: NativeZone) {
             val pending = LocationZoneStore.loadPendingTasks(context, zone.id)
