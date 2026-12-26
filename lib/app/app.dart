@@ -88,7 +88,9 @@ class ToLateApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: liveLightTheme,
             darkTheme: liveDarkTheme,
-            themeMode: adminCfg.enableDarkMode ? ThemeMode.dark : ThemeMode.light,
+            themeMode: (settingsPrefs.isDarkMode || adminCfg.enableDarkMode)
+                ? ThemeMode.dark
+                : ThemeMode.light,
             routerConfig: AppRouter.router,
             locale: settingsPrefs.locale,
             localizationsDelegates: const [

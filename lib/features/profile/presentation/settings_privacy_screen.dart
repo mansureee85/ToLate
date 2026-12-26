@@ -413,6 +413,23 @@ $_playStoreUrl''';
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showLanguageSelectorSheet(context),
           ),
+          SwitchListTile(
+            secondary: Icon(
+              settingsPrefs.isDarkMode
+                  ? Icons.dark_mode_rounded
+                  : Icons.light_mode_outlined,
+              color: AppColors.primary,
+            ),
+            activeThumbColor: AppColors.primary,
+            title: Text(context.tr('ডার্ক মোড (Dark Mode)', 'Dark Mode')),
+            subtitle: Text(
+              settingsPrefs.isDarkMode
+                  ? context.tr('ডার্ক থিম চালু আছে', 'Dark theme is active')
+                  : context.tr('চোখের আরামের জন্য ডার্ক থিম চালু করুন', 'Enable dark theme for eye comfort'),
+            ),
+            value: settingsPrefs.isDarkMode,
+            onChanged: (v) => settingsPrefs.setDarkMode(v),
+          ),
           ListTile(
             leading: const Icon(Icons.notifications_outlined, color: AppColors.primary),
             title: Text(context.tr('নোটিফিকেশন পছন্দ', 'Notification Preferences')),

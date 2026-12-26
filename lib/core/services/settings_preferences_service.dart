@@ -9,6 +9,7 @@ class SettingsPreferencesService extends ChangeNotifier {
   static const String _keyNotifyListings = 'pref_notify_listing_updates';
   static const String _keyNotifyResidence = 'pref_notify_residence_reminder';
   static const String _keyMessMode = 'pref_is_mess_boarder_mode';
+  static const String _keyDarkMode = 'pref_user_dark_mode';
 
   String _languageCode = 'bn';
   bool _notifyTenancyAndMessages = true;
@@ -16,6 +17,7 @@ class SettingsPreferencesService extends ChangeNotifier {
   bool _notifyListingUpdates = true;
   bool _notifyResidenceReminder = true;
   bool _isMessMode = false; // false = Family Finance, true = Mess Meal Manager
+  bool _isDarkMode = false;
 
   String get languageCode => _languageCode;
   Locale get locale =>
@@ -28,6 +30,7 @@ class SettingsPreferencesService extends ChangeNotifier {
   bool get notifyListingUpdates => _notifyListingUpdates;
   bool get notifyResidenceReminder => _notifyResidenceReminder;
   bool get isMessMode => _isMessMode;
+  bool get isDarkMode => _isDarkMode;
 
   int get activeNotificationCount =>
       (_notifyTenancyAndMessages ? 1 : 0) +
@@ -44,6 +47,7 @@ class SettingsPreferencesService extends ChangeNotifier {
       _notifyListingUpdates = prefs.getBool(_keyNotifyListings) ?? true;
       _notifyResidenceReminder = prefs.getBool(_keyNotifyResidence) ?? true;
       _isMessMode = prefs.getBool(_keyMessMode) ?? false;
+      _isDarkMode = prefs.getBool(_keyDarkMode) ?? false;
       notifyListeners();
     } catch (_) {}
   }
@@ -54,6 +58,15 @@ class SettingsPreferencesService extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_keyMessMode, _isMessMode);
+    } catch (_) {}
+  }
+
+  Future<void> setDarkMode(bool value) async {
+    _isDarkMode = value;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyDarkMode, _isDarkMode);
     } catch (_) {}
   }
 
