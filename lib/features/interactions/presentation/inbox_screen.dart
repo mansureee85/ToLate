@@ -263,7 +263,10 @@ class _InboxScreenState extends State<InboxScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
         children: [
           // Messenger-style Search Bar (always visible)
           Padding(
@@ -434,6 +437,8 @@ class _InboxScreenState extends State<InboxScreen> {
                   ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

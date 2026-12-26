@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/app_colors.dart';
 import '../../../../app/app_text_styles.dart';
+import '../../../../core/constants/property_enums.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/media/app_image_helper.dart';
 import '../../../../core/services/contact_share_helper.dart';
@@ -36,32 +37,66 @@ class PropertyFeedCard extends StatelessWidget {
     this.onShare,
   });
 
-  String _relativeTime(DateTime dateTime) {
+  String _relativeTime(DateTime dateTime, bool isEn) {
     final diff = DateTime.now().difference(dateTime);
-    if (diff.inMinutes < 1) return 'এইমাত্র';
-    if (diff.inHours < 1) return '${diff.inMinutes} মিনিট আগে';
-    if (diff.inDays < 1) return '${diff.inHours} ঘণ্টা আগে';
-    if (diff.inDays < 7) return '${diff.inDays} দিন আগে';
+    if (diff.inMinutes < 1) return isEn ? 'Just now' : 'এইমাত্র';
+    if (diff.inHours < 1) {
+      return isEn ? '${diff.inMinutes}m ago' : '${diff.inMinutes} মিনিট আগে';
+    }
+    if (diff.inDays < 1) {
+      return isEn ? '${diff.inHours}h ago' : '${diff.inHours} ঘণ্টা আগে';
+    }
+    if (diff.inDays < 7) {
+      return isEn ? '${diff.inDays}d ago' : '${diff.inDays} দিন আগে';
+    }
     return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
   }
 
-  List<String> _buildQuickSpecs() {
+  /// Collapses accidental repeated adjacent words/phrases like "Kasia Danga Kasia Danga".
+  String _dedupeText(String input) {
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return trimmed.replaceAllMapped(
+      RegExp(r'\b(.{3,}?)\s+\1\b', caseSensitive: false),
+      (m) => m.group(1)!,
+    );
+  }
+
+  List<String> _buildQuickSpecs(bool isEn) {
     final specs = <String>[];
     if (listing.landQuantity != null && listing.landQuantity! > 0) {
       final qty = listing.landQuantity! % 1 == 0
           ? listing.landQuantity!.toInt().toString()
           : listing.landQuantity!.toStringAsFixed(1);
-      final unit = listing.landUnit?.labelBn ?? 'শতাংশ';
+      final unit = isEn
+          ? (listing.landUnit?.labelEn ?? 'Decimal')
+          : (listing.landUnit?.labelBn ?? 'শতাংশ');
       specs.add('$qty $unit');
     }
-    if (listing.bedrooms > 0) specs.add('${listing.bedrooms} বেড');
-    if (listing.bathrooms > 0) specs.add('${listing.bathrooms} বাথ');
-    if (listing.balconies > 0) specs.add('${listing.balconies} বারান্দা');
-    if (listing.areaSqFt > 0) specs.add('${listing.areaSqFt.toInt()} বর্গফুট');
+    if (listing.bedrooms > 0) {
+      specs.add(isEn ? '${listing.bedrooms} Bed' : '${listing.bedrooms} বেড');
+    }
+    if (listing.bathrooms > 0) {
+      specs.add(isEn ? '${listing.bathrooms} Bath' : '${listing.bathrooms} বাথ');
+    }
+    if (listing.balconies > 0) {
+      specs.add(isEn ? '${listing.balconies} Balcony' : '${listing.balconies} বারান্দা');
+    }
+    if (listing.areaSqFt > 0) {
+      specs.add(
+        isEn
+            ? '${listing.areaSqFt.toInt()} sq ft'
+            : '${listing.areaSqFt.toInt()} বর্গফুট',
+      );
+    }
     if (listing.floorNumber != null) {
-      final floorStr = listing.floorNumber == 0 ? 'নিচতলা' : '${listing.floorNumber} তলা';
+      final floorStr = listing.floorNumber == 0
+          ? (isEn ? 'Ground' : 'নিচতলা')
+          : (isEn ? 'Floor ${listing.floorNumber}' : '${listing.floorNumber} তলা');
       final totalStr = (listing.totalBuildingFloors != null && listing.totalBuildingFloors! > 0)
-          ? ' / ${listing.totalBuildingFloors} তলা ভবন'
+          ? (isEn
+              ? ' / ${listing.totalBuildingFloors}-Story'
+              : ' / ${listing.totalBuildingFloors} তলা ভবন')
           : '';
       specs.add('$floorStr$totalStr');
     }
@@ -69,7 +104,11 @@ class PropertyFeedCard extends StatelessWidget {
       specs.add(listing.messRoomType!);
     }
     if (listing.availableSeats != null && listing.availableSeats! > 0) {
-      specs.add('${listing.availableSeats} সিট খালি');
+      specs.add(
+        isEn
+            ? '${listing.availableSeats} seat(s) free'
+            : '${listing.availableSeats} সিট খালি',
+      );
     }
     if (listing.mealSystem != null && listing.mealSystem!.isNotEmpty) {
       specs.add(listing.mealSystem!);
@@ -80,7 +119,11 @@ class PropertyFeedCard extends StatelessWidget {
       specs.add(listing.tenantPreference!);
     }
     if (listing.availableFromMonth != null && listing.availableFromMonth!.isNotEmpty) {
-      specs.add('খালি: ${listing.availableFromMonth}');
+      specs.add(
+        isEn
+            ? 'Available: ${listing.availableFromMonth}'
+            : 'খালি: ${listing.availableFromMonth}',
+      );
     }
     if (listing.gasType != null && listing.gasType!.isNotEmpty) {
       specs.add(listing.gasType!);
@@ -134,7 +177,9 @@ class PropertyFeedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEn = context.isEnglish;
     final isRental = listing.propertyIntent.isRental;
+    final isHouseWanted = listing.propertyIntent == PropertyIntent.houseWanted;
     final reviewCount = isRental
         ? context.watch<ReviewRepository>().getReviewCountForProperty(
               listingId: listing.id,
@@ -146,14 +191,19 @@ class PropertyFeedCard extends StatelessWidget {
     final ownerName = (listing.ownerDisplayName != null &&
             listing.ownerDisplayName!.trim().isNotEmpty)
         ? listing.ownerDisplayName!.trim()
-        : 'বাড়ির মালিক';
+        : (isHouseWanted
+            ? (isEn ? 'House Seeker' : 'ভাড়াটিয়া')
+            : (isEn ? 'Property Owner' : 'বাড়ির মালিক'));
     final ownerInitial = ownerName.isNotEmpty ? ownerName[0].toUpperCase() : 'ম';
     final ownerAvatarProvider = AppImageHelper.provider(listing.ownerPhotoUrl);
     final hasPhotos = listing.photoUrls.isNotEmpty;
     final hasVideo = listing.videoUrl != null && listing.videoUrl!.isNotEmpty;
     final hasMapLocation = (listing.googleMapsUrl != null && listing.googleMapsUrl!.isNotEmpty) ||
         (listing.latitude != null && listing.longitude != null);
-    final specs = _buildQuickSpecs();
+    final specs = _buildQuickSpecs(isEn);
+    final cleanArea = _dedupeText(listing.area);
+    final cleanTitle = _dedupeText(listing.title);
+    final cleanDescription = _dedupeText(listing.description);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -185,8 +235,10 @@ class PropertyFeedCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       listing.isOccupiedOrSold
-                          ? (isRental ? 'ভাড়া হয়ে গেছে' : 'বিক্রি হয়ে গেছে')
-                          : 'ফিচার্ড বিজ্ঞাপন',
+                          ? (isRental
+                              ? (isEn ? 'Rented Out' : 'ভাড়া হয়ে গেছে')
+                              : (isEn ? 'Sold Out' : 'বিক্রি হয়ে গেছে'))
+                          : (isEn ? 'Featured Listing' : 'ফিচার্ড বিজ্ঞাপন'),
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -247,23 +299,35 @@ class PropertyFeedCard extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
-                                color: listing.isDirectOwner
-                                    ? context.primaryTint
-                                    : (context.isDark
-                                        ? Colors.blue.withValues(alpha: 0.2)
-                                        : Colors.blue.shade50),
+                                color: isHouseWanted
+                                    ? (context.isDark
+                                        ? Colors.indigo.withValues(alpha: 0.25)
+                                        : Colors.indigo.shade50)
+                                    : (listing.isDirectOwner
+                                        ? context.primaryTint
+                                        : (context.isDark
+                                            ? Colors.blue.withValues(alpha: 0.2)
+                                            : Colors.blue.shade50)),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                listing.isDirectOwner ? 'সরাসরি মালিক' : 'এজেন্ট',
+                                isHouseWanted
+                                    ? (isEn ? 'House Seeker' : 'বাসা খুঁজছেন')
+                                    : (listing.isDirectOwner
+                                        ? (isEn ? 'Direct Owner' : 'সরাসরি মালিক')
+                                        : (isEn ? 'Agent' : 'এজেন্ট')),
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
-                                  color: listing.isDirectOwner
-                                      ? Theme.of(context).colorScheme.primary
-                                      : (context.isDark
-                                          ? Colors.lightBlueAccent
-                                          : Colors.blue.shade700),
+                                  color: isHouseWanted
+                                      ? (context.isDark
+                                          ? Colors.indigoAccent.shade100
+                                          : Colors.indigo.shade700)
+                                      : (listing.isDirectOwner
+                                          ? Theme.of(context).colorScheme.primary
+                                          : (context.isDark
+                                              ? Colors.lightBlueAccent
+                                              : Colors.blue.shade700)),
                                 ),
                               ),
                             ),
@@ -271,7 +335,7 @@ class PropertyFeedCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${_relativeTime(listing.publishedAt ?? listing.createdAt)} • ${listing.area}, ${listing.district}',
+                          '${_relativeTime(listing.publishedAt ?? listing.createdAt, isEn)} • $cleanArea, ${listing.district}',
                           style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -279,6 +343,7 @@ class PropertyFeedCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
@@ -286,7 +351,7 @@ class PropertyFeedCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      listing.propertyIntent.displayNameBn,
+                      listing.propertyIntent.displayName(isEn),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.primary,
                         fontSize: 11,
@@ -309,7 +374,7 @@ class PropertyFeedCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          '${MoneyValidator.formatBdt(listing.price)}${isRental ? ' /মাস' : ''}',
+                          '${MoneyValidator.formatBdt(listing.price)}${isRental ? (isEn ? ' /mo' : ' /মাস') : ''}',
                           style: AppTextStyles.price,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -319,15 +384,19 @@ class PropertyFeedCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.amber.shade50,
+                            color: context.isDark
+                                ? Colors.amber.withValues(alpha: 0.18)
+                                : Colors.amber.shade50,
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: Colors.amber.shade300),
                           ),
                           child: Text(
-                            'আলোচনা সাপেক্ষ',
+                            isEn ? 'Negotiable' : 'আলোচনা সাপেক্ষ',
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.amber.shade900,
+                              color: context.isDark
+                                  ? Colors.amber.shade300
+                                  : Colors.amber.shade900,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -337,15 +406,15 @@ class PropertyFeedCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    listing.title,
+                    cleanTitle,
                     style: AppTextStyles.headingSmall.copyWith(fontSize: 15.5),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (listing.description.trim().isNotEmpty) ...[
+                  if (cleanDescription.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
-                      listing.description.trim(),
+                      cleanDescription,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: context.textPrimary,
                         height: 1.45,
@@ -361,7 +430,7 @@ class PropertyFeedCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          '${listing.area}, ${listing.upazilaThana}, ${listing.district}',
+                          '$cleanArea, ${listing.upazilaThana}, ${listing.district}',
                           style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -390,7 +459,7 @@ class PropertyFeedCard extends StatelessWidget {
                                 Icon(Icons.map_rounded, size: 12, color: Colors.blue.shade700),
                                 const SizedBox(width: 3),
                                 Text(
-                                  'ম্যাপ',
+                                  isEn ? 'Map' : 'ম্যাপ',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
@@ -547,7 +616,10 @@ class PropertyFeedCard extends StatelessWidget {
                                   ),
                                 if (commentCount > 0)
                                   Text(
-                                    context.tr('$commentCount কমেন্ট', '$commentCount comments'),
+                                    context.tr(
+                                      '$commentCount কমেন্ট',
+                                      commentCount == 1 ? '1 comment' : '$commentCount comments',
+                                    ),
                                     style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5),
                                   ),
                                 if (isRental)

@@ -269,7 +269,10 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
       ),
-      body: Column(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Column(
         children: [
           // Property Context Strip (if linked to a listing)
           if (conversation != null && conversation.listingTitle.isNotEmpty)
@@ -671,6 +674,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

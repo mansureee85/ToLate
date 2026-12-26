@@ -346,25 +346,27 @@ class _CustomerShellState extends State<CustomerShell> {
 
     if (isDesktop) {
       return Scaffold(
+        backgroundColor: context.scaffoldBg,
         body: Row(
           children: [
             NavigationRail(
+              backgroundColor: context.cardBg,
               selectedIndex: currentIndex,
               onDestinationSelected: (idx) => _onItemTapped(idx, context, isMessMode),
               labelType: NavigationRailLabelType.all,
-              leading: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16.0),
+              leading: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16.0),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppLogo(size: 32, showShadow: false),
-                    SizedBox(width: 8),
+                    const AppLogo(size: 32, showShadow: false),
+                    const SizedBox(width: 8),
                     Text(
                       'ToLate',
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
                         fontSize: 18,
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ],
@@ -399,7 +401,14 @@ class _CustomerShellState extends State<CustomerShell> {
               ],
             ),
             const VerticalDivider(thickness: 1, width: 1),
-            Expanded(child: widget.child),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: widget.child,
+                ),
+              ),
+            ),
           ],
         ),
       );

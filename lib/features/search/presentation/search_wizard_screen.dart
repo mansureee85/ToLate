@@ -145,7 +145,10 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
         title: Text(context.tr('স্মার্ট সার্চ উইজার্ড', 'Smart Search Wizard')),
       ),
       body: SafeArea(
-        child: Column(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Column(
           children: [
             // Step Progress Indicator
             LinearProgressIndicator(
@@ -300,6 +303,8 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
                 ),
               ),
           ],
+        ),
+          ),
         ),
       ),
     );

@@ -63,7 +63,7 @@ enum PropertyIntent {
       case PropertyIntent.sublet:
         return 'সাবলেট / রুমমেট';
       case PropertyIntent.houseWanted:
-        return 'বাসা চাই (House Wanted)';
+        return 'বাসা চাই';
       case PropertyIntent.messSeat:
         return 'মেস / হোস্টেল সিট';
       case PropertyIntent.flatRent:

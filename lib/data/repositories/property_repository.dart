@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -65,6 +67,7 @@ class PropertyRepository extends ChangeNotifier {
 
   bool _isOfflineCachedMode = false;
   DateTime? _lastSyncedAt;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _listingsSub;
 
   bool get isOfflineCachedMode => _isOfflineCachedMode;
   DateTime? get lastSyncedAt => _lastSyncedAt;
@@ -74,6 +77,61 @@ class PropertyRepository extends ChangeNotifier {
 
   PropertyRepository() {
     _loadPersistedData();
+    _startRealtimeListingsListener();
+  }
+
+  /// Real-time Firestore listener so any listing posted/edited/deleted on one device
+  /// appears immediately on Web and all other phones.
+  void _startRealtimeListingsListener() {
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore == null || !FirebaseService.isConfigured) return;
+      _listingsSub?.cancel();
+      _listingsSub = firestore
+          .collection('listings')
+          .where('status', isEqualTo: 'published')
+          .snapshots()
+          .listen(
+        (snapshot) {
+          final cloudIds = <String>{};
+          for (final doc in snapshot.docs) {
+            try {
+              final data = Map<String, dynamic>.from(doc.data());
+              data['id'] ??= doc.id;
+              final listing = PropertyListingModel.fromJson(data);
+              cloudIds.add(listing.id);
+              final idx = _listings.indexWhere((l) => l.id == listing.id);
+              if (idx == -1) {
+                _listings.add(listing);
+              } else {
+                _listings[idx] = listing;
+              }
+            } catch (_) {}
+          }
+          // Remove locally cached published listings that were deleted in cloud
+          if (snapshot.docs.isNotEmpty) {
+            _listings.removeWhere(
+              (l) => l.status == ListingStatus.published && !cloudIds.contains(l.id),
+            );
+          }
+          _isOfflineCachedMode = false;
+          _lastSyncedAt = DateTime.now();
+          _savePersistedListings();
+          notifyListeners();
+        },
+        onError: (e) {
+          debugPrint('[PropertyRepository] Realtime listener error: $e');
+        },
+      );
+    } catch (e) {
+      debugPrint('[PropertyRepository] Could not start realtime listener: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _listingsSub?.cancel();
+    super.dispose();
   }
 
   List<SavedSearchAlertModel> get savedAlerts => List.unmodifiable(_savedAlerts);

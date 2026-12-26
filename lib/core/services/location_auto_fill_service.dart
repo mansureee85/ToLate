@@ -362,6 +362,13 @@ Return ONLY valid JSON:
       }
     }
 
+    String cleanDupes(String input) => input
+        .trim()
+        .replaceAllMapped(
+          RegExp(r'\b(.{3,}?)\s+\1\b', caseSensitive: false),
+          (m) => m.group(1)!,
+        );
+
     return ResolvedBangladeshAddress(
       latitude: lat,
       longitude: lng,
@@ -371,8 +378,8 @@ Return ONLY valid JSON:
       districtNameBn: matchedDistBn,
       upazilaId: matchedUpazilaId,
       upazilaNameBn: matchedUpazilaBn,
-      area: areaCandidate.trim(),
-      detailedAddress: displayName.trim(),
+      area: cleanDupes(areaCandidate),
+      detailedAddress: cleanDupes(displayName),
       googleMapsUrl: mapsUrl,
     );
   }

@@ -390,7 +390,10 @@ $_playStoreUrl''';
       appBar: AppBar(
         title: Text(context.tr('সেটিংস ও নিরাপত্তা', 'Settings & Security')),
       ),
-      body: ListView(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: ListView(
         children: [
           const SizedBox(height: 8),
           if (authRepo.isAppOwnerEmail)
@@ -601,6 +604,8 @@ $_playStoreUrl''';
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }
