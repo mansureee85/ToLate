@@ -305,141 +305,293 @@ class _SmartLocationReminderScreenState
     int intervalMin = initialIntervalMinutes;
     bool isUrgent = false;
 
-    showDialog<void>(
+    showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text(
-            'নতুন লোকেশন রিমাইন্ডার কাজ',
-            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SegmentedButton<LocationZoneType>(
-                  segments: const [
-                    ButtonSegment(
-                      value: LocationZoneType.office,
-                      icon: Icon(Icons.work_outline_rounded, size: 16),
-                      label: Text('অফিস'),
-                    ),
-                    ButtonSegment(
-                      value: LocationZoneType.home,
-                      icon: Icon(Icons.home_outlined, size: 16),
-                      label: Text('বাসা'),
-                    ),
-                  ],
-                  selected: {selectedType},
-                  onSelectionChanged: (s) =>
-                      setDialogState(() => selectedType = s.first),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: titleCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'কাজের বিবরণ',
-                    hintText: 'যেমন: ইলেকট্রিসিটি ফাইল সাইন নিতে হবে',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
-                      onPressed: () async {
-                        final text = await VoiceInputSheet.dictateText(
-                          ctx,
-                          title: 'কাজের নাম বলুন',
-                          exampleHint: 'কী কাজ করতে হবে বলুন',
-                          fieldHint: 'Reminder task title',
-                        );
-                        if (text != null && text.isNotEmpty) {
-                          titleCtrl.text = text;
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Adjustable Work Quantity (+/-)
-                Row(
+        builder: (ctx, setSheetState) {
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 18),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'কাজের পরিমাণ (সংখ্যা):',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.remove_circle_outline, color: AppColors.error),
-                      onPressed: targetQty > 1
-                          ? () => setDialogState(() => targetQty--)
-                          : null,
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            selectedType == LocationZoneType.office
+                                ? Icons.work_rounded
+                                : Icons.home_rounded,
+                            color: AppColors.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${selectedType.labelBn}-এর নতুন কাজ যোগ',
+                                style: const TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              const Text(
+                                'লোকেশনে পৌঁছালেই অটো অ্যালার্ম চালু হবে',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '$targetQty',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    const SizedBox(height: 14),
+                    SegmentedButton<LocationZoneType>(
+                      segments: const [
+                        ButtonSegment(
+                          value: LocationZoneType.office,
+                          icon: Icon(Icons.work_outline_rounded, size: 16),
+                          label: Text('অফিস'),
+                        ),
+                        ButtonSegment(
+                          value: LocationZoneType.home,
+                          icon: Icon(Icons.home_outlined, size: 16),
+                          label: Text('বাসা'),
+                        ),
+                      ],
+                      selected: {selectedType},
+                      onSelectionChanged: (s) =>
+                          setSheetState(() => selectedType = s.first),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
-                      onPressed: () => setDialogState(() => targetQty++),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'কাজের বিবরণ',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: titleCtrl,
+                      maxLines: 2,
+                      minLines: 1,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(color: Color(0xFF94A3B8), width: 1.3),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                        ),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                          tooltip: 'ভয়েসে বলুন',
+                          onPressed: () async {
+                            final text = await VoiceInputSheet.dictateText(
+                              ctx,
+                              title: 'কাজের নাম বলুন',
+                              exampleHint: 'কী কাজ করতে হবে বলুন',
+                              fieldHint: 'Reminder task title',
+                            );
+                            if (text != null && text.isNotEmpty) {
+                              titleCtrl.text = text;
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // Crisp Stepper Card for Work Quantity
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.format_list_numbered_rounded,
+                              size: 20, color: AppColors.primary),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'কাজের পরিমাণ',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: targetQty > 1
+                                ? () => setSheetState(() => targetQty--)
+                                : null,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: targetQty > 1
+                                    ? AppColors.error.withValues(alpha: 0.1)
+                                    : Colors.grey.shade200,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                Icons.remove_rounded,
+                                size: 20,
+                                color: targetQty > 1 ? AppColors.error : Colors.grey,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Text(
+                              '$targetQty',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => setSheetState(() => targetQty++),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.add_rounded,
+                                size: 20,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'অ্যালার্মের বিরতি',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('৩০ মিনিট'),
+                          selected: intervalMin == 30,
+                          onSelected: (_) => setSheetState(() => intervalMin = 30),
+                        ),
+                        ChoiceChip(
+                          label: const Text('প্রতি ১ ঘণ্টা'),
+                          selected: intervalMin == 60,
+                          onSelected: (_) => setSheetState(() => intervalMin = 60),
+                        ),
+                        ChoiceChip(
+                          label: const Text('প্রতি ২ ঘণ্টা'),
+                          selected: intervalMin == 120,
+                          onSelected: (_) => setSheetState(() => intervalMin = 120),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.error,
+                      title: const Text(
+                        'জরুরি কাজ (Urgent)',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      ),
+                      value: isUrgent,
+                      onChanged: (v) => setSheetState(() => isUrgent = v),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
+                        label: const Text(
+                          'রিমাইন্ডার সেভ করুন',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        onPressed: () async {
+                          if (titleCtrl.text.trim().isEmpty) return;
+                          await context.read<LocationReminderRepository>().addTask(
+                                zoneType: selectedType,
+                                title: titleCtrl.text,
+                                note: noteCtrl.text,
+                                targetQuantity: targetQty,
+                                repeatIntervalMinutes: intervalMin,
+                                isUrgent: isUrgent,
+                              );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        },
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<int>(
-                  value: [30, 60, 120].contains(intervalMin) ? intervalMin : 60,
-                  decoration: const InputDecoration(
-                    labelText: 'অ্যালার্মের বিরতি',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 30, child: Text('প্রতি ৩০ মিনিট পর পর')),
-                    DropdownMenuItem(value: 60, child: Text('প্রতি ১ ঘণ্টা পর পর')),
-                    DropdownMenuItem(value: 120, child: Text('প্রতি ২ ঘণ্টা পর পর')),
-                  ],
-                  onChanged: (v) => setDialogState(() => intervalMin = v ?? 60),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: noteCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'অতিরিক্ত নোট (ঐচ্ছিক)',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: isUrgent,
-                  onChanged: (v) => setDialogState(() => isUrgent = v ?? false),
-                  title: const Text('জরুরি কাজ (Urgent)', style: TextStyle(fontSize: 13)),
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('বাতিল'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (titleCtrl.text.trim().isEmpty) return;
-                await context.read<LocationReminderRepository>().addTask(
-                      zoneType: selectedType,
-                      title: titleCtrl.text,
-                      note: noteCtrl.text,
-                      targetQuantity: targetQty,
-                      repeatIntervalMinutes: intervalMin,
-                      isUrgent: isUrgent,
-                    );
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('সেভ করুন'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
