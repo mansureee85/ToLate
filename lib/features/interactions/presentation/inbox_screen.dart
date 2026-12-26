@@ -190,7 +190,7 @@ class _InboxScreenState extends State<InboxScreen> {
                                       otherUserId: target.id,
                                       otherUserName: target.name,
                                       listingId: '',
-                                      listingTitle: target.subtitle ?? '',
+                                      listingTitle: '',
                                       isTenantToTenant: target.roleLabel == 'ভাড়াটিয়া',
                                     );
                                     if (context.mounted) {

@@ -319,32 +319,51 @@ class _ChatScreenState extends State<ChatScreen> {
           constraints: const BoxConstraints(maxWidth: 860),
           child: Column(
         children: [
-          // Property Context Strip (if linked to a listing)
-          if (conversation != null && conversation.listingTitle.isNotEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                color: context.cardBg,
-                border: Border(bottom: BorderSide(color: context.borderCol)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.home_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      conversation.listingTitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: context.textPrimary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          // Clickable Property Context Strip (only shown when linked to a specific listing)
+          if (conversation != null &&
+              conversation.listingId.isNotEmpty &&
+              conversation.listingTitle.isNotEmpty)
+            Material(
+              color: context.cardBg,
+              child: InkWell(
+                onTap: () => context.push('/property/${conversation.listingId}'),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: context.borderCol)),
                   ),
-                ],
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.home_outlined,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          conversation.listingTitle.trim().replaceAllMapped(
+                            RegExp(r'\b(.{3,}?)\s+\1\b', caseSensitive: false),
+                            (m) => m.group(1)!,
+                          ),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: context.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: context.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
 
