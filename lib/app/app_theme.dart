@@ -7,6 +7,7 @@ class AppTheme {
   static ThemeData get lightTheme => lightThemeFor(AppColors.primary);
 
   static ThemeData lightThemeFor(Color seed) {
+    final scaffoldTint = AppColorHarmony.lightScaffoldFor(seed);
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
@@ -17,7 +18,7 @@ class AppTheme {
         error: AppColors.error,
         brightness: Brightness.light,
       ),
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: scaffoldTint,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: seed,
@@ -116,20 +117,22 @@ class AppTheme {
   }
 
   static ThemeData darkThemeFor(Color seed) {
+    final darkBg = AppColorHarmony.darkScaffoldFor(seed);
+    final darkSurf = AppColorHarmony.darkSurfaceFor(seed);
     final cs = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: Brightness.dark,
-      surface: AppColors.darkSurface,
+      surface: darkSurf,
       error: AppColors.error,
     );
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: cs,
-      scaffoldBackgroundColor: AppColors.darkBackground,
-      canvasColor: AppColors.darkSurface,
+      scaffoldBackgroundColor: darkBg,
+      canvasColor: darkSurf,
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.darkSurface,
+        backgroundColor: darkSurf,
         foregroundColor: AppColors.darkTextPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -140,7 +143,7 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.darkSurface,
+        color: darkSurf,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -149,10 +152,10 @@ class AppTheme {
         ),
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.darkSurface,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: darkSurf,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
       ),

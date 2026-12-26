@@ -22,25 +22,52 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final baseColor = color ?? Theme.of(context).colorScheme.primary;
+
     if (isOutlined) {
       return OutlinedButton(
         onPressed: isLoading ? null : onPressed,
-        style: color != null
-            ? OutlinedButton.styleFrom(
-                foregroundColor: color,
-                side: BorderSide(color: color!),
-              )
-            : null,
-        child: _buildChild(context, color ?? AppColors.primary),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: baseColor,
+          side: BorderSide(color: baseColor, width: 1.3),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: _buildChild(context, baseColor),
       );
     }
 
-    return ElevatedButton(
-      onPressed: isLoading ? null : onPressed,
-      style: color != null
-          ? ElevatedButton.styleFrom(backgroundColor: color)
-          : null,
-      child: _buildChild(context, AppColors.textOnPrimary),
+    final isDisabled = isLoading || onPressed == null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: isDisabled
+            ? LinearGradient(
+                colors: [Colors.grey.shade400, Colors.grey.shade500],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              )
+            : AppColorHarmony.verticalGradient(baseColor),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: isDisabled
+            ? null
+            : [
+                BoxShadow(
+                  color: baseColor.withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: ElevatedButton(
+        onPressed: isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          foregroundColor: AppColors.textOnPrimary,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        ),
+        child: _buildChild(context, AppColors.textOnPrimary),
+      ),
     );
   }
 

@@ -44,15 +44,18 @@ class AppColors {
   static const Color darkTextMuted = Color(0xFF64748B);
 }
 
-/// Theme-aware semantic color helpers on [BuildContext].
+/// Theme-aware semantic color & gradient harmony helpers on [BuildContext].
 extension AppThemeColors on BuildContext {
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
-  Color get scaffoldBg =>
-      isDark ? AppColors.darkBackground : AppColors.background;
-  Color get cardBg => isDark ? AppColors.darkSurface : AppColors.surface;
+  Color get brandPrimary => Theme.of(this).colorScheme.primary;
+
+  /// Harmonious tinted scaffold background matched to the active brand hue
+  /// (e.g., cool lavender-mist for Purple, mint-ivory for Emerald, ice-sky for Blue).
+  Color get scaffoldBg => Theme.of(this).scaffoldBackgroundColor;
+  Color get cardBg => isDark ? Theme.of(this).colorScheme.surface : AppColors.surface;
   Color get subtleBg =>
-      isDark ? AppColors.darkSurfaceVariant : AppColors.surfaceVariant;
-  Color get borderCol => isDark ? AppColors.darkBorder : AppColors.border;
+      isDark ? AppColors.darkSurfaceVariant : Color.alphaBlend(brandPrimary.withValues(alpha: 0.06), const Color(0xFFF3F4F6));
+  Color get borderCol => isDark ? AppColors.darkBorder : Color.alphaBlend(brandPrimary.withValues(alpha: 0.10), AppColors.border);
   Color get textPrimary =>
       isDark ? AppColors.darkTextPrimary : AppColors.textPrimary;
   Color get textSecondary =>
@@ -60,10 +63,59 @@ extension AppThemeColors on BuildContext {
   Color get textMuted =>
       isDark ? AppColors.darkTextMuted : AppColors.textMuted;
   Color get primaryTint => isDark
-      ? Theme.of(this).colorScheme.primary.withValues(alpha: 0.22)
-      : AppColors.primaryLight;
+      ? brandPrimary.withValues(alpha: 0.22)
+      : Color.alphaBlend(brandPrimary.withValues(alpha: 0.11), Colors.white);
   Color get primaryLabel => isDark
       ? Theme.of(this).colorScheme.primaryContainer
-      : AppColors.primaryDark;
+      : AppColorHarmony.darken(brandPrimary, 0.12);
+
+  /// Rich top-to-bottom brand gradient (deeper at top, smoothly lighter below).
+  LinearGradient get brandGradient => AppColorHarmony.verticalGradient(brandPrimary);
+}
+
+/// Color theory & harmony engine: computes matching tinted backgrounds, dark surfaces,
+/// and smooth top-to-bottom gradients for ANY chosen primary color (Emerald, Purple, Blue, Coral, etc.).
+class AppColorHarmony {
+  static Color darken(Color color, [double amount = 0.14]) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withLightness((hsl.lightness - amount).clamp(0.06, 0.92)).toColor();
+  }
+
+  static Color lighten(Color color, [double amount = 0.14]) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withLightness((hsl.lightness + amount).clamp(0.10, 0.94)).toColor();
+  }
+
+  /// Smooth top-to-bottom gradient: rich & deep at top, fading softly brighter downward.
+  static LinearGradient verticalGradient(Color seed) {
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        darken(seed, 0.11),
+        seed,
+        lighten(seed, 0.11),
+      ],
+    );
+  }
+
+  /// Harmonious light-mode scaffold background (high contrast for pure white cards).
+  static Color lightScaffoldFor(Color seed) {
+    final hsl = HSLColor.fromColor(seed);
+    // Soft low-saturation pastel mist matching the brand hue (e.g. lavender for purple, mint for green)
+    return HSLColor.fromAHSL(1.0, hsl.hue, (hsl.saturation * 0.28).clamp(0.08, 0.24), 0.968).toColor();
+  }
+
+  /// Harmonious dark-mode scaffold background (deep hue-matched obsidian, never flat muddy grey).
+  static Color darkScaffoldFor(Color seed) {
+    final hsl = HSLColor.fromColor(seed);
+    return HSLColor.fromAHSL(1.0, hsl.hue, (hsl.saturation * 0.34).clamp(0.14, 0.30), 0.085).toColor();
+  }
+
+  /// Harmonious dark-mode elevated card/sheet surface.
+  static Color darkSurfaceFor(Color seed) {
+    final hsl = HSLColor.fromColor(seed);
+    return HSLColor.fromAHSL(1.0, hsl.hue, (hsl.saturation * 0.30).clamp(0.12, 0.26), 0.145).toColor();
+  }
 }
 

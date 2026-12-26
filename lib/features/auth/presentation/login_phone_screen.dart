@@ -205,70 +205,210 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     final resetCtrl = TextEditingController(text: initialEmail);
     await showDialog(
       context: context,
-      builder: (dCtx) => AlertDialog(
-        title: Text(context.tr('পাসওয়ার্ড সেট / রিসেট', 'Set / Reset Password')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.tr(
-                'আপনার জিমেইল দিন — ইনবক্স বা স্প্যাম ফোল্ডারে পাসওয়ার্ড সেট করার লিংক পাঠানো হবে।',
-                'Enter your email — a password setup link will be sent to your Inbox or Spam.',
+      builder: (dCtx) {
+        bool sending = false;
+        String? dialogErr;
+        return StatefulBuilder(
+          builder: (dCtx, setDState) {
+            final primary = Theme.of(dCtx).colorScheme.primary;
+            return Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              backgroundColor: dCtx.cardBg,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
               ),
-              style: TextStyle(fontSize: 12.5, color: dCtx.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: resetCtrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: context.tr('আপনার ইমেইল ঠিকানা', 'Your Email Address'),
-                hintText: 'example@gmail.com',
-                border: const OutlineInputBorder(),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Rich Top-to-Bottom Gradient Header
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                      decoration: BoxDecoration(
+                        gradient: AppColorHarmony.verticalGradient(primary),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 54,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.45),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.lock_reset_rounded,
+                              color: Colors.white,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            dCtx.tr('পাসওয়ার্ড সেট / রিসেট', 'Set / Reset Password'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 18.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            dCtx.tr(
+                              'আপনার জিমেইলের ইনবক্স বা স্প্যাম ফোল্ডারে নিরাপদ লিংক পাঠানো হবে',
+                              'A secure link will be sent to your Inbox or Spam folder',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Spacious Form Body (full email always visible!)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            dCtx.tr('আপনার ইমেইল ঠিকানা', 'Your Email Address'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: dCtx.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: resetCtrl,
+                            keyboardType: TextInputType.emailAddress,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: dCtx.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'example@gmail.com',
+                              prefixIcon: Icon(
+                                Icons.alternate_email_rounded,
+                                size: 20,
+                                color: primary,
+                              ),
+                              filled: true,
+                              fillColor: dCtx.subtleBg,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 15,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(13),
+                                borderSide: BorderSide(color: dCtx.borderCol, width: 1.2),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(13),
+                                borderSide: BorderSide(color: dCtx.borderCol, width: 1.2),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(13),
+                                borderSide: BorderSide(color: primary, width: 1.8),
+                              ),
+                            ),
+                          ),
+                          if (dialogErr != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              dialogErr!,
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(vertical: 13),
+                                    side: BorderSide(color: dCtx.borderCol),
+                                    foregroundColor: dCtx.textSecondary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: sending ? null : () => Navigator.pop(dCtx),
+                                  child: Text(
+                                    dCtx.tr('বাতিল', 'Cancel'),
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: AppButton(
+                                  label: dCtx.tr('লিংক পাঠান', 'Send Link'),
+                                  icon: Icons.send_rounded,
+                                  isLoading: sending,
+                                  onPressed: () async {
+                                    setDState(() {
+                                      sending = true;
+                                      dialogErr = null;
+                                    });
+                                    try {
+                                      await context
+                                          .read<AuthRepository>()
+                                          .sendPasswordResetEmail(
+                                            resetCtrl.text,
+                                            isEnglish: dCtx.isEnglish,
+                                          );
+                                      if (dCtx.mounted) Navigator.pop(dCtx);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(context.trRead(
+                                              'লিংক পাঠানো হয়েছে! ইনবক্স বা স্প্যাম ফোল্ডার চেক করে পাসওয়ার্ড সেট করুন।',
+                                              'Link sent! Check your Inbox or Spam folder to set your password.',
+                                            )),
+                                            backgroundColor: AppColors.success,
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      setDState(() {
+                                        sending = false;
+                                        dialogErr = ErrorMapper.mapToMessage(e);
+                                      });
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx),
-            child: Text(context.tr('বাতিল', 'Cancel')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              try {
-                await context.read<AuthRepository>().sendPasswordResetEmail(
-                      resetCtrl.text,
-                      isEnglish: context.isEnglish,
-                    );
-                if (dCtx.mounted) Navigator.pop(dCtx);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(context.trRead(
-                        'লিংক পাঠানো হয়েছে! আপনার জিমেইলের ইনবক্স বা স্প্যাম ফোল্ডার চেক করে পাসওয়ার্ড সেট করুন।',
-                        'Link sent! Check your Inbox or Spam folder to set your password.',
-                      )),
-                      backgroundColor: AppColors.success,
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(ErrorMapper.mapToMessage(e)),
-                      backgroundColor: AppColors.error,
-                    ),
-                  );
-                }
-              }
-            },
-            child: Text(context.tr('লিংক পাঠান', 'Send Link')),
-          ),
-        ],
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -361,7 +501,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
-      backgroundColor: const Color(0xFFF3F6F9),
+      backgroundColor: context.scaffoldBg,
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -371,17 +511,9 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
               padding: _isSignUpMode
                   ? EdgeInsets.fromLTRB(18, topPadding + 10, 18, 34)
                   : EdgeInsets.fromLTRB(20, topPadding + 10, 20, 48),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF064E3B),
-                    Color(0xFF0D7A5F),
-                    Color(0xFF149E7A),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.vertical(
+              decoration: BoxDecoration(
+                gradient: context.brandGradient,
+                borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(30),
                 ),
               ),
