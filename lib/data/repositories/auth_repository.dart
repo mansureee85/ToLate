@@ -104,6 +104,32 @@ class AuthRepository extends ChangeNotifier {
         _currentUser = merged;
         await _persistUserLocally(merged);
         notifyListeners();
+        // If local had Cloudinary/photo URLs not yet saved to cloud, backfill them now
+        final needsPhotoPush =
+            (mergedProfile != null && mergedProfile != cloudUser.profilePhotoUrl) ||
+            (mergedCover != null && mergedCover != cloudUser.coverPhotoUrl);
+        if (needsPhotoPush) {
+          final json = merged.toJson();
+          if (mergedProfile != null && mergedProfile.startsWith('data:') && mergedProfile.length > 420000) {
+            json.remove('profilePhotoUrl');
+          }
+          if (mergedCover != null && mergedCover.startsWith('data:') && mergedCover.length > 420000) {
+            json.remove('coverPhotoUrl');
+          }
+          await firestore.collection('users').doc(uid).set(json, SetOptions(merge: true));
+        }
+      } else if (_currentUser != null && !_currentUser!.id.startsWith('admin_')) {
+        // First-time backfill of existing local profile into newly created Firestore
+        final json = _currentUser!.toJson();
+        final p = _currentUser!.profilePhotoUrl;
+        final c = _currentUser!.coverPhotoUrl;
+        if (p != null && p.startsWith('data:') && p.length > 420000) {
+          json.remove('profilePhotoUrl');
+        }
+        if (c != null && c.startsWith('data:') && c.length > 420000) {
+          json.remove('coverPhotoUrl');
+        }
+        await firestore.collection('users').doc(uid).set(json, SetOptions(merge: true));
       }
     } catch (e) {
       debugPrint('[AuthRepository] Cloud profile refresh notice: $e');

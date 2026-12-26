@@ -108,11 +108,20 @@ class PropertyRepository extends ChangeNotifier {
               }
             } catch (_) {}
           }
-          // Remove locally cached published listings that were deleted in cloud
-          if (snapshot.docs.isNotEmpty) {
-            _listings.removeWhere(
-              (l) => l.status == ListingStatus.published && !cloudIds.contains(l.id),
-            );
+          // Backfill any locally cached published listings not yet in cloud
+          for (final local in List<PropertyListingModel>.from(_listings)) {
+            if (local.status == ListingStatus.published &&
+                !cloudIds.contains(local.id)) {
+              final json = local.toJson();
+              json['photoUrls'] = local.photoUrls
+                  .where((u) => !u.startsWith('data:') || u.length <= 280000)
+                  .toList();
+              firestore
+                  .collection('listings')
+                  .doc(local.id)
+                  .set(json, SetOptions(merge: true))
+                  .catchError((_) {});
+            }
           }
           _isOfflineCachedMode = false;
           _lastSyncedAt = DateTime.now();
