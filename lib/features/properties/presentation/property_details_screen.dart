@@ -813,18 +813,27 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                               '${listing.area}, ${listing.upazilaThana}, ${listing.district}, Bangladesh',
                         ),
                       ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.auto_awesome_rounded, size: 17, color: AppColors.accent),
-                        label: Text(context.tr('টু-লেট পোস্টার', 'To-Let Poster')),
-                        onPressed: () => ToLetPosterSheet.show(context, listing),
-                      ),
+                      if (context.watch<AuthRepository>().currentUser?.id ==
+                          listing.ownerUserId)
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.auto_awesome_rounded, size: 17, color: AppColors.accent),
+                          label: Text(
+                            listing.propertyIntent == PropertyIntent.houseWanted
+                                ? context.tr('বাসা চাই পোস্টার', 'Create Poster')
+                                : context.tr('টু-লেট পোস্টার', 'To-Let Poster'),
+                          ),
+                          onPressed: () => ToLetPosterSheet.show(context, listing),
+                        ),
                       Builder(
                         builder: (context) {
                           SocialPostRepository? socialRepo;
                           String uid = 'guest';
+                          String? actorName;
                           try {
                             socialRepo = context.watch<SocialPostRepository>();
-                            uid = context.watch<AuthRepository>().currentUser?.id ?? 'guest';
+                            final cu = context.watch<AuthRepository>().currentUser;
+                            uid = cu?.id ?? 'guest';
+                            actorName = cu?.displayName;
                           } catch (_) {}
                           final liked = socialRepo?.isLikedBy(listing.id, uid) ?? false;
                           final likeCnt = socialRepo?.getLikeCount(listing.id) ?? 0;
@@ -840,7 +849,13 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                                   color: liked ? AppColors.primary : null,
                                 ),
                                 label: Text(context.tr('লাইক ($likeCnt)', 'Like ($likeCnt)')),
-                                onPressed: () => socialRepo?.toggleLike(listing.id, uid),
+                                onPressed: () => socialRepo?.toggleLike(
+                                  listing.id,
+                                  uid,
+                                  actorName: actorName,
+                                  ownerUserId: listing.ownerUserId,
+                                  postTitle: listing.title,
+                                ),
                               ),
                               OutlinedButton.icon(
                                 icon: const Icon(Icons.comment_outlined, size: 17),

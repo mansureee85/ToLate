@@ -69,7 +69,11 @@ class SocialPostRepository extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _socialSub;
 
   SocialPostRepository() {
-    _load();
+    _init();
+  }
+
+  Future<void> _init() async {
+    await _load();
     _startRealtimeSocialSync();
   }
 
@@ -90,14 +94,25 @@ class SocialPostRepository extends ChangeNotifier {
             final cloudLikes = (data['likes'] as List<dynamic>? ?? const [])
                 .map((e) => e.toString())
                 .toSet();
-            _likesByTarget[targetId] = cloudLikes;
+            final localLikes = _likesByTarget[targetId] ?? const <String>{};
+            _likesByTarget[targetId] = {...localLikes, ...cloudLikes};
 
             final cloudComments = (data['comments'] as List<dynamic>? ?? const [])
                 .whereType<Map<String, dynamic>>()
                 .map(PostCommentModel.fromJson)
-                .toList()
+                .toList();
+            final mergedMap = <String, PostCommentModel>{
+              for (final c in (_commentsByTarget[targetId] ?? const <PostCommentModel>[]))
+                c.id: c,
+              for (final c in cloudComments) c.id: c,
+            };
+            _commentsByTarget[targetId] = mergedMap.values.toList()
               ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-            _commentsByTarget[targetId] = cloudComments;
+
+            if (mergedMap.length > cloudComments.length ||
+                _likesByTarget[targetId]!.length > cloudLikes.length) {
+              _pushTargetToCloud(targetId);
+            }
 
             if (data['shares'] is num) {
               _sharesByTarget[targetId] = (data['shares'] as num).toInt();

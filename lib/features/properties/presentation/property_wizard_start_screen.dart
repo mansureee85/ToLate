@@ -24,6 +24,7 @@ import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/location_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 import 'widgets/quick_rent_from_building_sheet.dart';
+import 'widgets/tolet_poster_sheet.dart';
 
 /// Full interactive question-based listing wizard.
 class PropertyWizardStartScreen extends StatefulWidget {
@@ -1825,12 +1826,103 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
 
   // STEP 5: Preview & Generated Ad
   Widget _step5Preview() {
+    final user = context.watch<AuthRepository>().currentUser;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('বিজ্ঞাপনের প্রিভিউ ও শিরোনাম', style: AppTextStyles.headingMedium),
         const SizedBox(height: 8),
         Text('প্রদত্ত তথ্যের ভিত্তিতে স্বয়ংক্রিয়ভাবে তৈরি হয়েছে:', style: AppTextStyles.bodyMedium),
+        const SizedBox(height: 12),
+        // Optional Colorful Poster Generator right BEFORE publishing!
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: context.primaryTint,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded, color: AppColors.accent, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _intent == PropertyIntent.houseWanted
+                          ? 'রঙিন "বাসা চাই" পোস্টার যোগ করুন'
+                          : 'রঙিন টু-লেট / বিক্রয় পোস্টার যোগ করুন',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      _photoUrls.isNotEmpty
+                          ? '${_photoUrls.length}টি ছবি/পোস্টার যুক্ত আছে'
+                          : '৮টি কালার থেকে বেছে পোস্টার ছবি পোস্টে বসাতে পারেন',
+                      style: TextStyle(fontSize: 11.5, color: context.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                onPressed: () {
+                  final draft = PropertyListingModel(
+                    id: 'draft_preview',
+                    ownerUserId: user?.id ?? 'draft',
+                    ownerDisplayName: user?.displayName,
+                    propertyIntent: _intent,
+                    title: _titleController.text.trim().isNotEmpty
+                        ? _titleController.text.trim()
+                        : _intent.displayNameBn,
+                    description: _descriptionController.text.trim(),
+                    division: _division?.nameBn ?? 'ঢাকা',
+                    district: _district?.nameBn ?? 'ঢাকা',
+                    upazilaThana: _upazila?.nameBn ?? '',
+                    unionWard: _unionWard?.nameBn,
+                    area: _areaName ?? _customAreaController.text.trim(),
+                    addressText: _addressDetailController.text.trim(),
+                    price: double.tryParse(_priceController.text.trim()) ?? 0,
+                    isPriceNegotiable: _isNegotiable,
+                    bedrooms: _intent.isMess ? 0 : _bedrooms,
+                    bathrooms: _intent.isMess ? 0 : _bathrooms,
+                    balconies: _intent.isMess ? 0 : _balconies,
+                    areaSqFt: double.tryParse(_sizeController.text.trim()) ?? 0,
+                    floorNumber: _floorNumber,
+                    totalBuildingFloors: _totalBuildingFloors,
+                    contactPhone: _contactPhoneController.text.trim().isNotEmpty
+                        ? _contactPhoneController.text.trim()
+                        : user?.phoneNumber,
+                    lastConfirmedAt: DateTime.now(),
+                    createdAt: DateTime.now(),
+                    updatedAt: DateTime.now(),
+                  );
+                  ToLetPosterSheet.show(
+                    context,
+                    draft,
+                    onPosterAttached: (url) {
+                      if (mounted) {
+                        setState(() => _photoUrls.insert(0, url));
+                      }
+                    },
+                  );
+                },
+                child: const Text('পোস্টার বানান', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 16),
         AppTextField(
           controller: _titleController,

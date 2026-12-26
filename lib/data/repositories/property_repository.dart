@@ -460,6 +460,35 @@ class PropertyRepository extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Attaches an auto-generated poster image as the cover photo of an existing listing.
+  Future<void> attachPosterPhoto(String listingId, String posterUrl) async {
+    final index = _listings.indexWhere((l) => l.id == listingId);
+    if (index == -1) return;
+    final current = _listings[index];
+    final updatedPhotos = [
+      posterUrl,
+      ...current.photoUrls.where((u) => u != posterUrl),
+    ];
+    final nowIso = DateTime.now().toIso8601String();
+    final updated = PropertyListingModel.fromJson({
+      ...current.toJson(),
+      'photoUrls': updatedPhotos,
+      'updatedAt': nowIso,
+    });
+    _listings[index] = updated;
+    notifyListeners();
+    await _savePersistedListings();
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore != null && FirebaseService.isConfigured) {
+        await firestore.collection('listings').doc(listingId).update({
+          'photoUrls': updatedPhotos,
+          'updatedAt': updated.updatedAt.toIso8601String(),
+        }).timeout(const Duration(seconds: 5));
+      }
+    } catch (_) {}
+  }
+
   /// Permanently deletes a listing locally & from Firestore.
   Future<void> deleteListing(String listingId) async {
     _listings.removeWhere((l) => l.id == listingId);

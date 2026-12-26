@@ -132,6 +132,8 @@ class PropertyFeedCard extends StatelessWidget {
   }
 
   void _showShareSheet(BuildContext context) {
+    final currentUid = context.read<AuthRepository>().currentUser?.id;
+    final isOwnPost = currentUid != null && currentUid == listing.ownerUserId;
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -144,15 +146,20 @@ class PropertyFeedCard extends StatelessWidget {
               padding: EdgeInsets.all(16),
               child: Text('বিজ্ঞাপন শেয়ার করুন', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.accent),
-              title: const Text('অটো টু-লেট পোস্টার তৈরি করুন'),
-              subtitle: const Text('রঙিন টু-লেট ব্যানার কার্ড তৈরি ও শেয়ার'),
-              onTap: () {
-                Navigator.pop(ctx);
-                ToLetPosterSheet.show(context, listing);
-              },
-            ),
+            if (isOwnPost)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_rounded, color: AppColors.accent),
+                title: Text(
+                  listing.propertyIntent == PropertyIntent.houseWanted
+                      ? 'রঙিন বাসা চাই পোস্টার তৈরি করুন'
+                      : 'অটো টু-লেট পোস্টার তৈরি করুন',
+                ),
+                subtitle: const Text('৮টি রঙের ব্যানার তৈরি করে পোস্ট বা শেয়ার করুন'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ToLetPosterSheet.show(context, listing);
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.chat_rounded, color: Colors.green),
               title: const Text('WhatsApp-এ শেয়ার করুন'),
