@@ -255,13 +255,18 @@ class _AdminAppControlScreenState extends State<AdminAppControlScreen> {
                         final cVal = preset['color'] as int;
                         final isSelected = _selectedColor == cVal;
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedColor = cVal),
+                          onTap: () {
+                            setState(() => _selectedColor = cVal);
+                            context
+                                .read<AdminAppConfigService>()
+                                .updateConfig(primaryColorValue: cVal);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? Color(cVal).withValues(alpha: 0.14)
-                                  : const Color(0xFFF8FAFC),
+                                  ? Color(cVal).withValues(alpha: 0.18)
+                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected ? Color(cVal) : AppColors.border,
@@ -295,7 +300,12 @@ class _AdminAppControlScreenState extends State<AdminAppControlScreen> {
                       title: const Text('ডার্ক মোড চালু করুন', style: TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: const Text('অ্যাপের থিম ডার্ক মোডে পরিবর্তন হবে', style: TextStyle(fontSize: 12)),
                       value: _darkMode,
-                      onChanged: (v) => setState(() => _darkMode = v),
+                      onChanged: (v) {
+                        setState(() => _darkMode = v);
+                        context
+                            .read<AdminAppConfigService>()
+                            .updateConfig(enableDarkMode: v);
+                      },
                     ),
                   ],
                 ),
@@ -316,16 +326,26 @@ class _AdminAppControlScreenState extends State<AdminAppControlScreen> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('বাসার তথ্য রিমাইন্ডার পপআপ', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('নতুন ইউজারকে বাসার তথ্য দেওয়ার কার্ড দেখাবে', style: TextStyle(fontSize: 12)),
+                      subtitle: const Text('নতুন ইউজার হোমে এলে বাসার তথ্য দেওয়ার ফ্লোটিং কার্ড দেখাবে', style: TextStyle(fontSize: 12)),
                       value: _enableResidencePrompt,
-                      onChanged: (v) => setState(() => _enableResidencePrompt = v),
+                      onChanged: (v) {
+                        setState(() => _enableResidencePrompt = v);
+                        context
+                            .read<AdminAppConfigService>()
+                            .updateConfig(enableResidencePrompt: v);
+                      },
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('নতুন ইউজার জয়েন নোটিফিকেশন', style: TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: const Text('নতুন কেউ সাইন আপ করলে সবার কাছে নোটিফিকেশন যাবে', style: TextStyle(fontSize: 12)),
                       value: _enableNewMemberAlerts,
-                      onChanged: (v) => setState(() => _enableNewMemberAlerts = v),
+                      onChanged: (v) {
+                        setState(() => _enableNewMemberAlerts = v);
+                        context
+                            .read<AdminAppConfigService>()
+                            .updateConfig(enableNewMemberAlerts: v);
+                      },
                     ),
                     const SizedBox(height: 8),
                     AppTextField(

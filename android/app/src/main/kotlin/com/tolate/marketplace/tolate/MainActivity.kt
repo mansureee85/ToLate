@@ -1,20 +1,89 @@
 package com.tolate.marketplace.tolate
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import com.tolate.marketplace.tolate.location.GeofenceManager
+import com.tolate.marketplace.tolate.location.ZoneAlarmReceiver
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val ringerChannel = "com.tolate.marketplace.tolate/ringer"
+    private val locationChannel = "com.paribarikkhoroch/smart_location"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, locationChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getPermissionStatus" -> result.success(GeofenceManager.getPermissionStatus(this))
+                    "requestLocationPermission" -> {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ),
+                            7710
+                        )
+                        result.success(true)
+                    }
+                    "requestBackgroundLocation" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                                7711
+                            )
+                        }
+                        result.success(true)
+                    }
+                    "openDndSettings" -> {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        result.success(true)
+                    }
+                    "openBatterySettings" -> {
+                        try {
+                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:$packageName")
+                            }
+                            startActivity(intent)
+                        } catch (_: Exception) {
+                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                        result.success(true)
+                    }
+                    "getCurrentLocation" -> {
+                        GeofenceManager.getHighAccuracyLocation(this) { loc ->
+                            runOnUiThread { result.success(loc) }
+                        }
+                    }
+                    "syncGeofences" -> {
+                        GeofenceManager.syncFromStore(this) { ok, msg ->
+                            runOnUiThread { result.success(mapOf("ok" to ok, "message" to msg)) }
+                        }
+                    }
+                    "cancelZoneAlarm" -> {
+                        val zoneId = call.argument<String>("zoneId")
+                        if (zoneId != null) ZoneAlarmReceiver.cancelAlarm(this, zoneId)
+                        result.success(true)
+                    }
+                    "setSilentMode" -> {
+                        val silent = call.argument<Boolean>("silent") ?: true
+                        result.success(GeofenceManager.setSilentMode(this, silent))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ringerChannel)
             .setMethodCallHandler { call, result ->
@@ -31,7 +100,6 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(granted)
                     }
-
                     "openDndSettings" -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
@@ -40,7 +108,6 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(true)
                     }
-
                     "getRingerMode" -> {
                         val mode = when (audioManager.ringerMode) {
                             AudioManager.RINGER_MODE_SILENT -> "silent"
@@ -49,7 +116,6 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(mode)
                     }
-
                     "setRingerMode" -> {
                         val mode = call.argument<String>("mode") ?: "normal"
                         val hasPolicy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -57,9 +123,7 @@ class MainActivity : FlutterActivity() {
                         } else {
                             true
                         }
-
                         if (!hasPolicy && mode == "silent") {
-                            // Fallback to vibrate if DND permission isn't granted yet
                             try {
                                 audioManager.ringerMode = AudioManager.RINGER_MODE_VIBRATE
                                 result.success("vibrate_fallback")
@@ -68,7 +132,6 @@ class MainActivity : FlutterActivity() {
                             }
                             return@setMethodCallHandler
                         }
-
                         try {
                             audioManager.ringerMode = when (mode) {
                                 "silent" -> AudioManager.RINGER_MODE_SILENT
@@ -80,7 +143,6 @@ class MainActivity : FlutterActivity() {
                             result.error("RINGER_ERROR", e.message, null)
                         }
                     }
-
                     else -> result.notImplemented()
                 }
             }

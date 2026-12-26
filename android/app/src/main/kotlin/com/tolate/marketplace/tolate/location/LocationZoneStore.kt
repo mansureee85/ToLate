@@ -1,0 +1,158 @@
+package com.tolate.marketplace.tolate.location
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class NativeZone(
+    val id: String,
+    val name: String,
+    val type: String, // office | home | mosque
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Float,
+    val dwellSeconds: Int,
+    val alarmIntervalMinutes: Int,
+    val isEnabled: Boolean
+)
+
+data class NativeTask(
+    val id: String,
+    val zoneId: String,
+    val title: String,
+    val quantity: Int,
+    val isDailyRepeat: Boolean,
+    val isCompleted: Boolean
+)
+
+object LocationZoneStore {
+    private const val FLUTTER_PREFS = "FlutterSharedPreferences"
+    private const val NATIVE_PREFS = "SmartLocationNativeState"
+    private const val KEY_ZONES = "flutter.smart_location_zones_v1"
+    private const val KEY_TASKS = "flutter.smart_location_tasks_v1"
+
+    fun loadZones(context: Context): List<NativeZone> {
+        val raw = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ZONES, null) ?: return emptyList()
+        val list = mutableListOf<NativeZone>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    NativeZone(
+                        id = o.optString("id"),
+                        name = o.optString("name"),
+                        type = o.optString("type", "office"),
+                        latitude = o.optDouble("latitude", 0.0),
+                        longitude = o.optDouble("longitude", 0.0),
+                        radiusMeters = o.optDouble("radiusMeters", 75.0).toFloat(),
+                        dwellSeconds = o.optInt("dwellSeconds", 120),
+                        alarmIntervalMinutes = o.optInt("alarmIntervalMinutes", 60),
+                        isEnabled = o.optBoolean("isEnabled", true)
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
+    fun getZoneById(context: Context, zoneId: String): NativeZone? =
+        loadZones(context).firstOrNull { it.id == zoneId }
+
+    fun loadPendingTasks(context: Context, zoneId: String): List<NativeTask> {
+        val raw = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_TASKS, null) ?: return emptyList()
+        val list = mutableListOf<NativeTask>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (o.optString("zoneId") == zoneId && !o.optBoolean("isCompleted", false)) {
+                    list.add(
+                        NativeTask(
+                            id = o.optString("id"),
+                            zoneId = zoneId,
+                            title = o.optString("title"),
+                            quantity = o.optInt("quantity", 1),
+                            isDailyRepeat = o.optBoolean("isDailyRepeat", false),
+                            isCompleted = false
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
+    fun resetDailyTasksIfNewDay(context: Context, zoneId: String) {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val nativePrefs = context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+        val key = "last_daily_reset_$zoneId"
+        if (nativePrefs.getString(key, "") == today) return
+
+        val prefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_TASKS, null) ?: return
+        try {
+            val arr = JSONArray(raw)
+            var changed = false
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (o.optString("zoneId") == zoneId && o.optBoolean("isDailyRepeat", false) && o.optBoolean("isCompleted", false)) {
+                    o.put("isCompleted", false)
+                    o.put("completedDateIso", JSONObject.NULL)
+                    changed = true
+                }
+            }
+            if (changed) {
+                prefs.edit().putString(KEY_TASKS, arr.toString()).apply()
+            }
+            nativePrefs.edit().putString(key, today).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun markAllZoneTasksDone(context: Context, zoneId: String) {
+        val prefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_TASKS, null) ?: return
+        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (o.optString("zoneId") == zoneId && !o.optBoolean("isCompleted", false)) {
+                    o.put("isCompleted", true)
+                    o.put("completedDateIso", nowIso)
+                }
+            }
+            prefs.edit().putString(KEY_TASKS, arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun setInZone(context: Context, zoneId: String, inside: Boolean) {
+        context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("in_zone_$zoneId", inside).apply()
+    }
+
+    fun isInZone(context: Context, zoneId: String): Boolean =
+        context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean("in_zone_$zoneId", false)
+
+    fun saveMosqueSilentState(context: Context, active: Boolean, previousRingerMode: Int) {
+        context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("mosque_silent_active", active)
+            .putInt("saved_ringer_mode", previousRingerMode)
+            .apply()
+    }
+
+    fun isMosqueSilentActive(context: Context): Boolean =
+        context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean("mosque_silent_active", false)
+
+    fun getSavedRingerMode(context: Context): Int =
+        context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .getInt("saved_ringer_mode", -1)
+}

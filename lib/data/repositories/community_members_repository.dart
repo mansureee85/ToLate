@@ -63,6 +63,7 @@ class CommunityMembersRepository extends ChangeNotifier {
   static final FlutterLocalNotificationsPlugin _notifPlugin =
       FlutterLocalNotificationsPlugin();
   static bool _notifReady = false;
+  static bool alertsEnabled = true;
 
   List<UserModel> get members => List.unmodifiable(_members);
   List<NewMemberJoinEvent> get joinEvents => List.unmodifiable(_joinEvents);
@@ -245,6 +246,7 @@ class CommunityMembersRepository extends ChangeNotifier {
   }
 
   static Future<void> _showLocalJoinNotification(NewMemberJoinEvent ev) async {
+    if (!alertsEnabled) return;
     try {
       if (!_notifReady) {
         const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');

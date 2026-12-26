@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../data/repositories/community_members_repository.dart';
 import 'firebase_service.dart';
 
 /// Live Admin-controlled App Branding, Theme, Logo, Feature Flags & Announcement service.
@@ -84,6 +85,7 @@ class AdminAppConfigService extends ChangeNotifier {
     }
     if (map['enableNewMemberAlerts'] is bool) {
       _enableNewMemberAlerts = map['enableNewMemberAlerts'] as bool;
+      CommunityMembersRepository.alertsEnabled = _enableNewMemberAlerts;
     }
   }
 
@@ -134,6 +136,7 @@ class AdminAppConfigService extends ChangeNotifier {
     }
     if (enableNewMemberAlerts != null) {
       _enableNewMemberAlerts = enableNewMemberAlerts;
+      CommunityMembersRepository.alertsEnabled = _enableNewMemberAlerts;
     }
 
     notifyListeners();
