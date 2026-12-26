@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/errors/app_error.dart';
@@ -82,9 +83,64 @@ class LocationRepository extends ChangeNotifier {
 
   // Cache dynamically generated wards/unions to maintain instance identity
   final Map<String, List<LocationUnionWard>> _generatedWardsCache = {};
+  bool _fullDatasetLoaded = false;
 
   LocationRepository() {
+    _loadFullBangladeshDataset();
     loadSavedAreas();
+  }
+
+  /// Loads the bundled official Bangladesh 495+ Upazilas & 4,541 real Unions
+  /// from assets/data/bd_locations_full.json and merges with Metropolitan Thanas.
+  Future<void> _loadFullBangladeshDataset() async {
+    if (_fullDatasetLoaded) return;
+    try {
+      final raw = await rootBundle.loadString('assets/data/bd_locations_full.json');
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+
+      final existingUpaIds = _upazilas.map((u) => u.id).toSet();
+      final upasJson = (decoded['upazilas'] as List<dynamic>? ?? const []);
+      for (final item in upasJson) {
+        if (item is List && item.length >= 4) {
+          final id = item[0].toString();
+          if (existingUpaIds.add(id)) {
+            _upazilas.add(
+              LocationUpazilaThana(
+                id: id,
+                districtId: item[1].toString(),
+                nameEn: item[2].toString(),
+                nameBn: item[3].toString(),
+              ),
+            );
+          }
+        }
+      }
+
+      final existingUnionIds = _unionWards.map((u) => u.id).toSet();
+      final unionsJson = (decoded['unions'] as List<dynamic>? ?? const []);
+      for (final item in unionsJson) {
+        if (item is List && item.length >= 4) {
+          final id = item[0].toString();
+          if (existingUnionIds.add(id)) {
+            _unionWards.add(
+              LocationUnionWard(
+                id: id,
+                upazilaThanaId: item[1].toString(),
+                nameEn: item[2].toString(),
+                nameBn: item[3].toString(),
+                type: LocalityType.union,
+              ),
+            );
+          }
+        }
+      }
+
+      _fullDatasetLoaded = true;
+      _generatedWardsCache.clear();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to load bd_locations_full.json: $e');
+    }
   }
 
   List<LocationDivision> get divisions => List.unmodifiable(_divisions);
@@ -104,33 +160,35 @@ class LocationRepository extends ChangeNotifier {
   }
 
   /// Unions and Wards for an Upazila / Thana.
-  /// If specific ones are defined, returns them; otherwise provides standard wards & unions.
+  /// Returns all real official Unions for that Upazila alongside Municipality/City Wards
+  /// so both rural union residents and pourashava/city ward residents can select accurately.
   List<LocationUnionWard> getUnionsAndWardsForUpazila(String upazilaId) {
-    final existing = _unionWards.where((u) => u.upazilaThanaId == upazilaId).toList();
-    if (existing.isNotEmpty) {
-      return existing;
-    }
-
     if (_generatedWardsCache.containsKey(upazilaId)) {
       return _generatedWardsCache[upazilaId]!;
     }
 
-    // Default wards / unions generated dynamically so every Upazila / Thana has choices
-    final defaultWards = [
-      LocationUnionWard(id: '${upazilaId}_w01', upazilaThanaId: upazilaId, nameEn: 'Ward No 01', nameBn: 'ওয়ার্ড নং ০১', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w02', upazilaThanaId: upazilaId, nameEn: 'Ward No 02', nameBn: 'ওয়ার্ড নং ০২', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w03', upazilaThanaId: upazilaId, nameEn: 'Ward No 03', nameBn: 'ওয়ার্ড নং ০৩', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w04', upazilaThanaId: upazilaId, nameEn: 'Ward No 04', nameBn: 'ওয়ার্ড নং ০৪', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w05', upazilaThanaId: upazilaId, nameEn: 'Ward No 05', nameBn: 'ওয়ার্ড নং ০৫', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w06', upazilaThanaId: upazilaId, nameEn: 'Ward No 06', nameBn: 'ওয়ার্ড নং ০৬', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w07', upazilaThanaId: upazilaId, nameEn: 'Ward No 07', nameBn: 'ওয়ার্ড নং ০৭', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w08', upazilaThanaId: upazilaId, nameEn: 'Ward No 08', nameBn: 'ওয়ার্ড নং ০৮', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w09', upazilaThanaId: upazilaId, nameEn: 'Ward No 09', nameBn: 'ওয়ার্ড নং ০৯', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_w10', upazilaThanaId: upazilaId, nameEn: 'Ward No 10', nameBn: 'ওয়ার্ড নং ১০', type: LocalityType.ward),
-      LocationUnionWard(id: '${upazilaId}_u01', upazilaThanaId: upazilaId, nameEn: 'Union Sadar', nameBn: 'সদর ইউনিয়ন', type: LocalityType.union),
-    ];
-    _generatedWardsCache[upazilaId] = defaultWards;
-    return defaultWards;
+    final existing = _unionWards.where((u) => u.upazilaThanaId == upazilaId).toList();
+    final hasWardsAlready = existing.any((u) => u.type == LocalityType.ward);
+
+    final combined = <LocationUnionWard>[...existing];
+    if (!hasWardsAlready) {
+      const bnDigits = ['০১', '০২', '০৩', '০৪', '০৫', '০৬', '০৭', '০৮', '০৯'];
+      for (var i = 0; i < bnDigits.length; i++) {
+        final numEn = (i + 1).toString().padLeft(2, '0');
+        combined.add(
+          LocationUnionWard(
+            id: '${upazilaId}_w$numEn',
+            upazilaThanaId: upazilaId,
+            nameEn: 'Ward No $numEn (Pourashava/City)',
+            nameBn: 'ওয়ার্ড নং ${bnDigits[i]} (পৌরসভা/সিটি)',
+            type: LocalityType.ward,
+          ),
+        );
+      }
+    }
+
+    _generatedWardsCache[upazilaId] = combined;
+    return combined;
   }
 
   /// Canonical areas / localities for an Upazila
