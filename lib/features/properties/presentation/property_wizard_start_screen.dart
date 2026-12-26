@@ -50,6 +50,8 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
   LocationUpazilaThana? _upazila;
   LocationUnionWard? _unionWard;
   String? _areaName;
+  bool _gpsAutoFilled = false;
+  final ScrollController _wizardScrollController = ScrollController();
   final TextEditingController _customAreaController = TextEditingController();
   final TextEditingController _addressDetailController = TextEditingController();
   final TextEditingController _googleMapsUrlController = TextEditingController();
@@ -318,6 +320,7 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
 
   @override
   void dispose() {
+    _wizardScrollController.dispose();
     _customCategoryController.dispose();
     _agentAgencyController.dispose();
     _customAreaController.dispose();
@@ -362,6 +365,7 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
             const Divider(height: 1),
             Expanded(
               child: SingleChildScrollView(
+                controller: _wizardScrollController,
                 padding: const EdgeInsets.all(20),
                 child: _buildCurrentStep(locationRepo),
               ),
@@ -374,9 +378,9 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
             if (MediaQuery.of(context).viewInsets.bottom == 0)
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  color: AppColors.surface,
-                  border: Border(top: BorderSide(color: AppColors.border)),
+                decoration: BoxDecoration(
+                  color: context.cardBg,
+                  border: Border(top: BorderSide(color: context.borderCol)),
                 ),
                 child: Row(
                   children: [
@@ -646,19 +650,20 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
                 borderRadius: BorderRadius.circular(10),
                 side: BorderSide(color: isSel ? AppColors.primary : AppColors.border),
               ),
-              tileColor: isSel ? AppColors.primaryLight.withValues(alpha: 0.3) : AppColors.surface,
+              tileColor: isSel ? context.primaryTint : context.cardBg,
               title: Text(
                 intent.displayName(isEn),
                 style: TextStyle(
                   fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
                   fontSize: 14.5,
+                  color: context.textPrimary,
                 ),
               ),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   intent.shortDefinition(isEn),
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 11.5, color: context.textSecondary),
                 ),
               ),
               trailing: isSel ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
@@ -711,50 +716,132 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
       title: 'প্রপার্টি / জমির প্রিসাইজ লোকেশন পিন করুন',
     );
     if (resolved == null || !mounted) return;
-    setState(() {
-      if (resolved.divisionId != null) {
-        for (final d in locRepo.divisions) {
-          if (d.id == resolved.divisionId) {
-            _division = d;
-            break;
-          }
+
+    LocationDivision? matchedDiv;
+    LocationDistrict? matchedDist;
+    LocationUpazilaThana? matchedUpa;
+    LocationUnionWard? matchedWard;
+
+    // 1. Match Division (by ID or name)
+    if (resolved.divisionId != null) {
+      for (final d in locRepo.divisions) {
+        if (d.id == resolved.divisionId) {
+          matchedDiv = d;
+          break;
         }
       }
-      if (_division != null && resolved.districtId != null) {
-        for (final dist in locRepo.getDistrictsForDivision(_division!.id)) {
-          if (dist.id == resolved.districtId) {
-            _district = dist;
-            break;
-          }
+    }
+    if (matchedDiv == null && (resolved.divisionNameBn ?? '').isNotEmpty) {
+      final q = resolved.divisionNameBn!.trim();
+      for (final d in locRepo.divisions) {
+        if (d.nameBn == q || d.nameBn.contains(q) || q.contains(d.nameBn)) {
+          matchedDiv = d;
+          break;
         }
       }
-      if (_district != null && resolved.upazilaId != null) {
-        for (final u in locRepo.getUpazilasForDistrict(_district!.id)) {
+    }
+
+    // 2. Match District (by ID or name; infer Division if needed)
+    final candidateDists = matchedDiv != null
+        ? locRepo.getDistrictsForDivision(matchedDiv.id)
+        : locRepo.districts;
+    if (resolved.districtId != null) {
+      for (final dist in candidateDists) {
+        if (dist.id == resolved.districtId) {
+          matchedDist = dist;
+          break;
+        }
+      }
+    }
+    if (matchedDist == null && (resolved.districtNameBn ?? '').isNotEmpty) {
+      final q = resolved.districtNameBn!.trim();
+      for (final dist in candidateDists) {
+        if (dist.nameBn == q || dist.nameBn.contains(q) || q.contains(dist.nameBn)) {
+          matchedDist = dist;
+          break;
+        }
+      }
+    }
+    if (matchedDiv == null && matchedDist != null) {
+      for (final d in locRepo.divisions) {
+        if (d.id == matchedDist.divisionId) {
+          matchedDiv = d;
+          break;
+        }
+      }
+    }
+
+    // 3. Match Upazila / Thana (by ID or name)
+    if (matchedDist != null) {
+      final upas = locRepo.getUpazilasForDistrict(matchedDist.id);
+      if (resolved.upazilaId != null) {
+        for (final u in upas) {
           if (u.id == resolved.upazilaId) {
-            _upazila = u;
+            matchedUpa = u;
             break;
           }
         }
       }
+      if (matchedUpa == null && (resolved.upazilaNameBn ?? '').isNotEmpty) {
+        final q = resolved.upazilaNameBn!.trim();
+        for (final u in upas) {
+          if (u.nameBn == q || u.nameBn.contains(q) || q.contains(u.nameBn)) {
+            matchedUpa = u;
+            break;
+          }
+        }
+      }
+    }
+
+    // 4. Match Union / Ward if mentioned in resolved area/address
+    if (matchedUpa != null) {
+      final wards = locRepo.getUnionsAndWardsForUpazila(matchedUpa.id);
+      final combined = '${resolved.area} ${resolved.detailedAddress}'.toLowerCase();
+      for (final w in wards) {
+        if (combined.contains(w.nameBn.toLowerCase()) ||
+            combined.contains(w.nameEn.toLowerCase())) {
+          matchedWard = w;
+          break;
+        }
+      }
+    }
+
+    setState(() {
+      _division = matchedDiv ?? _division;
+      _district = matchedDist ?? (_division == matchedDiv ? _district : null);
+      _upazila = matchedUpa ?? (_district == matchedDist ? _upazila : null);
+      _unionWard = matchedWard;
       if (resolved.area.isNotEmpty) {
         _areaName = resolved.area;
         _customAreaController.text = resolved.area;
       }
-      if (resolved.detailedAddress.isNotEmpty &&
-          _addressDetailController.text.trim().isEmpty) {
+      if (resolved.detailedAddress.isNotEmpty) {
         _addressDetailController.text = resolved.detailedAddress;
       }
       _googleMapsUrlController.text = resolved.googleMapsUrl;
+      _gpsAutoFilled = true;
     });
+
+    // Smoothly scroll so user immediately sees the filled Division -> District -> Thana -> Ward -> Area details
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_wizardScrollController.hasClients) {
+        _wizardScrollController.animateTo(
+          110,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('প্রিসাইজ GPS ও ম্যাপ পিন থেকে বিভাগ, জেলা, থানা ও এলাকা অটো-ফিল হয়েছে!'),
+        content: Text('প্রিসাইজ GPS থেকে ফাইনাল ঠিকানা অটো-ফিল হয়েছে — নিচে দেখে প্রয়োজনে এডিট করুন বা এগিয়ে যান!'),
         backgroundColor: AppColors.success,
       ),
     );
   }
 
-  // STEP 2: Location
+  // STEP 2: Location (All dropdowns & fields always visible in one clean form like Current Residence)
   Widget _step2Location(LocationRepository locRepo) {
     final districts = _division != null ? locRepo.getDistrictsForDivision(_division!.id) : <LocationDistrict>[];
     final upazilas = _district != null ? locRepo.getUpazilasForDistrict(_district!.id) : <LocationUpazilaThana>[];
@@ -780,154 +867,258 @@ class _PropertyWizardStartScreenState extends State<PropertyWizardStartScreen> {
             onPressed: () => _pickPreciseLocationForListing(locRepo),
           ),
         ),
-        const SizedBox(height: 14),
-        AppLabeledField(
-          label: 'বিভাগ',
-          child: DropdownButtonFormField<LocationDivision>(
-            isExpanded: true,
-            value: _division,
-            decoration: AppLabeledField.decoration(hint: 'বিভাগ নির্বাচন করুন'),
-            items: locRepo.divisions.map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn))).toList(),
-            onChanged: (d) => setState(() {
-              _division = d;
-              _district = null;
-              _upazila = null;
-              _unionWard = null;
-              _areaName = null;
-            }),
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (_division != null)
-          AppLabeledField(
-            label: 'জেলা / মহানগর (সিটি)',
-            child: DropdownButtonFormField<LocationDistrict>(
-              isExpanded: true,
-              value: districts.contains(_district) ? _district : null,
-              decoration: AppLabeledField.decoration(hint: 'জেলা / মহানগর নির্বাচন করুন'),
-              items: districts.map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn))).toList(),
-              onChanged: (d) => setState(() {
-                _district = d;
-                _upazila = null;
-                _unionWard = null;
-                _areaName = null;
-              }),
-            ),
-          ),
-        const SizedBox(height: 12),
-        if (_district != null)
-          AppLabeledField(
-            label: 'থানা / উপজেলা',
-            child: DropdownButtonFormField<LocationUpazilaThana>(
-              isExpanded: true,
-              value: upazilas.contains(_upazila) ? _upazila : null,
-              decoration: AppLabeledField.decoration(hint: 'থানা / উপজেলা নির্বাচন করুন'),
-              items: upazilas.map((u) => DropdownMenuItem(value: u, child: Text(u.nameBn))).toList(),
-              onChanged: (u) => setState(() {
-                _upazila = u;
-                _unionWard = null;
-                _areaName = null;
-              }),
-            ),
-          ),
-        const SizedBox(height: 12),
-        if (_upazila != null) ...[
-          AppLabeledField(
-            label: 'ইউনিয়ন / ওয়ার্ড',
-            child: DropdownButtonFormField<LocationUnionWard>(
-              isExpanded: true,
-              value: unionWards.contains(_unionWard) ? _unionWard : null,
-              decoration: AppLabeledField.decoration(hint: 'ইউনিয়ন / ওয়ার্ড নির্বাচন করুন'),
-              items: unionWards.map((uw) => DropdownMenuItem(value: uw, child: Text('${uw.nameBn} (${uw.type == LocalityType.union ? "ইউনিয়ন" : "ওয়ার্ড"})'))).toList(),
-              onChanged: (uw) => setState(() => _unionWard = uw),
-            ),
-          ),
+        if (_gpsAutoFilled) ...[
           const SizedBox(height: 12),
-          AreaAutocompleteField(
-            controller: _customAreaController,
-            label: 'এলাকা / মহল্লা / রাস্তার নাম (সাজেশনসহ)',
-            hint: 'এক অক্ষর লিখুন বা তালিকা থেকে বেছে নিন (যেমন: কোর্ট স্টেশন, সাহেব বাজার)',
-            districtId: _district?.id,
-            upazilaId: _upazila?.id,
-            unionWardId: _unionWard?.id,
-            onAreaSelected: (val) => setState(() => _areaName = val),
-            onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
-                ? () async {
-                    await _dictateIntoController(
-                      _customAreaController,
-                      title: 'রাস্তা বা এলাকার নাম বলুন',
-                      exampleHint: 'রাস্তা, সেক্টর, ব্লক বা মহল্লার নাম স্পষ্টভাবে বলুন',
-                      fieldHint: 'Bangladesh street, road, sector or neighborhood name',
-                      samplePhrases: const [
-                        'কোর্ট স্টেশন, রাজশাহী',
-                        'রোড ১০/এ, ধানমন্ডি',
-                        'সেক্টর ৪, উত্তরা',
-                      ],
-                      appendWithSpace: false,
-                    );
-                    if (mounted && _customAreaController.text.trim().isNotEmpty) {
-                      final spoken = _customAreaController.text.trim();
-                      setState(() => _areaName = spoken);
-                      context.read<LocationRepository>().learnAndSaveArea(
-                        areaName: spoken,
-                        districtId: _district?.id,
-                        upazilaThanaId: _upazila?.id,
-                        unionWardId: _unionWard?.id,
-                      );
-                    }
-                  }
-                : null,
-          ),
-          if (_intent != PropertyIntent.houseWanted) ...[
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _addressDetailController,
-              label: 'বিস্তারিত ঠিকানা (বাড়ি/প্লট নম্বর)',
-              hint: 'বাড়ি # ১২, হোল্ডিং # ৩',
-              helperText: 'গোপনীয়তার স্বার্থে সঠিক ফ্ল্যাট ও বাড়ি নম্বর সর্বসাধারণের কাছে গোপন রাখা হবে।',
-              onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
-                  ? () => _dictateIntoController(
-                        _addressDetailController,
-                        title: 'বিস্তারিত ঠিকানা বলুন',
-                        exampleHint: 'বাড়ি, হোল্ডিং, প্লট বা ফ্ল্যাট নম্বর বলুন',
-                        fieldHint: 'House or holding address in Bangladesh',
-                        samplePhrases: const [
-                          'বাড়ি ১২, রোড ৫, ফ্ল্যাট ৩বি',
-                          'হোল্ডিং ২৪, পূর্ব কাজীপাড়া',
-                        ],
-                        appendWithSpace: false,
-                      )
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _googleMapsUrlController,
-              label: 'গুগল ম্যাপ লোকেশন শেয়ার লিংক (ঐচ্ছিক)',
-              hint: 'https://maps.app.goo.gl/... অথবা 24.3745, 88.6042',
-              helperText: 'Google Maps অ্যাপ থেকে লোকেশন Share → Copy link করে এখানে পেস্ট করুন।',
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.location_searching_rounded, size: 18),
-                label: const Text('গুগল ম্যাপ খুলুন (পিন দেখে লিংক কপি করুন)'),
-                onPressed: () {
-                  final query = [
-                    _customAreaController.text.trim(),
-                    _upazila?.nameBn ?? '',
-                    _district?.nameBn ?? '',
-                    'Bangladesh',
-                  ].where((s) => s.isNotEmpty).join(', ');
-                  MapsLinkHelper.openGoogleMaps(
-                    googleMapsUrl: _googleMapsUrlController.text.trim(),
-                    fallbackQuery: query,
-                  );
-                },
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: context.primaryTint,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
               ),
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'GPS থেকে ফাইনাল ঠিকানা প্রস্তুত হয়েছে',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: context.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    if (_customAreaController.text.trim().isNotEmpty)
+                      _customAreaController.text.trim(),
+                    if (_unionWard != null) _unionWard!.nameBn,
+                    if (_upazila != null) _upazila!.nameBn,
+                    if (_district != null) _district!.nameBn,
+                    if (_division != null) _division!.nameBn,
+                  ].join(', '),
+                  style: TextStyle(fontSize: 12.5, color: context.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                    label: const Text('ঠিকানা ঠিক আছে — পরবর্তী ধাপে যান'),
+                    onPressed: () => setState(() => _step = 3),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.borderCol),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppLabeledField(
+                label: 'বিভাগ',
+                child: DropdownButtonFormField<LocationDivision>(
+                  isExpanded: true,
+                  value: locRepo.divisions.contains(_division) ? _division : null,
+                  decoration: AppLabeledField.decoration(hint: 'বিভাগ নির্বাচন করুন'),
+                  items: locRepo.divisions
+                      .map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn)))
+                      .toList(),
+                  onChanged: (d) => setState(() {
+                    _division = d;
+                    _district = null;
+                    _upazila = null;
+                    _unionWard = null;
+                    _areaName = null;
+                  }),
+                ),
+              ),
+              const SizedBox(height: 12),
+              AppLabeledField(
+                label: 'জেলা / মহানগর (সিটি)',
+                child: DropdownButtonFormField<LocationDistrict>(
+                  isExpanded: true,
+                  value: districts.contains(_district) ? _district : null,
+                  decoration: AppLabeledField.decoration(
+                    hint: _division == null
+                        ? 'আগে বিভাগ নির্বাচন করুন'
+                        : 'জেলা / মহানগর নির্বাচন করুন',
+                  ),
+                  items: districts
+                      .map((d) => DropdownMenuItem(value: d, child: Text(d.nameBn)))
+                      .toList(),
+                  onChanged: districts.isEmpty
+                      ? null
+                      : (d) => setState(() {
+                            _district = d;
+                            _upazila = null;
+                            _unionWard = null;
+                            _areaName = null;
+                          }),
+                ),
+              ),
+              const SizedBox(height: 12),
+              AppLabeledField(
+                label: 'থানা / উপজেলা',
+                child: DropdownButtonFormField<LocationUpazilaThana>(
+                  isExpanded: true,
+                  value: upazilas.contains(_upazila) ? _upazila : null,
+                  decoration: AppLabeledField.decoration(
+                    hint: _district == null
+                        ? 'আগে জেলা নির্বাচন করুন'
+                        : 'থানা / উপজেলা নির্বাচন করুন',
+                  ),
+                  items: upazilas
+                      .map((u) => DropdownMenuItem(value: u, child: Text(u.nameBn)))
+                      .toList(),
+                  onChanged: upazilas.isEmpty
+                      ? null
+                      : (u) => setState(() {
+                            _upazila = u;
+                            _unionWard = null;
+                            _areaName = null;
+                          }),
+                ),
+              ),
+              const SizedBox(height: 12),
+              AppLabeledField(
+                label: 'ইউনিয়ন / ওয়ার্ড (ঐচ্ছিক)',
+                child: DropdownButtonFormField<LocationUnionWard>(
+                  isExpanded: true,
+                  value: unionWards.contains(_unionWard) ? _unionWard : null,
+                  decoration: AppLabeledField.decoration(
+                    hint: _upazila == null
+                        ? 'আগে থানা / উপজেলা নির্বাচন করুন'
+                        : (unionWards.isEmpty
+                            ? 'এই থানার ওয়ার্ড তালিকা নেই'
+                            : 'ইউনিয়ন / ওয়ার্ড নির্বাচন করুন'),
+                  ),
+                  items: unionWards
+                      .map(
+                        (uw) => DropdownMenuItem(
+                          value: uw,
+                          child: Text(
+                            '${uw.nameBn} (${uw.type == LocalityType.union ? "ইউনিয়ন" : "ওয়ার্ড"})',
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: unionWards.isEmpty
+                      ? null
+                      : (uw) => setState(() => _unionWard = uw),
+                ),
+              ),
+              const SizedBox(height: 12),
+              AreaAutocompleteField(
+                controller: _customAreaController,
+                label: 'এলাকা / মহল্লা / রাস্তার নাম (সাজেশনসহ)',
+                hint: 'এক অক্ষর লিখুন বা তালিকা থেকে বেছে নিন (যেমন: কোর্ট স্টেশন, সাহেব বাজার)',
+                districtId: _district?.id,
+                upazilaId: _upazila?.id,
+                unionWardId: _unionWard?.id,
+                onAreaSelected: (val) => setState(() => _areaName = val),
+                onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+                    ? () async {
+                        await _dictateIntoController(
+                          _customAreaController,
+                          title: 'রাস্তা বা এলাকার নাম বলুন',
+                          exampleHint: 'রাস্তা, সেক্টর, ব্লক বা মহল্লার নাম স্পষ্টভাবে বলুন',
+                          fieldHint: 'Bangladesh street, road, sector or neighborhood name',
+                          samplePhrases: const [
+                            'কোর্ট স্টেশন, রাজশাহী',
+                            'রোড ১০/এ, ধানমন্ডি',
+                            'সেক্টর ৪, উত্তরা',
+                          ],
+                          appendWithSpace: false,
+                        );
+                        if (mounted && _customAreaController.text.trim().isNotEmpty) {
+                          final spoken = _customAreaController.text.trim();
+                          setState(() => _areaName = spoken);
+                          context.read<LocationRepository>().learnAndSaveArea(
+                            areaName: spoken,
+                            districtId: _district?.id,
+                            upazilaThanaId: _upazila?.id,
+                            unionWardId: _unionWard?.id,
+                          );
+                        }
+                      }
+                    : null,
+              ),
+              if (_intent != PropertyIntent.houseWanted) ...[
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _addressDetailController,
+                  label: 'বিস্তারিত ঠিকানা (বাড়ি/প্লট নম্বর)',
+                  hint: 'বাড়ি # ১২, হোল্ডিং # ৩',
+                  helperText: 'গোপনীয়তার স্বার্থে সঠিক ফ্ল্যাট ও বাড়ি নম্বর সর্বসাধারণের কাছে গোপন রাখা হবে।',
+                  onVoicePressed: context.watch<AiConfigService>().isVoiceEnabled
+                      ? () => _dictateIntoController(
+                            _addressDetailController,
+                            title: 'বিস্তারিত ঠিকানা বলুন',
+                            exampleHint: 'বাড়ি, হোল্ডিং, প্লট বা ফ্ল্যাট নম্বর বলুন',
+                            fieldHint: 'House or holding address in Bangladesh',
+                            samplePhrases: const [
+                              'বাড়ি ১২, রোড ৫, ফ্ল্যাট ৩বি',
+                              'হোল্ডিং ২৪, পূর্ব কাজীপাড়া',
+                            ],
+                            appendWithSpace: false,
+                          )
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  controller: _googleMapsUrlController,
+                  label: 'গুগল ম্যাপ লোকেশন শেয়ার লিংক (ঐচ্ছিক)',
+                  hint: 'https://maps.app.goo.gl/... অথবা 24.3745, 88.6042',
+                  helperText: 'Google Maps অ্যাপ থেকে লোকেশন Share → Copy link করে এখানে পেস্ট করুন।',
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.location_searching_rounded, size: 18),
+                    label: const Text('গুগল ম্যাপ খুলুন (পিন দেখে লিংক কপি করুন)'),
+                    onPressed: () {
+                      final query = [
+                        _customAreaController.text.trim(),
+                        _upazila?.nameBn ?? '',
+                        _district?.nameBn ?? '',
+                        'Bangladesh',
+                      ].where((s) => s.isNotEmpty).join(', ');
+                      MapsLinkHelper.openGoogleMaps(
+                        googleMapsUrl: _googleMapsUrlController.text.trim(),
+                        fallbackQuery: query,
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
