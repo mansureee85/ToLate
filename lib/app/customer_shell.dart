@@ -228,6 +228,16 @@ class _CustomerShellState extends State<CustomerShell> {
               ),
               const SizedBox(height: 12),
               _ServiceMenuTile(
+                icon: Icons.mosque_outlined,
+                color: const Color(0xFF4F46E5),
+                title: ctx.tr('স্মার্ট লোকেশন রিমাইন্ডার ও মসজিদ সাইলেন্ট', 'Smart Location Reminders & Mosque Silent'),
+                subtitle: ctx.tr('অফিস/বাসায় প্রতি ঘণ্টার অ্যালার্ম ও মসজিদে অটো-সাইলেন্ট', 'Hourly Office/Home checklists & Mosque auto-silent'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push(RouteNames.locationReminders);
+                },
+              ),
+              _ServiceMenuTile(
                 icon: Icons.local_shipping_outlined,
                 color: const Color(0xFFEA580C),
                 title: ctx.tr('বাসা বদল সার্ভিস (পিকআপ ভ্যান ও টিম)', 'House Shifting & Pickup Vans'),

@@ -36,6 +36,7 @@ import '../paribarik_khoroch/paribarik_khoroch_embedded_host.dart';
 import '../features/services/presentation/kindergarten_hub_screen.dart';
 import '../features/services/presentation/mess_meal_manager_screen.dart';
 import '../features/services/presentation/shifting_services_screen.dart';
+import '../features/services/presentation/smart_location_reminder_screen.dart';
 import '../features/services/presentation/wifi_isp_hub_screen.dart';
 import '../features/properties/presentation/compare_properties_screen.dart';
 import '../features/properties/presentation/my_buildings_screen.dart';
@@ -206,6 +207,11 @@ class AppRouter {
         path: RouteNames.wifiIspHub,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const WifiIspHubScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.locationReminders,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SmartLocationReminderScreen(),
       ),
       GoRoute(
         path: RouteNames.settings,
