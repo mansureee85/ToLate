@@ -48,13 +48,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       appBar: AppBar(
         actions: [
           TextButton(
-            onPressed: () => context.go(RouteNames.home),
+            onPressed: () => context.go(RouteNames.loginPhone),
             child: Text(context.tr('এড়িয়ে যান', 'Skip')),
           ),
         ],
       ),
       body: SafeArea(
-        child: Column(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
           children: [
             Expanded(
               child: PageView.builder(
@@ -145,6 +148,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
