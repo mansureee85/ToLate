@@ -19,6 +19,8 @@ class AppTextField extends StatelessWidget {
   final bool isVoiceListening;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onFieldSubmitted;
+  final TextInputAction? textInputAction;
   final bool readOnly;
   final VoidCallback? onTap;
 
@@ -39,6 +41,8 @@ class AppTextField extends StatelessWidget {
     this.isVoiceListening = false,
     this.validator,
     this.onChanged,
+    this.onFieldSubmitted,
+    this.textInputAction,
     this.readOnly = false,
     this.onTap,
   });
@@ -103,6 +107,8 @@ class AppTextField extends StatelessWidget {
           readOnly: readOnly,
           onTap: onTap,
           onChanged: onChanged,
+          onFieldSubmitted: onFieldSubmitted,
+          textInputAction: textInputAction,
           validator: validator,
           style: TextStyle(
             fontSize: 15,

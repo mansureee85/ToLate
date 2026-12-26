@@ -455,6 +455,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               AppTextField(
                                 controller: _nameController,
                                 label: context.tr('আপনার নাম', 'Full Name'),
+                                textInputAction: TextInputAction.next,
                                 prefix: const Icon(Icons.person_outline_rounded, size: 20, color: Color(0xFF334155)),
                               ),
                               const SizedBox(height: 9),
@@ -465,6 +466,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               controller: _identifierController,
                               label: context.tr('জিমেইল অথবা মোবাইল নম্বর', 'Gmail or Mobile Number'),
                               keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
                               prefix: const Icon(Icons.alternate_email_rounded, size: 20, color: Color(0xFF334155)),
                             ),
                             SizedBox(height: _isSignUpMode ? 9 : 14),
@@ -474,6 +476,10 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               controller: _passwordController,
                               label: context.tr('পাসওয়ার্ড', 'Password'),
                               obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) {
+                                if (!isSubmitting) _handlePrimarySubmit();
+                              },
                               prefix: const Icon(Icons.lock_outline_rounded, size: 20, color: Color(0xFF334155)),
                               suffix: IconButton(
                                 icon: Icon(
