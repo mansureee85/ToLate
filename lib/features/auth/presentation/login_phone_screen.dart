@@ -210,13 +210,19 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
         String? dialogErr;
         return StatefulBuilder(
           builder: (dCtx, setDState) {
-            final primary = Theme.of(dCtx).colorScheme.primary;
+            const accentTop = Color(0xFFEA580C); // Complementary Coral-Amber (matches ToLate pin)
+            const accentBottom = Color(0xFFFB923C);
             return Dialog(
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
               backgroundColor: dCtx.cardBg,
+              elevation: 16,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
+                side: BorderSide(
+                  color: dCtx.isDark ? dCtx.borderCol : Colors.white,
+                  width: 1.5,
+                ),
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
@@ -224,43 +230,60 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Rich Top-to-Bottom Gradient Header
+                    // Thin complementary top accent bar (pops sharply against green backdrop)
                     Container(
-                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-                      decoration: BoxDecoration(
-                        gradient: AppColorHarmony.verticalGradient(primary),
+                      height: 5,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [accentTop, accentBottom],
+                        ),
                       ),
+                    ),
+
+                    // Clean High-Contrast Card Body
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Container(
-                            width: 54,
-                            height: 54,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45),
-                                width: 1.5,
+                          Center(
+                            child: Container(
+                              width: 58,
+                              height: 58,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [accentTop, accentBottom],
+                                ),
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: accentTop.withValues(alpha: 0.32),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.lock_reset_rounded,
+                                color: Colors.white,
+                                size: 28,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.lock_reset_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           Text(
                             dCtx.tr('পাসওয়ার্ড সেট / রিসেট', 'Set / Reset Password'),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 18.5,
+                            style: TextStyle(
+                              fontSize: 19,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: dCtx.textPrimary,
                               letterSpacing: -0.2,
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 6),
                           Text(
                             dCtx.tr(
                               'আপনার জিমেইলের ইনবক্স বা স্প্যাম ফোল্ডারে নিরাপদ লিংক পাঠানো হবে',
@@ -268,20 +291,12 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             ),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: dCtx.textSecondary,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-
-                    // Spacious Form Body (full email always visible!)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                          const SizedBox(height: 18),
                           Text(
                             dCtx.tr('আপনার ইমেইল ঠিকানা', 'Your Email Address'),
                             style: TextStyle(
@@ -301,10 +316,10 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             ),
                             decoration: InputDecoration(
                               hintText: 'example@gmail.com',
-                              prefixIcon: Icon(
+                              prefixIcon: const Icon(
                                 Icons.alternate_email_rounded,
                                 size: 20,
-                                color: primary,
+                                color: accentTop,
                               ),
                               filled: true,
                               fillColor: dCtx.subtleBg,
@@ -322,7 +337,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(13),
-                                borderSide: BorderSide(color: primary, width: 1.8),
+                                borderSide: const BorderSide(color: accentTop, width: 1.8),
                               ),
                             ),
                           ),
@@ -337,7 +352,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 20),
                           Row(
                             children: [
                               Expanded(
@@ -363,6 +378,7 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                                 child: AppButton(
                                   label: dCtx.tr('লিংক পাঠান', 'Send Link'),
                                   icon: Icons.send_rounded,
+                                  color: accentTop,
                                   isLoading: sending,
                                   onPressed: () async {
                                     setDState(() {
