@@ -124,7 +124,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (msg.isDeleted) return;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -205,9 +205,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final initial = otherName.isNotEmpty ? otherName[0].toUpperCase() : 'U';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEFF3F2),
+      backgroundColor: context.isDark ? AppColors.darkBackground : const Color(0xFFEFF3F2),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.cardBg,
         elevation: 0.8,
         titleSpacing: 0,
         title: InkWell(
@@ -277,20 +277,20 @@ class _ChatScreenState extends State<ChatScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+                color: context.cardBg,
+                border: Border(bottom: BorderSide(color: context.borderCol)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.home_outlined, size: 15, color: AppColors.primary),
+                  Icon(Icons.home_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       conversation.listingTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: context.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -376,7 +376,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 margin: const EdgeInsets.symmetric(vertical: 10),
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.9),
+                                  color: context.cardBg.withValues(alpha: 0.92),
                                   borderRadius: BorderRadius.circular(14),
                                   boxShadow: [
                                     BoxShadow(
@@ -387,10 +387,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                 ),
                                 child: Text(
                                   _formatDateHeader(msg.sentAt),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondary,
                                   ),
                                 ),
                               ),
@@ -430,7 +430,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                             end: Alignment.bottomRight,
                                           )
                                         : null,
-                                    color: isMe ? null : Colors.white,
+                                    color: isMe ? null : context.cardBg,
                                     borderRadius: BorderRadius.only(
                                       topLeft: const Radius.circular(16),
                                       topRight: const Radius.circular(16),
@@ -456,7 +456,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                           decoration: BoxDecoration(
                                             color: isMe
                                                 ? Colors.white.withValues(alpha: 0.16)
-                                                : const Color(0xFFF1F5F9),
+                                                : context.subtleBg,
                                             borderRadius: BorderRadius.circular(8),
                                             border: Border(
                                               left: BorderSide(
@@ -494,7 +494,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                         style: TextStyle(
                                           color: isMe
                                               ? (msg.isDeleted ? Colors.white70 : Colors.white)
-                                              : (msg.isDeleted ? AppColors.textMuted : AppColors.textPrimary),
+                                              : (msg.isDeleted ? context.textMuted : context.textPrimary),
                                           fontStyle: msg.isDeleted ? FontStyle.italic : FontStyle.normal,
                                           fontSize: 14.5,
                                           height: 1.35,
@@ -557,9 +557,9 @@ class _ChatScreenState extends State<ChatScreen> {
             Container(
               padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.cardBg,
                 border: Border(
-                  top: BorderSide(color: Colors.grey.shade200),
+                  top: BorderSide(color: context.borderCol),
                   left: const BorderSide(color: AppColors.primary, width: 4),
                 ),
               ),
@@ -600,8 +600,8 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                color: context.cardBg,
+                border: Border(top: BorderSide(color: context.borderCol)),
               ),
               child: Row(
                 children: [
@@ -615,7 +615,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: InputDecoration(
                         hintText: context.tr('মেসেজ লিখুন...', 'Message...'),
                         filled: true,
-                        fillColor: const Color(0xFFF1F5F9),
+                        fillColor: context.subtleBg,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
@@ -704,11 +704,15 @@ class _QuickPromptChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ActionChip(
-      backgroundColor: Colors.white,
-      side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+      backgroundColor: context.cardBg,
+      side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
       label: Text(
         text,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
       onPressed: onTap,
     );

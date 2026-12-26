@@ -21,25 +21,11 @@ class AppLabeledField extends StatelessWidget {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
       helperText: helperText,
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF1F5F9), // Soft slate tint contrasting cleanly with white cards/dialogs
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.1),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.1),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.8),
-      ),
     );
   }
 
@@ -51,10 +37,12 @@ class AppLabeledField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: AppColors.primaryDark,
+            color: context.isDark
+                ? const Color(0xFF6EE7B7)
+                : AppColors.primaryDark,
             letterSpacing: 0.15,
           ),
         ),

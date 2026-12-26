@@ -31,7 +31,7 @@ class LandmarkQuickSearchBar extends StatelessWidget {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -93,15 +93,17 @@ class LandmarkQuickSearchBar extends StatelessWidget {
               return ActionChip(
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: const Color(0xFFF0FDF4),
-                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.2)),
-                avatar: Icon(_iconFor(lm.category), size: 14, color: AppColors.primary),
+                backgroundColor: context.isDark
+                    ? AppColors.darkSurfaceVariant
+                    : const Color(0xFFF0FDF4),
+                side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                avatar: Icon(_iconFor(lm.category), size: 14, color: Theme.of(context).colorScheme.primary),
                 label: Text(
                   context.isEnglish ? lm.labelEn : lm.labelBn,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: context.textPrimary,
                   ),
                 ),
                 onPressed: () {
@@ -222,7 +224,7 @@ class _AllBangladeshAreasSheetState extends State<_AllBangladeshAreasSheet> {
                       )
                     : null,
                 filled: true,
-                fillColor: const Color(0xFFF1F5F9),
+                fillColor: context.subtleBg,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 border: OutlineInputBorder(

@@ -104,9 +104,9 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: context.cardBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,7 +161,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                       selected: isSel,
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: isSel ? Colors.white : AppColors.textPrimary,
+                        color: isSel ? Colors.white : context.textPrimary,
                         fontWeight: FontWeight.bold,
                       ),
                       onSelected: (sel) {
@@ -184,7 +184,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                       selected: isSel,
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: isSel ? Colors.white : AppColors.textPrimary,
+                        color: isSel ? Colors.white : context.textPrimary,
                         fontWeight: FontWeight.bold,
                       ),
                       onSelected: (sel) {
@@ -212,7 +212,7 @@ class _FeedFiltersSheetState extends State<FeedFiltersSheet> {
                       selected: isSel,
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: isSel ? Colors.white : AppColors.textPrimary,
+                        color: isSel ? Colors.white : context.textPrimary,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),

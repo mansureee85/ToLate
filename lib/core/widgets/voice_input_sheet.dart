@@ -338,7 +338,7 @@ class _VoiceInputSheetState extends State<VoiceInputSheet>
             margin: const EdgeInsets.all(14),
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.cardBg,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
@@ -472,16 +472,16 @@ class _VoiceInputSheetState extends State<VoiceInputSheet>
                           ? context.tr('যেমন: ${widget.samplePhrases.first}', 'e.g. ${widget.samplePhrases.first}')
                           : widget.exampleHint,
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: context.subtleBg,
                       contentPadding:
                           const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: context.borderCol),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: context.borderCol),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -543,15 +543,15 @@ class _VoiceInputSheetState extends State<VoiceInputSheet>
                                     vertical: 5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.surfaceVariant,
+                                    color: context.subtleBg,
                                     borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: AppColors.border),
+                                    border: Border.all(color: context.borderCol),
                                   ),
                                   child: Text(
                                     '“$phrase”',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
-                                      color: AppColors.textPrimary,
+                                      color: context.textPrimary,
                                     ),
                                   ),
                                 ),

@@ -395,12 +395,12 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.cardBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: context.borderCol),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
+                      color: Colors.black.withValues(alpha: context.isDark ? 0.18 : 0.04),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -408,12 +408,12 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.search_rounded, color: AppColors.primary, size: 22),
+                    Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         context.tr('এলাকা, বাসা বা ফ্ল্যাট খুঁজুন...', 'Search area, house or flat...'),
-                        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+                        style: AppTextStyles.bodyMedium.copyWith(color: context.textMuted),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -422,7 +422,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                       Tooltip(
                         message: context.tr('বলে খুঁজুন', 'Voice Search'),
                         child: Material(
-                          color: AppColors.accentLight,
+                          color: context.isDark
+                              ? AppColors.accent.withValues(alpha: 0.2)
+                              : AppColors.accentLight,
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
@@ -467,9 +469,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.cardBg,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.borderCol),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -477,19 +479,19 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryLight.withValues(alpha: 0.6),
+                            color: context.primaryTint,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.holiday_village_outlined,
                             size: 36,
-                            color: AppColors.primary,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                         const SizedBox(height: 12),
                         Text(
                           context.tr('এখনো কোনো বিজ্ঞাপন পাওয়া যায়নি', 'No listings found yet'),
-                          style: AppTextStyles.headingSmall,
+                          style: AppTextStyles.headingSmall.copyWith(color: context.textPrimary),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 6),
@@ -503,7 +505,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                                   'আপনার বাসা, ফ্ল্যাট বা মেসের প্রথম বিজ্ঞাপনটি এখনই পোস্ট করুন।',
                                   'Post your first house, flat, or mess listing right now.',
                                 ),
-                          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                          style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),

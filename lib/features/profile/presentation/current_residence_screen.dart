@@ -518,7 +518,7 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
     final safeUpa = upazilas.any((u) => u.id == _selectedUpazilaId) ? _selectedUpazilaId : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FA),
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: Text(context.tr('আমার বর্তমান বাসা', 'My Current Residence')),
         actions: [
@@ -1064,16 +1064,16 @@ class _FormCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderCol),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.textPrimary),
           ),
           const SizedBox(height: 12),
           ...children,

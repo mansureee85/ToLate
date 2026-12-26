@@ -138,9 +138,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
         maxChildSize: 0.92,
         builder: (context, scrollController) {
           return Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            decoration: BoxDecoration(
+              color: context.cardBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             ),
             child: Column(
               children: [
@@ -228,7 +228,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                                     child: Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: AppColors.surfaceVariant,
+                                        color: context.subtleBg,
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Column(
@@ -270,9 +270,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                   Container(
                     height: 42,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: const BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      border: Border(top: BorderSide(color: AppColors.border)),
+                    decoration: BoxDecoration(
+                      color: context.subtleBg,
+                      border: Border(top: BorderSide(color: context.borderCol)),
                     ),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
@@ -295,9 +295,9 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                   top: false,
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(top: BorderSide(color: AppColors.border)),
+                    decoration: BoxDecoration(
+                      color: context.cardBg,
+                      border: Border(top: BorderSide(color: context.borderCol)),
                     ),
                     child: Row(
                       children: [
@@ -313,7 +313,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
                                 'Write a comment (type @ to mention)...',
                               ),
                               filled: true,
-                              fillColor: AppColors.surfaceVariant,
+                              fillColor: context.subtleBg,
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),

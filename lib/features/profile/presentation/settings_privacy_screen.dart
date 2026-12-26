@@ -62,7 +62,7 @@ $_playStoreUrl''';
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -137,9 +137,9 @@ $_playStoreUrl''';
                             return Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: ctx.subtleBg,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.border),
+                                border: Border.all(color: ctx.borderCol),
                               ),
                               child: Row(
                                 children: [
@@ -192,7 +192,7 @@ $_playStoreUrl''';
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -228,9 +228,9 @@ $_playStoreUrl''';
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF6F8FA),
+                  color: ctx.subtleBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: ctx.borderCol),
                 ),
                 child: const Text(
                   '🏠 ToLate — বাংলা ভয়েস সার্চ, যাচাইকৃত রিভিউ, সরাসরি চ্যাট, বাসা বদল ভ্যান, WiFi/স্কুল রেটিং এবং AI খরচ ও মেস মিল হিসাব এক অ্যাপেই!',
@@ -298,7 +298,7 @@ $_playStoreUrl''';
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

@@ -33,5 +33,37 @@ class AppColors {
   // Verification badge colors
   static const Color verifiedBadge = Color(0xFF0284C7);
   static const Color unverifiedBadge = Color(0xFF9CA3AF);
+
+  // Dark mode palette (Modern Slate)
+  static const Color darkBackground = Color(0xFF0F172A);
+  static const Color darkSurface = Color(0xFF1E293B);
+  static const Color darkSurfaceVariant = Color(0xFF283548);
+  static const Color darkBorder = Color(0xFF334155);
+  static const Color darkTextPrimary = Color(0xFFF1F5F9);
+  static const Color darkTextSecondary = Color(0xFF94A3B8);
+  static const Color darkTextMuted = Color(0xFF64748B);
+}
+
+/// Theme-aware semantic color helpers on [BuildContext].
+extension AppThemeColors on BuildContext {
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get scaffoldBg =>
+      isDark ? AppColors.darkBackground : AppColors.background;
+  Color get cardBg => isDark ? AppColors.darkSurface : AppColors.surface;
+  Color get subtleBg =>
+      isDark ? AppColors.darkSurfaceVariant : AppColors.surfaceVariant;
+  Color get borderCol => isDark ? AppColors.darkBorder : AppColors.border;
+  Color get textPrimary =>
+      isDark ? AppColors.darkTextPrimary : AppColors.textPrimary;
+  Color get textSecondary =>
+      isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+  Color get textMuted =>
+      isDark ? AppColors.darkTextMuted : AppColors.textMuted;
+  Color get primaryTint => isDark
+      ? Theme.of(this).colorScheme.primary.withValues(alpha: 0.22)
+      : AppColors.primaryLight;
+  Color get primaryLabel => isDark
+      ? Theme.of(this).colorScheme.primaryContainer
+      : AppColors.primaryDark;
 }
 

@@ -583,9 +583,9 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
       ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.all(16),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
+        decoration: BoxDecoration(
+          color: context.cardBg,
+          border: Border(top: BorderSide(color: context.borderCol)),
         ),
         child: Row(
           children: [
@@ -1116,7 +1116,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceVariant,
+                        color: context.subtleBg,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Wrap(
@@ -1173,8 +1173,8 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                       runSpacing: 8,
                       children: listing.amenities.map((a) {
                         return Chip(
-                          backgroundColor: AppColors.surface,
-                          side: const BorderSide(color: AppColors.border),
+                          backgroundColor: context.cardBg,
+                          side: BorderSide(color: context.borderCol),
                           label: Text(a, style: AppTextStyles.bodySmall),
                         );
                       }).toList(),

@@ -230,10 +230,10 @@ class PropertyFeedCard extends StatelessWidget {
                           children: [
                             Text(
                               ownerName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13.5,
-                                color: AppColors.textPrimary,
+                                color: context.textPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -248,8 +248,10 @@ class PropertyFeedCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
                                 color: listing.isDirectOwner
-                                    ? AppColors.primaryLight
-                                    : Colors.blue.shade50,
+                                    ? context.primaryTint
+                                    : (context.isDark
+                                        ? Colors.blue.withValues(alpha: 0.2)
+                                        : Colors.blue.shade50),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -258,8 +260,10 @@ class PropertyFeedCard extends StatelessWidget {
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                   color: listing.isDirectOwner
-                                      ? AppColors.primary
-                                      : Colors.blue.shade700,
+                                      ? Theme.of(context).colorScheme.primary
+                                      : (context.isDark
+                                          ? Colors.lightBlueAccent
+                                          : Colors.blue.shade700),
                                 ),
                               ),
                             ),
@@ -278,13 +282,13 @@ class PropertyFeedCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
+                      color: context.primaryTint,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       listing.propertyIntent.displayNameBn,
-                      style: const TextStyle(
-                        color: AppColors.primary,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
@@ -343,7 +347,7 @@ class PropertyFeedCard extends StatelessWidget {
                     Text(
                       listing.description.trim(),
                       style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textPrimary,
+                        color: context.textPrimary,
                         height: 1.45,
                       ),
                       maxLines: (hasPhotos || hasVideo) ? 3 : 5,
@@ -353,12 +357,12 @@ class PropertyFeedCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined, size: 14, color: AppColors.primary),
+                      Icon(Icons.location_on_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           '${listing.area}, ${listing.upazilaThana}, ${listing.district}',
-                          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                          style: AppTextStyles.bodySmall.copyWith(color: context.textSecondary),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -408,15 +412,15 @@ class PropertyFeedCard extends StatelessWidget {
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceVariant,
+                            color: context.subtleBg,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             spec,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: context.textPrimary,
                             ),
                           ),
                         );
@@ -599,7 +603,7 @@ class PropertyFeedCard extends StatelessWidget {
                             child: _PostActionButton(
                               icon: isLiked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
                               label: context.tr('লাইক', 'Like'),
-                              color: isLiked ? AppColors.primary : AppColors.textSecondary,
+                              color: isLiked ? Theme.of(context).colorScheme.primary : context.textSecondary,
                               onTap: () => socialRepo?.toggleLike(listing.id, currentUserId),
                             ),
                           ),
@@ -607,7 +611,7 @@ class PropertyFeedCard extends StatelessWidget {
                             child: _PostActionButton(
                               icon: Icons.chat_bubble_outline_rounded,
                               label: context.tr('কমেন্ট', 'Comment'),
-                              color: AppColors.textSecondary,
+                              color: context.textSecondary,
                               onTap: () => PostCommentsSheet.show(
                                 context,
                                 targetId: listing.id,
@@ -620,7 +624,7 @@ class PropertyFeedCard extends StatelessWidget {
                             child: _PostActionButton(
                               icon: Icons.share_outlined,
                               label: context.tr('শেয়ার', 'Share'),
-                              color: AppColors.textSecondary,
+                              color: context.textSecondary,
                               onTap: () {
                                 socialRepo?.recordShare(listing.id);
                                 _showShareSheet(context);
@@ -633,7 +637,7 @@ class PropertyFeedCard extends StatelessWidget {
                               label: isFavorite
                                   ? context.tr('সেভড', 'Saved')
                                   : context.tr('সেভ', 'Save'),
-                              color: isFavorite ? AppColors.accent : AppColors.textSecondary,
+                              color: isFavorite ? AppColors.accent : context.textSecondary,
                               onTap: onFavoriteToggle,
                             ),
                           ),

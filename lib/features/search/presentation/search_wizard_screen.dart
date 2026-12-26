@@ -259,9 +259,9 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
             if (MediaQuery.of(context).viewInsets.bottom == 0)
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  color: AppColors.surface,
-                  border: Border(top: BorderSide(color: AppColors.border)),
+                decoration: BoxDecoration(
+                  color: context.cardBg,
+                  border: Border(top: BorderSide(color: context.borderCol)),
                 ),
                 child: Row(
                   children: [
@@ -350,20 +350,20 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(
-                  color: isSel ? AppColors.primary : AppColors.border,
+                  color: isSel ? Theme.of(context).colorScheme.primary : context.borderCol,
                   width: isSel ? 2 : 1,
                 ),
               ),
-              tileColor: isSel ? AppColors.primaryLight.withOpacity(0.3) : AppColors.surface,
+              tileColor: isSel ? context.primaryTint : context.cardBg,
               leading: Icon(
                 intent.isRental ? Icons.key_rounded : Icons.real_estate_agent_rounded,
-                color: isSel ? AppColors.primary : AppColors.textSecondary,
+                color: isSel ? Theme.of(context).colorScheme.primary : context.textSecondary,
               ),
               title: Text(
                 intent.displayName(isEn),
                 style: TextStyle(
                   fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                  color: isSel ? AppColors.primary : AppColors.textPrimary,
+                  color: isSel ? Theme.of(context).colorScheme.primary : context.textPrimary,
                 ),
               ),
               subtitle: Text(
@@ -645,7 +645,7 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
               selected: isSel,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
-                color: isSel ? Colors.white : AppColors.textPrimary,
+                color: isSel ? Colors.white : context.textPrimary,
                 fontWeight: FontWeight.bold,
               ),
               onSelected: (sel) {
@@ -668,7 +668,7 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
               selected: isSel,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
-                color: isSel ? Colors.white : AppColors.textPrimary,
+                color: isSel ? Colors.white : context.textPrimary,
                 fontWeight: FontWeight.bold,
               ),
               onSelected: (sel) {
@@ -692,7 +692,7 @@ class _SearchWizardScreenState extends State<SearchWizardScreen> {
               selected: isSel,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
-                color: isSel ? Colors.white : AppColors.textPrimary,
+                color: isSel ? Colors.white : context.textPrimary,
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
               ),

@@ -68,21 +68,8 @@ class ToLateApp extends StatelessWidget {
       child: Consumer2<SettingsPreferencesService, AdminAppConfigService>(
         builder: (context, settingsPrefs, adminCfg, _) {
           final seed = adminCfg.primaryColor;
-          final liveLightTheme = AppTheme.lightTheme.copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: seed,
-              primary: seed,
-            ),
-            appBarTheme: AppTheme.lightTheme.appBarTheme.copyWith(
-              foregroundColor: seed,
-            ),
-          );
-          final liveDarkTheme = ThemeData.dark(useMaterial3: true).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: seed,
-              brightness: Brightness.dark,
-            ),
-          );
+          final liveLightTheme = AppTheme.lightThemeFor(seed);
+          final liveDarkTheme = AppTheme.darkThemeFor(seed);
           return MaterialApp.router(
             title: '${adminCfg.appName} - Bangladesh Property Marketplace',
             debugShowCheckedModeBanner: false,

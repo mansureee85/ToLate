@@ -6,26 +6,22 @@ class AppTextStyles {
   static const TextStyle headingLarge = TextStyle(
     fontSize: 24,
     fontWeight: FontWeight.bold,
-    color: AppColors.textPrimary,
     letterSpacing: -0.3,
   );
 
   static const TextStyle headingMedium = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.bold,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle headingSmall = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle bodyLarge = TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.normal,
-    color: AppColors.textPrimary,
     height: 1.4,
   );
 

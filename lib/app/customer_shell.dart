@@ -104,7 +104,7 @@ class _CustomerShellState extends State<CustomerShell> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -195,7 +195,7 @@ class _CustomerShellState extends State<CustomerShell> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -211,7 +211,7 @@ class _CustomerShellState extends State<CustomerShell> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: ctx.borderCol,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -219,12 +219,16 @@ class _CustomerShellState extends State<CustomerShell> {
               const SizedBox(height: 14),
               Text(
                 ctx.tr('এলাকার সার্ভিসসমূহ', 'Local Services'),
-                style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  color: ctx.textPrimary,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 ctx.tr('প্রয়োজনীয় সার্ভিস সিলেক্ট করুন', 'Choose a service to open'),
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 12, color: ctx.textSecondary),
               ),
               const SizedBox(height: 12),
               _ServiceMenuTile(
@@ -479,8 +483,11 @@ class _CustomerShellState extends State<CustomerShell> {
                   constraints: const BoxConstraints(maxWidth: 420),
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(22),
+                    border: context.isDark
+                        ? Border.all(color: context.borderCol)
+                        : null,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.22),
@@ -499,12 +506,12 @@ class _CustomerShellState extends State<CustomerShell> {
                             width: 46,
                             height: 46,
                             decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
+                              color: context.primaryTint,
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.home_work_rounded,
-                              color: AppColors.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               size: 26,
                             ),
                           ),
@@ -518,10 +525,10 @@ class _CustomerShellState extends State<CustomerShell> {
                                     'বর্তমান বাসার তথ্য যুক্ত করুন',
                                     'Add Your Home Details',
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -547,10 +554,10 @@ class _CustomerShellState extends State<CustomerShell> {
                           'আপনি বর্তমানে কোন বাসায় বা এলাকায় থাকেন তার বিস্তারিত (বিভাগ, জেলা, এলাকা, বাসার নাম/নম্বর ও রুমের বিবরণ) যুক্ত করুন। তথ্য সংরক্ষণ করলেই পুরো অ্যাপ আনলক হয়ে যাবে।',
                           'Please add your current home/residence details (area, house name/number & room info). Saving unlocks the full app immediately.',
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           height: 1.45,
-                          color: AppColors.textSecondary,
+                          color: context.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -664,9 +671,19 @@ class _ServiceMenuTile extends StatelessWidget {
         ),
         child: Icon(icon, color: color, size: 21),
       ),
-      title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: context.textPrimary,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(fontSize: 11.5, color: context.textSecondary),
+      ),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.textMuted),
     );
   }
 }

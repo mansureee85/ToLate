@@ -78,6 +78,7 @@ class AppTextField extends StatelessWidget {
       }
     }
 
+    final isDark = context.isDark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -85,10 +86,10 @@ class AppTextField extends StatelessWidget {
         if (label != null) ...[
           Text(
             label!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+              color: isDark ? AppColors.darkTextPrimary : const Color(0xFF0F172A),
             ),
           ),
           const SizedBox(height: 7),
@@ -103,10 +104,10 @@ class AppTextField extends StatelessWidget {
           onTap: onTap,
           onChanged: onChanged,
           validator: validator,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF0F172A),
+            color: isDark ? AppColors.darkTextPrimary : const Color(0xFF0F172A),
           ),
           decoration: InputDecoration(
             hintText: hint,
@@ -115,15 +116,21 @@ class AppTextField extends StatelessWidget {
             prefixIcon: prefix,
             suffixIcon: effectiveSuffix,
             filled: true,
-            fillColor: const Color(0xFFF8FAFC),
+            fillColor: isDark ? AppColors.darkSurfaceVariant : const Color(0xFFF8FAFC),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF94A3B8), width: 1.4),
+              borderSide: BorderSide(
+                color: isDark ? AppColors.darkBorder : const Color(0xFF94A3B8),
+                width: 1.4,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary, width: 2.0),
+              borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2.0,
+              ),
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),

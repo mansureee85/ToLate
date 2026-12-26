@@ -287,8 +287,8 @@ class _PreciseLocationPickerSheetState
                   bottom: 14,
                   child: FloatingActionButton.small(
                     heroTag: 'precise_gps_locate_btn',
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.primary,
+                    backgroundColor: context.cardBg,
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     onPressed: _locating ? null : _fetchPreciseGps,
                     child: _locating
                         ? const SizedBox(

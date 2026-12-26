@@ -91,13 +91,13 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FA),
+      backgroundColor: context.scaffoldBg,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              color: Colors.white,
+              color: context.cardBg,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -277,9 +277,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.cardBg,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderCol),
                       ),
                       child: Row(
                         children: [
@@ -338,9 +338,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.cardBg,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: context.borderCol),
                       ),
                       child: Text(
                         context.tr('এই সদস্যের এখনো কোনো বিজ্ঞাপন নেই।', 'No listings posted yet.'),

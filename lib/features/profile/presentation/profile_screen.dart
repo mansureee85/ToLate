@@ -42,7 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -245,14 +245,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FA),
+      backgroundColor: context.scaffoldBg,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Modern Edge-to-Edge Cover Photo + Floating Edit/Settings Icons
             Container(
-              color: Colors.white,
+              color: context.cardBg,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -323,7 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Container(
                                 padding: const EdgeInsets.all(3.5),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: context.cardBg,
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
@@ -476,9 +476,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF6F8FA),
+                      color: context.subtleBg,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: context.borderCol),
                     ),
                     child: Row(
                       children: [
@@ -490,7 +490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onTap: () => _openMyListingsSheet(context, myListings),
                           ),
                         ),
-                        Container(width: 1, height: 32, color: AppColors.border),
+                        Container(width: 1, height: 32, color: context.borderCol),
                         Expanded(
                           child: _ProfileStatTile(
                             count: savedCount,
@@ -499,7 +499,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onTap: () => context.go(RouteNames.saved),
                           ),
                         ),
-                        Container(width: 1, height: 32, color: AppColors.border),
+                        Container(width: 1, height: 32, color: context.borderCol),
                         Expanded(
                           child: _ProfileStatTile(
                             count: myReviews.length,
@@ -525,13 +525,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFECFDF5), Color(0xFFF0F9FF)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                        gradient: context.isDark
+                            ? const LinearGradient(
+                                colors: [Color(0xFF132A2E), Color(0xFF172538)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                            : const LinearGradient(
+                                colors: [Color(0xFFECFDF5), Color(0xFFF0F9FF)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -580,7 +586,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(
-                                      backgroundColor: Colors.white,
+                                      backgroundColor: context.cardBg,
                                       foregroundColor: AppColors.verifiedBadge,
                                       side: const BorderSide(color: AppColors.verifiedBadge),
                                       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -606,7 +612,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
+                        color: context.isDark
+                            ? Colors.amber.withValues(alpha: 0.14)
+                            : Colors.amber.shade50,
                         border: Border.all(color: Colors.amber.shade400),
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -700,7 +708,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -795,7 +803,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1069,10 +1077,10 @@ class _ProfileStatTile extends StatelessWidget {
         children: [
           Text(
             '$count',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: context.textPrimary,
             ),
           ),
           const SizedBox(height: 2),
@@ -1080,14 +1088,14 @@ class _ProfileStatTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: AppColors.primary),
+              Icon(icon, size: 13, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 4),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
+                  color: context.textSecondary,
                 ),
               ),
             ],
@@ -1127,9 +1135,9 @@ class _MenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.borderCol),
       ),
       child: Column(children: children),
     );
@@ -1173,11 +1181,15 @@ class _ProfileMenuItem extends StatelessWidget {
           ),
           title: Text(
             title,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: context.textPrimary,
+            ),
           ),
           subtitle: Text(
             subtitle,
-            style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11.5, color: context.textSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

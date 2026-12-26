@@ -51,15 +51,17 @@ class CategoryChipsBar extends StatelessWidget {
             labelStyle: TextStyle(
               fontSize: 12.5,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              color: isSelected ? AppColors.textOnPrimary : AppColors.textPrimary,
+              color: isSelected ? AppColors.textOnPrimary : context.textPrimary,
             ),
-            backgroundColor: AppColors.surface,
-            selectedColor: AppColors.primary,
+            backgroundColor: context.cardBg,
+            selectedColor: Theme.of(context).colorScheme.primary,
             checkmarkColor: AppColors.textOnPrimary,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(
-                color: isSelected ? AppColors.primary : AppColors.border,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : context.borderCol,
               ),
             ),
             onSelected: (_) => onIntentSelected(isSelected ? null : intent),

@@ -66,7 +66,7 @@ class _InboxScreenState extends State<InboxScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -248,7 +248,7 @@ class _InboxScreenState extends State<InboxScreen> {
           }).toList();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: Text(
           context.tr('মেসেজ', 'Messages'),
@@ -284,7 +284,7 @@ class _InboxScreenState extends State<InboxScreen> {
                       )
                     : null,
                 filled: true,
-                fillColor: const Color(0xFFF1F5F9),
+                fillColor: context.subtleBg,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 border: OutlineInputBorder(
@@ -402,7 +402,7 @@ class _InboxScreenState extends State<InboxScreen> {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.normal,
-                                      color: unread > 0 ? AppColors.textPrimary : AppColors.textSecondary,
+                                      color: unread > 0 ? context.textPrimary : context.textSecondary,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
