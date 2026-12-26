@@ -216,6 +216,7 @@ class AuthRepository extends ChangeNotifier {
     required String displayName,
     required String email,
     required String password,
+    bool isEnglish = false,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanName = displayName.trim();
@@ -273,13 +274,29 @@ class AuthRepository extends ChangeNotifier {
       return user;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
-        throw const AuthError('এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে সাইন ইন করুন।');
+        throw AuthError(
+          isEnglish
+              ? 'An account already exists with this email. Please sign in.'
+              : 'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে সাইন ইন করুন।',
+        );
       } else if (e.code == 'weak-password') {
-        throw const AuthError('পাসওয়ার্ডটি দুর্বল। কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
+        throw AuthError(
+          isEnglish
+              ? 'Password is too weak. Use at least 6 characters.'
+              : 'পাসওয়ার্ডটি দুর্বল। কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।',
+        );
       } else if (e.code == 'invalid-email') {
-        throw const AuthError('ইমেইল ঠিকানাটি সঠিক নয়।');
+        throw AuthError(
+          isEnglish
+              ? 'Please enter a valid email address.'
+              : 'ইমেইল ঠিকানাটি সঠিক নয়।',
+        );
       }
-      throw AuthError(e.message ?? 'সাইন আপ ব্যর্থ হয়েছে।');
+      throw AuthError(
+        isEnglish
+            ? 'Sign up failed. Please try again.'
+            : 'সাইন আপ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
+      );
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -290,10 +307,15 @@ class AuthRepository extends ChangeNotifier {
   Future<UserModel> signInWithEmail({
     required String email,
     required String password,
+    bool isEnglish = false,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail.contains('@') || password.isEmpty) {
-      throw const ValidationError('সঠিক ইমেইল ও পাসওয়ার্ড দিন।');
+      throw ValidationError(
+        isEnglish
+            ? 'Please enter a valid email and password.'
+            : 'সঠিক ইমেইল ও পাসওয়ার্ড দিন।',
+      );
     }
 
     _isLoading = true;
@@ -337,12 +359,48 @@ class AuthRepository extends ChangeNotifier {
       notifyListeners();
       return user;
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
-        throw const AuthError('ইমেইল বা পাসওয়ার্ড ভুল। নতুন ইউজার হলে "সাইন আপ" ট্যাবে অ্যাকাউন্ট খুলুন।');
-      } else if (e.code == 'wrong-password') {
-        throw const AuthError('ভুল পাসওয়ার্ড দিয়েছেন। আবার চেষ্টা করুন।');
+      if (e.code == 'user-not-found' ||
+          e.code == 'invalid-credential' ||
+          e.code == 'wrong-password') {
+        // Check if this email was registered via Google Sign-In
+        bool isGoogleAccount = false;
+        try {
+          final firestore = FirebaseService.firestore;
+          if (firestore != null && FirebaseService.isConfigured) {
+            final q = await firestore
+                .collection('users')
+                .where('email', isEqualTo: cleanEmail)
+                .limit(1)
+                .get()
+                .timeout(const Duration(seconds: 3));
+            if (q.docs.isNotEmpty) {
+              final provider = (q.docs.first.data()['authProvider'] ?? '').toString();
+              if (provider == 'google') {
+                isGoogleAccount = true;
+              }
+            }
+          }
+        } catch (_) {}
+
+        if (isGoogleAccount) {
+          throw AuthError(
+            isEnglish
+                ? 'This account uses Google Sign-In, so your Gmail password won\'t work here. Tap "Forgot Password?" below and set a password via the link sent to your Inbox or Spam.'
+                : 'এটি গুগল দিয়ে খোলা অ্যাকাউন্ট — জিমেইলের পাসওয়ার্ড দিয়ে লগইন হবে না। ইমেইল ও পাসওয়ার্ডে ঢুকতে "পাসওয়ার্ড ভুলে গেছেন?"-এ জিমেইল দিন; ইনবক্স বা স্প্যামে যাওয়া লিংক থেকে পাসওয়ার্ড সেট করুন।',
+          );
+        }
+
+        throw AuthError(
+          isEnglish
+              ? 'Incorrect email or password. New user? Tap "Sign Up".'
+              : 'ইমেইল বা পাসওয়ার্ড ভুল। নতুন ইউজার হলে "সাইন আপ" করুন।',
+        );
       }
-      throw AuthError(e.message ?? 'সাইন ইন ব্যর্থ হয়েছে।');
+      throw AuthError(
+        isEnglish
+            ? 'Sign in failed. Please check your details and try again.'
+            : 'সাইন ইন ব্যর্থ হয়েছে। তথ্য যাচাই করে আবার চেষ্টা করুন।',
+      );
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -401,20 +459,108 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
-  /// Sends a password reset email via Firebase Auth.
-  Future<void> sendPasswordResetEmail(String email) async {
+  /// Whether the signed-in user already has an Email+Password login configured.
+  bool get hasPasswordProvider {
+    try {
+      final fbUser = (FirebaseService.auth ?? FirebaseAuth.instance).currentUser;
+      if (fbUser == null) return false;
+      return fbUser.providerData.any((p) => p.providerId == 'password');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sets a new password for Google-signed-in users OR changes password for existing password users.
+  Future<String> setOrChangePassword({
+    String? currentPassword,
+    required String newPassword,
+    bool isEnglish = false,
+  }) async {
+    final trimmedNew = newPassword.trim();
+    if (trimmedNew.length < 6) {
+      throw ValidationError(
+        isEnglish
+            ? 'Password must be at least 6 characters.'
+            : 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।',
+      );
+    }
+
+    final auth = FirebaseService.auth ?? FirebaseAuth.instance;
+    final fbUser = auth.currentUser;
+    final email = (fbUser?.email ?? _currentUser?.email ?? '').trim().toLowerCase();
+    if (fbUser == null || email.isEmpty) {
+      throw AuthError(
+        isEnglish
+            ? 'Please sign in with your email account first.'
+            : 'আগে আপনার ইমেইল অ্যাকাউন্ট দিয়ে সাইন ইন করুন।',
+      );
+    }
+
+    try {
+      if (hasPasswordProvider) {
+        final oldPass = (currentPassword ?? '').trim();
+        if (oldPass.isEmpty) {
+          throw ValidationError(
+            isEnglish
+                ? 'Please enter your current password.'
+                : 'বর্তমান পাসওয়ার্ড দিন।',
+          );
+        }
+        final cred = EmailAuthProvider.credential(email: email, password: oldPass);
+        await fbUser.reauthenticateWithCredential(cred);
+        await fbUser.updatePassword(trimmedNew);
+      } else {
+        final cred = EmailAuthProvider.credential(email: email, password: trimmedNew);
+        await fbUser.linkWithCredential(cred);
+      }
+      return isEnglish
+          ? 'Password saved! You can now sign in with your email and password.'
+          : 'পাসওয়ার্ড সেট হয়েছে! এখন থেকে ইমেইল ও পাসওয়ার্ড দিয়েও লগইন করতে পারবেন।';
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        throw AuthError(
+          isEnglish ? 'Current password is incorrect.' : 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।',
+        );
+      }
+      if (e.code == 'requires-recent-login' || e.code == 'credential-already-in-use') {
+        // Fallback: send password setup link directly to user's email
+        await auth.sendPasswordResetEmail(email: email);
+        return isEnglish
+            ? 'A password setup link was sent to $email (check Inbox or Spam).'
+            : '$email-এ পাসওয়ার্ড সেট করার লিংক পাঠানো হয়েছে (ইনবক্স বা স্প্যাম চেক করুন)।';
+      }
+      throw AuthError(
+        isEnglish
+            ? 'Could not update password. Please try again.'
+            : 'পাসওয়ার্ড পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।',
+      );
+    }
+  }
+
+  /// Sends a password reset/setup email (never mentions backend provider names).
+  Future<void> sendPasswordResetEmail(String email, {bool isEnglish = false}) async {
     final clean = email.trim().toLowerCase();
     if (!clean.contains('@') || !clean.contains('.')) {
-      throw const ValidationError('সঠিক ইমেইল ঠিকানা দিন।');
+      throw ValidationError(
+        isEnglish ? 'Please enter a valid email address.' : 'সঠিক ইমেইল ঠিকানা দিন।',
+      );
     }
     try {
       final auth = FirebaseService.auth ?? FirebaseAuth.instance;
       await auth.sendPasswordResetEmail(email: clean);
     } on FirebaseAuthException catch (e) {
       if (e.code == 'user-not-found') {
-        throw const AuthError('এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।');
+        throw AuthError(
+          isEnglish
+              ? 'No account found with this email.'
+              : 'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।',
+        );
       }
-      throw AuthError(e.message ?? 'রিসেট লিংক পাঠানো যায়নি।');
+      throw AuthError(
+        isEnglish
+            ? 'Could not send reset link. Please try again.'
+            : 'লিংক পাঠানো যায়নি। আবার চেষ্টা করুন।',
+      );
     }
   }
 

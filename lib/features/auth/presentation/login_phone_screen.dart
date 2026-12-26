@@ -165,16 +165,19 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       return;
     }
 
+    final isEn = context.isEnglish;
     try {
       final user = _isSignUpMode
           ? await authRepo.signUpWithEmail(
               displayName: _nameController.text,
               email: identifier,
               password: _passwordController.text,
+              isEnglish: isEn,
             )
           : await authRepo.signInWithEmail(
               email: identifier,
               password: _passwordController.text,
+              isEnglish: isEn,
             );
       if (!mounted) return;
       if (_isSignUpMode || !authRepo.isCurrentEmailVerified) {
@@ -203,15 +206,29 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     await showDialog(
       context: context,
       builder: (dCtx) => AlertDialog(
-        title: Text(context.tr('পাসওয়ার্ড রিসেট', 'Reset Password')),
-        content: TextField(
-          controller: resetCtrl,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(
-            labelText: context.tr('আপনার ইমেইল ঠিকানা', 'Your Email Address'),
-            hintText: 'example@gmail.com',
-            border: const OutlineInputBorder(),
-          ),
+        title: Text(context.tr('পাসওয়ার্ড সেট / রিসেট', 'Set / Reset Password')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.tr(
+                'আপনার জিমেইল দিন — ইনবক্স বা স্প্যাম ফোল্ডারে পাসওয়ার্ড সেট করার লিংক পাঠানো হবে।',
+                'Enter your email — a password setup link will be sent to your Inbox or Spam.',
+              ),
+              style: TextStyle(fontSize: 12.5, color: dCtx.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: resetCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: context.tr('আপনার ইমেইল ঠিকানা', 'Your Email Address'),
+                hintText: 'example@gmail.com',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -221,14 +238,17 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
           FilledButton(
             onPressed: () async {
               try {
-                await context.read<AuthRepository>().sendPasswordResetEmail(resetCtrl.text);
+                await context.read<AuthRepository>().sendPasswordResetEmail(
+                      resetCtrl.text,
+                      isEnglish: context.isEnglish,
+                    );
                 if (dCtx.mounted) Navigator.pop(dCtx);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(context.trRead(
-                        'আপনার ইমেইলে পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইনবক্স চেক করুন।',
-                        'Password reset link sent to your email. Check your inbox.',
+                        'লিংক পাঠানো হয়েছে! আপনার জিমেইলের ইনবক্স বা স্প্যাম ফোল্ডার চেক করে পাসওয়ার্ড সেট করুন।',
+                        'Link sent! Check your Inbox or Spam folder to set your password.',
                       )),
                       backgroundColor: AppColors.success,
                     ),

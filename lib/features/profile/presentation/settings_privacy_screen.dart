@@ -380,6 +380,154 @@ $_playStoreUrl''';
     );
   }
 
+  void _showSetOrChangePasswordDialog(
+    BuildContext context,
+    AuthRepository authRepo,
+  ) {
+    final hasPass = authRepo.hasPasswordProvider;
+    final oldPassCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    final confirmPassCtrl = TextEditingController();
+    bool obscure = true;
+    bool saving = false;
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      builder: (dCtx) => StatefulBuilder(
+        builder: (dCtx, setDState) => AlertDialog(
+          title: Text(
+            hasPass
+                ? dCtx.tr('পাসওয়ার্ড পরিবর্তন করুন', 'Change Password')
+                : dCtx.tr('নতুন পাসওয়ার্ড সেট করুন', 'Set Account Password'),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasPass
+                      ? dCtx.tr(
+                          'আপনার বর্তমান ও নতুন পাসওয়ার্ড দিন।',
+                          'Enter your current and new password.',
+                        )
+                      : dCtx.tr(
+                          'নতুন পাসওয়ার্ড সেট করলে পরবর্তীতে ইমেইল ও পাসওয়ার্ড দিয়েও লগইন করতে পারবেন।',
+                          'Set a password so you can also sign in with your email and password.',
+                        ),
+                  style: TextStyle(fontSize: 12.5, color: dCtx.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                if (errorMsg != null) ...[
+                  Text(
+                    errorMsg!,
+                    style: const TextStyle(
+                      color: AppColors.error,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (hasPass) ...[
+                  TextField(
+                    controller: oldPassCtrl,
+                    obscureText: obscure,
+                    decoration: InputDecoration(
+                      labelText: dCtx.tr('বর্তমান পাসওয়ার্ড', 'Current Password'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  controller: newPassCtrl,
+                  obscureText: obscure,
+                  decoration: InputDecoration(
+                    labelText: dCtx.tr('নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', 'New Password (min 6 chars)'),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        size: 19,
+                      ),
+                      onPressed: () => setDState(() => obscure = !obscure),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: confirmPassCtrl,
+                  obscureText: obscure,
+                  decoration: InputDecoration(
+                    labelText: dCtx.tr('পুনরায় নতুন পাসওয়ার্ড দিন', 'Confirm New Password'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dCtx),
+              child: Text(dCtx.tr('বাতিল', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (newPassCtrl.text.trim().length < 6) {
+                        setDState(() => errorMsg = dCtx.trRead(
+                              'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।',
+                              'Password must be at least 6 characters.',
+                            ));
+                        return;
+                      }
+                      if (newPassCtrl.text.trim() != confirmPassCtrl.text.trim()) {
+                        setDState(() => errorMsg = dCtx.trRead(
+                              'নতুন পাসওয়ার্ড দুটি মিলছে না।',
+                              'Passwords do not match.',
+                            ));
+                        return;
+                      }
+                      setDState(() {
+                        saving = true;
+                        errorMsg = null;
+                      });
+                      try {
+                        final msg = await authRepo.setOrChangePassword(
+                          currentPassword: hasPass ? oldPassCtrl.text : null,
+                          newPassword: newPassCtrl.text,
+                          isEnglish: dCtx.isEnglish,
+                        );
+                        if (dCtx.mounted) Navigator.pop(dCtx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(msg),
+                              backgroundColor: AppColors.success,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setDState(() {
+                          saving = false;
+                          errorMsg = e.toString().replaceFirst('Exception: ', '');
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(dCtx.tr('সংরক্ষণ করুন', 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authRepo = context.watch<AuthRepository>();
@@ -458,6 +606,27 @@ $_playStoreUrl''';
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showLearnedVoiceRulesSheet(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
+            title: Text(
+              authRepo.hasPasswordProvider
+                  ? context.tr('পাসওয়ার্ড পরিবর্তন করুন', 'Change Password')
+                  : context.tr('পাসওয়ার্ড সেট করুন', 'Set Password'),
+            ),
+            subtitle: Text(
+              authRepo.hasPasswordProvider
+                  ? context.tr(
+                      'আপনার অ্যাকাউন্টের পাসওয়ার্ড আপডেট করুন',
+                      'Update your account sign-in password',
+                    )
+                  : context.tr(
+                      'ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করার জন্য পাসওয়ার্ড সেট করুন',
+                      'Set a password to sign in with email & password',
+                    ),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showSetOrChangePasswordDialog(context, authRepo),
           ),
           ListTile(
             leading: const Icon(Icons.security_rounded, color: AppColors.primary),
