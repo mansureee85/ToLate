@@ -296,41 +296,32 @@ class PropertyFeedCard extends StatelessWidget {
                                 size: 14,
                                 color: AppColors.verifiedBadge,
                               ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: isHouseWanted
-                                    ? (context.isDark
-                                        ? Colors.indigo.withValues(alpha: 0.25)
-                                        : Colors.indigo.shade50)
-                                    : (listing.isDirectOwner
-                                        ? context.primaryTint
+                            if (!isHouseWanted)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: listing.isDirectOwner
+                                      ? context.primaryTint
+                                      : (context.isDark
+                                          ? Colors.blue.withValues(alpha: 0.2)
+                                          : Colors.blue.shade50),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  listing.isDirectOwner
+                                      ? (isEn ? 'Direct Owner' : 'সরাসরি মালিক')
+                                      : (isEn ? 'Agent' : 'এজেন্ট'),
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: listing.isDirectOwner
+                                        ? Theme.of(context).colorScheme.primary
                                         : (context.isDark
-                                            ? Colors.blue.withValues(alpha: 0.2)
-                                            : Colors.blue.shade50)),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                isHouseWanted
-                                    ? (isEn ? 'House Seeker' : 'বাসা খুঁজছেন')
-                                    : (listing.isDirectOwner
-                                        ? (isEn ? 'Direct Owner' : 'সরাসরি মালিক')
-                                        : (isEn ? 'Agent' : 'এজেন্ট')),
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: isHouseWanted
-                                      ? (context.isDark
-                                          ? Colors.indigoAccent.shade100
-                                          : Colors.indigo.shade700)
-                                      : (listing.isDirectOwner
-                                          ? Theme.of(context).colorScheme.primary
-                                          : (context.isDark
-                                              ? Colors.lightBlueAccent
-                                              : Colors.blue.shade700)),
+                                            ? Colors.lightBlueAccent
+                                            : Colors.blue.shade700),
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 2),
@@ -474,26 +465,22 @@ class PropertyFeedCard extends StatelessWidget {
                   ),
                   if (specs.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: specs.map((spec) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: context.subtleBg,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            spec,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: context.textPrimary,
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: context.subtleBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        specs.join('  •  '),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.textPrimary,
+                          height: 1.35,
+                        ),
+                      ),
                     ),
                   ],
                 ],
@@ -582,11 +569,14 @@ class PropertyFeedCard extends StatelessWidget {
               builder: (context) {
                 SocialPostRepository? socialRepo;
                 String currentUserId = 'guest';
+                String? currentUserName;
                 try {
                   socialRepo = context.watch<SocialPostRepository>();
                 } catch (_) {}
                 try {
-                  currentUserId = context.watch<AuthRepository>().currentUser?.id ?? 'guest';
+                  final u = context.watch<AuthRepository>().currentUser;
+                  currentUserId = u?.id ?? 'guest';
+                  currentUserName = u?.displayName;
                 } catch (_) {}
 
                 final likeCount = socialRepo?.getLikeCount(listing.id) ?? 0;
@@ -676,7 +666,13 @@ class PropertyFeedCard extends StatelessWidget {
                               icon: isLiked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
                               label: context.tr('লাইক', 'Like'),
                               color: isLiked ? Theme.of(context).colorScheme.primary : context.textSecondary,
-                              onTap: () => socialRepo?.toggleLike(listing.id, currentUserId),
+                              onTap: () => socialRepo?.toggleLike(
+                                listing.id,
+                                currentUserId,
+                                actorName: currentUserName,
+                                ownerUserId: listing.ownerUserId,
+                                postTitle: cleanTitle,
+                              ),
                             ),
                           ),
                           Expanded(
@@ -687,8 +683,9 @@ class PropertyFeedCard extends StatelessWidget {
                               onTap: () => PostCommentsSheet.show(
                                 context,
                                 targetId: listing.id,
-                                title: listing.title,
+                                title: cleanTitle,
                                 ownerName: listing.ownerDisplayName,
+                                ownerUserId: listing.ownerUserId,
                               ),
                             ),
                           ),

@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
+import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/media/app_image_helper.dart';
 import '../../../core/services/ai_config_service.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/models/interaction_models.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/community_members_repository.dart';
 import '../../../data/repositories/interaction_repository.dart';
+import '../../../data/repositories/property_repository.dart';
 
 /// Messenger + WhatsApp hybrid 1-on-1 Chat Screen with:
 /// - Real-time Firestore + local persistence
@@ -202,7 +206,45 @@ class _ChatScreenState extends State<ChatScreen> {
         ? conversation.participantUserIds
             .firstWhere((id) => id != user.id, orElse: () => '')
         : '';
+    final members = context.watch<CommunityMembersRepository>().members;
+    String? otherPhotoUrl;
+    for (final m in members) {
+      if (m.id == otherUserId) {
+        otherPhotoUrl = m.profilePhotoUrl;
+        break;
+      }
+    }
+    final otherAvatarImg = AppImageHelper.provider(otherPhotoUrl);
     final initial = otherName.isNotEmpty ? otherName[0].toUpperCase() : 'U';
+
+    // Determine role-aware quick reply suggestions (Landlord vs Tenant on House Wanted vs Rental)
+    final linkedListing = (conversation != null && conversation.listingId.isNotEmpty)
+        ? context.watch<PropertyRepository>().getListingById(conversation.listingId)
+        : null;
+    final isHouseWantedPost =
+        linkedListing?.propertyIntent == PropertyIntent.houseWanted ||
+        (conversation?.listingTitle.contains('বাসা চাই') ?? false);
+    final viewerIsOwnerOrAgent = user != null &&
+        (user.roles.contains(UserRole.owner) ||
+            user.roles.contains(UserRole.landlord) ||
+            user.roles.contains(UserRole.agent));
+    final List<String> quickPrompts = isHouseWantedPost
+        ? (viewerIsOwnerOrAgent
+            ? const [
+                'আসসালামু আলাইকুম, আমার একটি বাসা/ফ্ল্যাট খালি আছে।',
+                'আপনি কোন মাস থেকে উঠতে চাচ্ছেন?',
+                'আমার বাসার ছবি ও বিস্তারিত পাঠাচ্ছি।',
+              ]
+            : const [
+                'আসসালামু আলাইকুম, আপনি কি রুমমেট বা সাবলেট খুঁজছেন?',
+                'আমাদের এলাকায় একটি ভালো বাসার খোঁজ আছে।',
+                'আপনার বাজেট ও পছন্দ একটু জানাবেন?',
+              ])
+        : const [
+            'আসসালামু আলাইকুম, বাসাটি কি এখনো খালি আছে?',
+            'ভাড়া ও সার্ভিস চার্জ কত?',
+            'কখন বাসাটি দেখতে আসতে পারি?',
+          ];
 
     return Scaffold(
       backgroundColor: context.isDark ? AppColors.darkBackground : const Color(0xFFEFF3F2),
@@ -219,14 +261,17 @@ class _ChatScreenState extends State<ChatScreen> {
                 CircleAvatar(
                   radius: 19,
                   backgroundColor: AppColors.primaryLight,
-                  child: Text(
-                    initial,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      fontSize: 15,
-                    ),
-                  ),
+                  backgroundImage: otherAvatarImg,
+                  child: otherAvatarImg == null
+                      ? Text(
+                          initial,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                            fontSize: 15,
+                          ),
+                        )
+                      : null,
                 ),
                 Positioned(
                   right: 0,
@@ -315,14 +360,17 @@ class _ChatScreenState extends State<ChatScreen> {
                           CircleAvatar(
                             radius: 34,
                             backgroundColor: AppColors.primaryLight,
-                            child: Text(
-                              initial,
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
+                            backgroundImage: otherAvatarImg,
+                            child: otherAvatarImg == null
+                                ? Text(
+                                    initial,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                  )
+                                : null,
                           ),
                           const SizedBox(height: 12),
                           Text(otherName, style: AppTextStyles.headingSmall),
@@ -340,20 +388,14 @@ class _ChatScreenState extends State<ChatScreen> {
                             alignment: WrapAlignment.center,
                             spacing: 8,
                             runSpacing: 8,
-                            children: [
-                              _QuickPromptChip(
-                                text: 'আসসালামু আলাইকুম, বাসাটি কি এখনো খালি আছে?',
-                                onTap: () => _send('আসসালামু আলাইকুম, বাসাটি কি এখনো খালি আছে?'),
-                              ),
-                              _QuickPromptChip(
-                                text: 'ভাড়া ও সার্ভিস চার্জ কত?',
-                                onTap: () => _send('ভাড়া ও সার্ভিস চার্জ কত?'),
-                              ),
-                              _QuickPromptChip(
-                                text: 'কখন বাসাটি দেখতে আসতে পারি?',
-                                onTap: () => _send('কখন বাসাটি দেখতে আসতে পারি?'),
-                              ),
-                            ],
+                            children: quickPrompts
+                                .map(
+                                  (p) => _QuickPromptChip(
+                                    text: p,
+                                    onTap: () => _send(p),
+                                  ),
+                                )
+                                .toList(),
                           ),
                         ],
                       ),

@@ -5,9 +5,11 @@ import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/media/app_image_helper.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../data/models/interaction_models.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/community_members_repository.dart';
 import '../../../data/repositories/interaction_repository.dart';
 import '../../../data/repositories/property_repository.dart';
 
@@ -316,6 +318,17 @@ class _InboxScreenState extends State<InboxScreen> {
                     itemBuilder: (context, index) {
                       final conv = conversations[index];
                       final otherName = conv.otherParticipantName(user.id);
+                      final otherUid = conv.participantUserIds
+                          .firstWhere((id) => id != user.id, orElse: () => '');
+                      final members = context.watch<CommunityMembersRepository>().members;
+                      String? otherPhotoUrl;
+                      for (final m in members) {
+                        if (m.id == otherUid) {
+                          otherPhotoUrl = m.profilePhotoUrl;
+                          break;
+                        }
+                      }
+                      final avatarImg = AppImageHelper.provider(otherPhotoUrl);
                       final initial = otherName.isNotEmpty ? otherName[0].toUpperCase() : 'ভ';
                       final unread = repo.getUnreadCountForConversation(conv.id, user.id);
                       final lastMsg = repo.getLastMessageForConversation(conv.id);
@@ -329,14 +342,17 @@ class _InboxScreenState extends State<InboxScreen> {
                             CircleAvatar(
                               radius: 25,
                               backgroundColor: AppColors.primaryLight,
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 17,
-                                  color: AppColors.primary,
-                                ),
-                              ),
+                              backgroundImage: avatarImg,
+                              child: avatarImg == null
+                                  ? Text(
+                                      initial,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 17,
+                                        color: AppColors.primary,
+                                      ),
+                                    )
+                                  : null,
                             ),
                             Positioned(
                               right: 1,

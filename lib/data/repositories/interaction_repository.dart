@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/services/firebase_service.dart';
+import '../../core/services/push_notification_service.dart';
 import '../models/interaction_models.dart';
 import '../models/report_model.dart';
 
@@ -539,9 +540,26 @@ class InteractionRepository extends ChangeNotifier {
             .set(deliveredMsg.toJson())
             .timeout(const Duration(seconds: 4));
         if (convIndex != -1) {
+          final conv = _conversations[convIndex];
           await convRef
-              .set(_conversations[convIndex].toJson(), SetOptions(merge: true))
+              .set(conv.toJson(), SetOptions(merge: true))
               .timeout(const Duration(seconds: 4));
+          // Send real-time Facebook-style chat notification to the other participant
+          final recipientId = conv.participantUserIds
+              .firstWhere((id) => id != senderUserId, orElse: () => '');
+          if (recipientId.isNotEmpty) {
+            unawaited(
+              PushNotificationService.sendCloudAlert(
+                targetUserId: recipientId,
+                titleBn: '📩 $senderName আপনাকে মেসেজ পাঠিয়েছেন',
+                titleEn: '📩 New message from $senderName',
+                bodyBn: content.trim(),
+                bodyEn: content.trim(),
+                category: 'chat',
+                targetRoute: '/chat/$conversationId',
+              ),
+            );
+          }
         }
       } catch (_) {}
     }

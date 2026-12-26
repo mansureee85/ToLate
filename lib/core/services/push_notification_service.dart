@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import 'firebase_service.dart';
 
 /// Represents a local or FCM push notification item for ToLate Bangladesh.
 class AppPushAlert {
@@ -73,9 +77,147 @@ class PushNotificationService extends ChangeNotifier {
   final List<AppPushAlert> _alerts = [];
   final Set<String> _subscribedTopics = {'all_users'};
   bool _pushPermissionGranted = true;
+  String? _boundUserId;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
+  final Set<String> _seenCloudAlertIds = {};
+  bool _initialCloudLoadDone = false;
+
+  static final FlutterLocalNotificationsPlugin _localNotifs =
+      FlutterLocalNotificationsPlugin();
+  static bool _localNotifsReady = false;
 
   PushNotificationService() {
     _load();
+    _initLocalNotifications();
+  }
+
+  static Future<void> _initLocalNotifications() async {
+    if (_localNotifsReady || kIsWeb) return;
+    try {
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidInit);
+      await _localNotifs.initialize(settings: initSettings);
+      _localNotifsReady = true;
+    } catch (_) {}
+  }
+
+  static Future<void> showDeviceNotification({
+    required String title,
+    required String body,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      await _initLocalNotifications();
+      const androidDetails = AndroidNotificationDetails(
+        'tolate_social_alerts',
+        'ToLate Social & Chat Notifications',
+        channelDescription: 'Likes, comments, messages, and property alerts',
+        importance: Importance.high,
+        priority: Priority.high,
+      );
+      const details = NotificationDetails(android: androidDetails);
+      await _localNotifs.show(
+        id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+        title: title,
+        body: body,
+        notificationDetails: details,
+      );
+    } catch (_) {}
+  }
+
+  /// Sends a real-time Facebook-style cloud notification to [targetUserId].
+  static Future<void> sendCloudAlert({
+    required String targetUserId,
+    required String titleBn,
+    required String titleEn,
+    required String bodyBn,
+    required String bodyEn,
+    required String category,
+    String? targetRoute,
+  }) async {
+    if (targetUserId.isEmpty || !FirebaseService.isConfigured) return;
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore == null) return;
+      final id = const Uuid().v4();
+      final alert = AppPushAlert(
+        id: id,
+        titleBn: titleBn,
+        titleEn: titleEn,
+        bodyBn: bodyBn,
+        bodyEn: bodyEn,
+        category: category,
+        targetRoute: targetRoute,
+        createdAt: DateTime.now(),
+      );
+      await firestore
+          .collection('tolate_notifications')
+          .doc(targetUserId)
+          .collection('items')
+          .doc(id)
+          .set(alert.toJson())
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
+
+  /// Subscribes to real-time Facebook-style cloud notifications for [userId].
+  void bindRealtimeUser(String? userId) {
+    if (userId == null || userId.isEmpty || !FirebaseService.isConfigured) {
+      return;
+    }
+    if (_boundUserId == userId && _notifSub != null) return;
+    _boundUserId = userId;
+    _notifSub?.cancel();
+    _initialCloudLoadDone = false;
+
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore == null) return;
+      _notifSub = firestore
+          .collection('tolate_notifications')
+          .doc(userId)
+          .collection('items')
+          .orderBy('createdAt', descending: true)
+          .limit(35)
+          .snapshots()
+          .listen((snapshot) {
+        bool changed = false;
+        for (final doc in snapshot.docs) {
+          try {
+            final alert = AppPushAlert.fromJson(doc.data());
+            final isBrandNew = _initialCloudLoadDone &&
+                !_seenCloudAlertIds.contains(alert.id) &&
+                !alert.isRead;
+            _seenCloudAlertIds.add(alert.id);
+            final idx = _alerts.indexWhere((a) => a.id == alert.id);
+            if (idx == -1) {
+              _alerts.add(alert);
+              changed = true;
+            } else {
+              _alerts[idx] = alert;
+            }
+            if (isBrandNew) {
+              showDeviceNotification(
+                title: alert.titleBn,
+                body: alert.bodyBn,
+              );
+            }
+          } catch (_) {}
+        }
+        _initialCloudLoadDone = true;
+        if (changed) {
+          _alerts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          _save();
+          notifyListeners();
+        }
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    super.dispose();
   }
 
   List<AppPushAlert> get alerts => List.unmodifiable(_alerts);
@@ -165,5 +307,22 @@ class PushNotificationService extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
+    if (_boundUserId != null && FirebaseService.isConfigured) {
+      try {
+        final firestore = FirebaseService.firestore;
+        if (firestore != null) {
+          final snap = await firestore
+              .collection('tolate_notifications')
+              .doc(_boundUserId)
+              .collection('items')
+              .where('isRead', isEqualTo: false)
+              .get()
+              .timeout(const Duration(seconds: 4));
+          for (final d in snap.docs) {
+            d.reference.update({'isRead': true}).catchError((_) {});
+          }
+        }
+      } catch (_) {}
+    }
   }
 }

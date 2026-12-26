@@ -7,6 +7,7 @@ import '../../../app/route_names.dart';
 import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
+import '../../../core/services/push_notification_service.dart';
 import '../../../core/services/residence_reminder_service.dart';
 import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/widgets/app_loading.dart';
@@ -169,11 +170,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     final unreadJoinCount = currentUser != null
         ? membersRepo.getUnreadJoinEventCount(currentUser.id)
         : 0;
+    final unreadPushAlerts = context.watch<PushNotificationService>().unreadCount;
     final pendingRequestsCount = currentUser != null
         ? context.watch<TenancyRepository>().pendingOwnerRequestCount(currentUser.id) +
             propertyRepo.getListingsNeedingAvailabilityCheck(currentUser.id).length +
             verificationPendingCount +
-            unreadJoinCount
+            unreadJoinCount +
+            unreadPushAlerts
         : 0;
     final compareCount = propertyRepo.compareListingIds.length;
 

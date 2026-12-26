@@ -6,6 +6,7 @@ import '../../data/repositories/interaction_repository.dart';
 import '../../data/repositories/property_repository.dart';
 import '../../data/repositories/tenant_residence_repository.dart';
 import '../../paribarik_khoroch/core/services/cloud_sync_service.dart';
+import 'push_notification_service.dart';
 import 'voice_learning_service.dart';
 
 /// Unified post-login & cross-device cloud sync trigger.
@@ -21,8 +22,10 @@ class UserDataSyncService {
     final interactionRepo = context.read<InteractionRepository>();
     final propertyRepo = context.read<PropertyRepository>();
     final membersRepo = context.read<CommunityMembersRepository>();
+    final pushService = context.read<PushNotificationService>();
 
     interactionRepo.bindRealtimeUser(uid);
+    pushService.bindRealtimeUser(uid);
 
     await Future.wait([
       authRepo.syncProfileFromCloud(),

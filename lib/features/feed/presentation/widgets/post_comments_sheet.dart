@@ -17,12 +17,14 @@ class PostCommentsSheet extends StatefulWidget {
   final String targetId;
   final String title;
   final String? ownerName;
+  final String? ownerUserId;
 
   const PostCommentsSheet({
     super.key,
     required this.targetId,
     required this.title,
     this.ownerName,
+    this.ownerUserId,
   });
 
   static Future<void> show(
@@ -30,6 +32,7 @@ class PostCommentsSheet extends StatefulWidget {
     required String targetId,
     required String title,
     String? ownerName,
+    String? ownerUserId,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -39,6 +42,7 @@ class PostCommentsSheet extends StatefulWidget {
         targetId: targetId,
         title: title,
         ownerName: ownerName,
+        ownerUserId: ownerUserId,
       ),
     );
   }
@@ -97,6 +101,8 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       authorName: user.displayName ?? context.trRead('ব্যবহারকারী', 'User'),
       authorPhotoUrl: user.profilePhotoUrl,
       text: text,
+      ownerUserId: widget.ownerUserId,
+      postTitle: widget.title,
     );
 
     // Trigger notification if someone was @mentioned

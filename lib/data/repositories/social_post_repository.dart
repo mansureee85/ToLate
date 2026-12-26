@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/services/firebase_service.dart';
+import '../../core/services/push_notification_service.dart';
 
 /// Public Facebook-style comment on a listing or community post, supporting `@mentions`.
 class PostCommentModel {
@@ -62,9 +66,82 @@ class SocialPostRepository extends ChangeNotifier {
   final Map<String, List<PostCommentModel>> _commentsByTarget = {};
   // targetId -> share count
   final Map<String, int> _sharesByTarget = {};
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _socialSub;
 
   SocialPostRepository() {
     _load();
+    _startRealtimeSocialSync();
+  }
+
+  /// Real-time Firestore listener so every user sees everyone's Likes & Comments live.
+  void _startRealtimeSocialSync() {
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore == null || !FirebaseService.isConfigured) return;
+      _socialSub?.cancel();
+      _socialSub = firestore.collection('tolate_post_social').snapshots().listen(
+        (snapshot) {
+          final cloudTargetIds = <String>{};
+          for (final doc in snapshot.docs) {
+            final targetId = doc.id;
+            cloudTargetIds.add(targetId);
+            final data = doc.data();
+
+            final cloudLikes = (data['likes'] as List<dynamic>? ?? const [])
+                .map((e) => e.toString())
+                .toSet();
+            _likesByTarget[targetId] = cloudLikes;
+
+            final cloudComments = (data['comments'] as List<dynamic>? ?? const [])
+                .whereType<Map<String, dynamic>>()
+                .map(PostCommentModel.fromJson)
+                .toList()
+              ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            _commentsByTarget[targetId] = cloudComments;
+
+            if (data['shares'] is num) {
+              _sharesByTarget[targetId] = (data['shares'] as num).toInt();
+            }
+          }
+
+          // Backfill any locally stored likes/comments not yet pushed to Firestore
+          final allLocalTargets = <String>{
+            ..._likesByTarget.keys,
+            ..._commentsByTarget.keys,
+          };
+          for (final tid in allLocalTargets) {
+            if (!cloudTargetIds.contains(tid)) {
+              _pushTargetToCloud(tid);
+            }
+          }
+
+          _save();
+          notifyListeners();
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _pushTargetToCloud(String targetId) async {
+    try {
+      final firestore = FirebaseService.firestore;
+      if (firestore == null || !FirebaseService.isConfigured) return;
+      await firestore.collection('tolate_post_social').doc(targetId).set({
+        'likes': (_likesByTarget[targetId] ?? const <String>{}).toList(),
+        'comments': (_commentsByTarget[targetId] ?? const <PostCommentModel>[])
+            .map((c) => c.toJson())
+            .toList(),
+        'shares': _sharesByTarget[targetId] ?? 0,
+        'updatedAt': DateTime.now().toIso8601String(),
+      }, SetOptions(merge: true)).timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _socialSub?.cancel();
+    super.dispose();
   }
 
   /// Extracts `@mention` tokens (supports both English & Bangla names).
@@ -137,7 +214,13 @@ class SocialPostRepository extends ChangeNotifier {
   bool isLikedBy(String targetId, String userId) =>
       _likesByTarget[targetId]?.contains(userId) ?? false;
 
-  Future<bool> toggleLike(String targetId, String userId) async {
+  Future<bool> toggleLike(
+    String targetId,
+    String userId, {
+    String? actorName,
+    String? ownerUserId,
+    String? postTitle,
+  }) async {
     final set = _likesByTarget.putIfAbsent(targetId, () => <String>{});
     final bool nowLiked;
     if (set.contains(userId)) {
@@ -149,6 +232,30 @@ class SocialPostRepository extends ChangeNotifier {
     }
     notifyListeners();
     await _save();
+    unawaited(_pushTargetToCloud(targetId));
+
+    if (nowLiked &&
+        ownerUserId != null &&
+        ownerUserId.isNotEmpty &&
+        ownerUserId != userId) {
+      final who = (actorName != null && actorName.trim().isNotEmpty)
+          ? actorName.trim()
+          : 'একজন ইউজার';
+      final titleSnippet = (postTitle != null && postTitle.trim().isNotEmpty)
+          ? postTitle.trim()
+          : 'আপনার পোস্ট';
+      unawaited(
+        PushNotificationService.sendCloudAlert(
+          targetUserId: ownerUserId,
+          titleBn: '❤️ $who আপনার পোস্টে লাইক দিয়েছেন',
+          titleEn: '❤️ $who liked your post',
+          bodyBn: titleSnippet,
+          bodyEn: titleSnippet,
+          category: 'like',
+          targetRoute: '/property/$targetId',
+        ),
+      );
+    }
     return nowLiked;
   }
 
@@ -165,6 +272,8 @@ class SocialPostRepository extends ChangeNotifier {
     required String authorName,
     String? authorPhotoUrl,
     required String text,
+    String? ownerUserId,
+    String? postTitle,
   }) async {
     final cleaned = text.trim();
     final comment = PostCommentModel(
@@ -180,6 +289,23 @@ class SocialPostRepository extends ChangeNotifier {
     _commentsByTarget.putIfAbsent(targetId, () => []).insert(0, comment);
     notifyListeners();
     await _save();
+    unawaited(_pushTargetToCloud(targetId));
+
+    if (ownerUserId != null &&
+        ownerUserId.isNotEmpty &&
+        ownerUserId != authorUserId) {
+      unawaited(
+        PushNotificationService.sendCloudAlert(
+          targetUserId: ownerUserId,
+          titleBn: '💬 $authorName আপনার পোস্টে কমেন্ট করেছেন',
+          titleEn: '💬 $authorName commented on your post',
+          bodyBn: cleaned,
+          bodyEn: cleaned,
+          category: 'comment',
+          targetRoute: '/property/$targetId',
+        ),
+      );
+    }
     return comment;
   }
 
@@ -207,5 +333,6 @@ class SocialPostRepository extends ChangeNotifier {
     _sharesByTarget[targetId] = (_sharesByTarget[targetId] ?? 0) + 1;
     notifyListeners();
     await _save();
+    unawaited(_pushTargetToCloud(targetId));
   }
 }
