@@ -272,6 +272,62 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
     );
   }
 
+  String _localizeError(BuildContext context, String raw) {
+    final isEn = context.isEnglish;
+    const pairs = <(String bn, String en)>[
+      (
+        'অনুগ্রহ করে সেবা শর্তাবলীতে সম্মতি জানান।',
+        'Please accept the Terms of Service.',
+      ),
+      (
+        'অনুগ্রহ করে আপনার জিমেইল অথবা মোবাইল নম্বর লিখুন।',
+        'Please enter your Gmail or mobile number.',
+      ),
+      (
+        'কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।',
+        'Password must be at least 6 characters.',
+      ),
+      (
+        'এটি গুগল দিয়ে খোলা অ্যাকাউন্ট — জিমেইলের পাসওয়ার্ড দিয়ে লগইন হবে না। ইমেইল ও পাসওয়ার্ডে ঢুকতে "পাসওয়ার্ড ভুলে গেছেন?"-এ জিমেইল দিন; ইনবক্স বা স্প্যামে যাওয়া লিংক থেকে পাসওয়ার্ড সেট করুন।',
+        'This account uses Google Sign-In, so your Gmail password won\'t work here. Tap "Forgot Password?" below and set a password via the link sent to your Inbox or Spam.',
+      ),
+      (
+        'ইমেইল বা পাসওয়ার্ড ভুল। নতুন ইউজার হলে "সাইন আপ" করুন।',
+        'Incorrect email or password. New user? Tap "Sign Up".',
+      ),
+      (
+        'সঠিক ইমেইল ও পাসওয়ার্ড দিন।',
+        'Please enter a valid email and password.',
+      ),
+      (
+        'এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে সাইন ইন করুন।',
+        'An account already exists with this email. Please sign in.',
+      ),
+      (
+        'পাসওয়ার্ডটি দুর্বল। কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।',
+        'Password is too weak. Use at least 6 characters.',
+      ),
+      (
+        'ইমেইল ঠিকানাটি সঠিক নয়।',
+        'Please enter a valid email address.',
+      ),
+      (
+        'সাইন ইন ব্যর্থ হয়েছে। তথ্য যাচাই করে আবার চেষ্টা করুন।',
+        'Sign in failed. Please check your details and try again.',
+      ),
+      (
+        'সাইন আপ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
+        'Sign up failed. Please try again.',
+      ),
+    ];
+    for (final (bn, en) in pairs) {
+      if (raw == bn || raw == en) {
+        return isEn ? en : bn;
+      }
+    }
+    return raw;
+  }
+
   void _switchMode(bool signUp) {
     setState(() {
       _isSignUpMode = signUp;
@@ -466,7 +522,9 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
                             SizedBox(height: _isSignUpMode ? 10 : 16),
 
                             if (_errorMessage != null) ...[
-                              AuthErrorBanner(message: _errorMessage!),
+                              AuthErrorBanner(
+                                message: _localizeError(context, _errorMessage!),
+                              ),
                               SizedBox(height: _isSignUpMode ? 8 : 14),
                             ],
 
