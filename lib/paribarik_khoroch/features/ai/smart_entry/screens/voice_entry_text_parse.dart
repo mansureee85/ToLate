@@ -11,7 +11,7 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
     _update(() => _isProcessingAudio = true);
     final accounts = finance.accounts.map((a) => a.name).toList();
     final cards = finance.creditCards.map((c) => c.name).toList();
-    final allPayMethods = finance.getActivePaymentOptions(includeCards: true);
+    final allPayMethods = [...accounts, ...cards];
     final memberNames = finance.familyMembers.map((m) => m.name).toList();
 
     VoiceParsedResult? result = VoiceCardBenefitParser.tryParse(
@@ -116,8 +116,7 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
           parsedAmount: result.amount,
         );
         _isStandaloneEventCreation = standaloneEv != null;
-        _eventController.text = standaloneEv ??
-            (EventExpenseCalculator.detectEventFromVoice(result.rawSpokenText) ?? '');
+        _eventController.text = standaloneEv ?? (EventExpenseCalculator.detectEventFromVoice(result.rawSpokenText) ?? '');
         _noteController.text = _parsedCategory == 'Credit Card Reward'
             ? 'Reward Points Redeem'
             : ((_transactionType == TransactionType.loanTaken ||
@@ -126,6 +125,7 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
                     _transactionType == TransactionType.loanRepayment)
                 ? VoiceLoanReasonExtractor.extract(result.rawSpokenText)
                 : result.item);
+        _applyLearnedMemoryIfMatched(result.rawSpokenText, result.item);
         final isLoan = _transactionType == TransactionType.loanTaken ||
             _transactionType == TransactionType.loanGiven ||
             _transactionType == TransactionType.loanReceived ||
@@ -155,11 +155,20 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
         final catLower = result.category.toLowerCase();
         _isTransfer = !isLoan &&
             (transfer != null || catLower.contains('withdrawal') || catLower.contains('transfer'));
+        final localSplits = detectedSplits.length >= 2
+            ? detectedSplits
+            : VoiceSplitParser.tryParseLocal(result.rawSpokenText);
         final rawSplits = (isLoan || _isTransfer)
             ? <VoiceSplitItem>[]
-            : (detectedSplits.length >= 2
-                ? detectedSplits
-                : VoiceSplitParser.tryParseLocal(result.rawSpokenText));
+            : (localSplits.length >= 2
+                ? localSplits
+                : VoiceSplitParser.detectEqualMemberSplit(
+                    result.rawSpokenText,
+                    totalAmount: result.amount,
+                    item: result.item,
+                    category: result.category,
+                    paidBy: _parsedPaidBy,
+                  ));
         _schoolFeeDraft = (isLoan || _isTransfer)
             ? null
             : VoiceSchoolFeeParser.tryParse(
@@ -167,7 +176,6 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
                 result.amount,
                 _selectedDate,
                 splits: rawSplits,
-                defaultStudentName: _parsedForWhom,
               );
         _officeMealDraft = (isLoan || _isTransfer || _schoolFeeDraft != null)
             ? null
@@ -309,46 +317,6 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
             _matchedReimbursementId = null;
           }
         }
-
-        // Apply any previously learned user voice corrections automatically!
-        final learningDomain =
-            _transactionType == TransactionType.income ? 'income' : 'expense';
-        final aiSnap = <String, String?>{
-          'category': _parsedCategory,
-          'forWhom': _parsedForWhom,
-          'paidBy': _parsedPaidBy,
-          'transportFrom': _fromController.text.trim(),
-          'transportTo': _toController.text.trim(),
-        };
-        final overrides = VoiceLearningService.instance.findLearnedOverrides(
-          domain: learningDomain,
-          spokenTranscript: result.rawSpokenText,
-          aiPredicted: aiSnap,
-        );
-        if (overrides.containsKey('category') && overrides['category']!.isNotEmpty) {
-          _parsedCategory = overrides['category']!;
-        }
-        if (overrides.containsKey('forWhom') && overrides['forWhom']!.isNotEmpty) {
-          _parsedForWhom = overrides['forWhom']!;
-          _isOffice = _parsedForWhom == 'Office';
-        }
-        if (overrides.containsKey('paidBy') && overrides['paidBy']!.isNotEmpty) {
-          _parsedPaidBy = overrides['paidBy']!;
-        }
-        if (overrides.containsKey('transportFrom') && overrides['transportFrom']!.isNotEmpty) {
-          _fromController.text = overrides['transportFrom']!;
-        }
-        if (overrides.containsKey('transportTo') && overrides['transportTo']!.isNotEmpty) {
-          _toController.text = overrides['transportTo']!;
-        }
-        _voiceLearningTranscript = result.rawSpokenText;
-        _voiceLearningAiSnapshot = {
-          'category': _parsedCategory,
-          'forWhom': _parsedForWhom,
-          'paidBy': _parsedPaidBy,
-          'transportFrom': _fromController.text.trim(),
-          'transportTo': _toController.text.trim(),
-        };
       });
     }
   }

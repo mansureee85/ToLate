@@ -49,6 +49,14 @@
             android:value="2" />
         <receiver android:exported="false" android:name=".location.GeofenceBroadcastReceiver" />
         <receiver android:exported="false" android:name=".location.ZoneAlarmReceiver" />
+        <receiver android:exported="true" android:name=".location.SmartReminderWidgetProvider">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/smart_reminder_widget_info" />
+        </receiver>
         <receiver android:exported="false" android:name=".location.LocationBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

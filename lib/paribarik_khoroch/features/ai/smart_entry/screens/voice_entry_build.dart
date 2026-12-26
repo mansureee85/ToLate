@@ -16,13 +16,24 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
     }
     final allPayOptions = isSarminUser
         ? <String>[AppConstants.accountSarminMoney]
-        : finance.getActivePaymentOptions(includeCards: true);
+        : <String>{
+            ...finance.accounts.map((a) => a.name),
+            ...finance.creditCards.map((c) => c.name),
+            AppConstants.accountMansurPocket,
+            AppConstants.accountSarminMoney,
+            AppConstants.cardBrac,
+            AppConstants.cardMeghna,
+          }.toList();
 
-    final allMemberOptions = <String>{
-      'Family',
-      'Office',
-      ...finance.familyMembers.map((m) => m.name),
-    }.toList();
+    final allMemberOptions = isSarminUser
+        ? <String>['Family', 'Samia Rahman', 'Saria Rahman', 'Mayaz Rahman', AppConstants.userMansur, AppConstants.userSarmin]
+        : <String>{
+            'Office',
+            ...finance.familyMembers.map((m) => m.name),
+            AppConstants.userSarmin,
+            AppConstants.userMansur,
+            'Family',
+          }.toList();
 
     return Material(
       color: Colors.transparent,
@@ -288,9 +299,10 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                     splits: _splitItems,
                     memberOptions: allMemberOptions,
                     payOptions: allPayOptions,
+                    categoryOptions: CustomDropdownHelper.options(finance, 'cat:', OfficeColleagues.voiceCategories),
                     category: _parsedCategory,
                     paidBy: _parsedPaidBy,
-                    onCategoryChanged: (val) => _parsedCategory = val,
+                    onCategoryChanged: (val) => _update(() => _parsedCategory = val),
                     onPaidByChanged: (val) => _update(() => _parsedPaidBy = val),
                     onChanged: () => _update(() {}),
                   )
@@ -657,7 +669,26 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                   },
                                 );
                               }),
-                              const SizedBox(height: 14),
+                              if (!isIncoming && _parsedCategory != CharityCalculator.categoryName) ...[
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: () => _openMultiMemberSplitDialog(context, finance, allMemberOptions),
+                                    icon: const Icon(Icons.group_add_outlined, size: 17),
+                                    label: const Text(
+                                      'একাধিক জনের নামে ভাগ করুন (Split)',
+                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xFF3F51B5),
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
 
                               // Category Dropdown (with custom Other persistence)
                               Builder(builder: (_) {
@@ -939,7 +970,7 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                         ? 'ইভেন্ট সেভ করুন (Save Event)'
                         : (_splitItems.length >= 2
                         ? (VoiceSplitParser.isMemberSplit(_splitItems)
-                            ? 'Save Split Expenses (${_splitItems.length} জনের নামে সেভ করুন)'
+                            ? 'Save Split Expenses (${_splitItems.length} জন • ৳${_splitItems.fold(0.0, (s, e) => s + e.amount).toStringAsFixed(0)})'
                             : 'সব আইটেম সেভ করুন (${_splitItems.length}টি • ৳${_splitItems.fold(0.0, (s, e) => s + e.amount).toStringAsFixed(0)})')
                         : (_transactionType == TransactionType.loanReceived
                             ? 'Save Repayment Received (পাওনা আদায় সেভ করুন)'
@@ -976,11 +1007,160 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
+                if (!widget.manualMode && _inputController.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _didLogFailure ? null : () => _reportWrongParse(context),
+                    icon: Icon(_didLogFailure ? Icons.check_circle : Icons.flag_outlined, size: 16),
+                    label: Text(
+                      _didLogFailure ? 'ভুল রিপোর্ট পাঠানো হয়েছে' : 'ভুল বুঝেছে? রিপোর্ট করুন (অটো-ফিক্সের জন্য)',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    style: TextButton.styleFrom(foregroundColor: Colors.deepOrange.shade700),
+                  ),
+                ],
               ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openMultiMemberSplitDialog(
+    BuildContext context,
+    FinanceProvider finance,
+    List<String> baseMembers,
+  ) async {
+    final savedMembers = CustomDropdownHelper.options(
+      finance,
+      'member:',
+      baseMembers.where((m) => m != 'Office' && m != 'Family').toList(),
+      otherLabel: '__none__',
+    );
+    final options = <String>[
+      ...savedMembers,
+      if (_parsedForWhom.trim().isNotEmpty &&
+          _parsedForWhom != 'Office' &&
+          _parsedForWhom != 'Family' &&
+          !savedMembers.contains(_parsedForWhom))
+        _parsedForWhom,
+    ];
+    final selected = <String>{
+      if (options.contains(_parsedForWhom)) _parsedForWhom,
+    };
+
+    final confirmed = await showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final totalAmt = double.tryParse(_amountController.text.trim()) ?? 0.0;
+          final perHead = selected.isNotEmpty && totalAmt > 0 ? totalAmt / selected.length : 0.0;
+          return AlertDialog(
+            title: const Text('একাধিক জনের নামে ভাগ করুন', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (totalAmt > 0 && selected.length >= 2)
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.indigo.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'মোট ৳${totalAmt.toStringAsFixed(0)} ÷ ${selected.length} জন = জনপ্রতি ৳${perHead.toStringAsFixed(perHead % 1 == 0 ? 0 : 2)}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.indigo),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ...options.map((m) => CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: selected.contains(m),
+                          title: Text(m, style: const TextStyle(fontSize: 13.5)),
+                          onChanged: (checked) {
+                            setDialogState(() {
+                              if (checked == true) {
+                                selected.add(m);
+                              } else {
+                                selected.remove(m);
+                              }
+                            });
+                          },
+                        )),
+                    const Divider(height: 16),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final added = await CustomDropdownHelper.promptAndSave(
+                          ctx,
+                          finance,
+                          prefix: 'member:',
+                          title: 'নতুন নাম যোগ করুন',
+                          hint: 'যেমন: বড় আপা, মামা',
+                        );
+                        if (added != null && added.trim().isNotEmpty) {
+                          setDialogState(() {
+                            if (!options.contains(added)) options.add(added);
+                            selected.add(added);
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.person_add_alt_1, size: 17),
+                      label: const Text('নতুন নাম যোগ করুন', style: TextStyle(fontSize: 12.5)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল')),
+              FilledButton(
+                onPressed: selected.length >= 2 ? () => Navigator.pop(ctx, selected.toList()) : null,
+                child: Text('ভাগ করুন (${selected.length})'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (confirmed == null || confirmed.length < 2 || !mounted) return;
+    final totalAmt = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    final rawItemName = _noteController.text.trim().isNotEmpty ? _noteController.text.trim() : 'যৌথ খরচ';
+    final splitLabel = VoiceSplitParser.splitItemQuantityLabel(
+      rawItemName,
+      confirmed.length,
+      rawText: _inputController.text.trim(),
+    );
+    final perPerson = totalAmt > 0 ? double.parse((totalAmt / confirmed.length).toStringAsFixed(2)) : 0.0;
+    double running = 0.0;
+    final splits = <VoiceSplitItem>[];
+    for (int i = 0; i < confirmed.length; i++) {
+      final amt = totalAmt > 0
+          ? (i == confirmed.length - 1
+              ? double.parse((totalAmt - running).toStringAsFixed(2))
+              : perPerson)
+          : 0.0;
+      running += amt;
+      splits.add(VoiceSplitItem(
+        forWhom: confirmed[i],
+        amount: amt,
+        item: splitLabel.item,
+        paidBy: _parsedPaidBy,
+        category: _parsedCategory,
+        quantity: splitLabel.quantity,
+        unit: splitLabel.unit,
+      ));
+    }
+    _update(() {
+      _splitItems = splits;
+      _isOffice = false;
+    });
   }
 }

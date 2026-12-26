@@ -31,12 +31,14 @@ Read this image carefully (it may be in Bengali or English: e.g. Bangladesh Rail
 Extract structured JSON strictly with:
 1. "merchant": Merchant or issuer name (e.g. "Bangladesh Railway", "Shwapno", "Lazz Pharma").
 2. "date": Transaction/journey/issue date in "YYYY-MM-DD" format if visible, otherwise "".
-3. "totalAmount": Number — the final total payable amount in BDT/Taka.
-4. "category": One of: "Transport & Ticket", "Grocery", "Medicine", "Food", "Education", "Shopping", "Mobile Recharge", "Bills", "Office", "Other".
-5. "item": Concise description in Bengali or English (for train/bus tickets include route like "Rohanpur → Rajshahi Train Ticket").
-6. "note": Extra useful details from the image (e.g. train name, seat/coach, PNR, invoice number, or summary).
-7. "paidBy": If payment source is visible ("BRAC Credit Card", "Meghna Credit Card", "bKash", "Nagad", "Rocket", "Pubali Bank"), otherwise "".
-8. "items": Array of line items if there are 2+ separate purchased items: [{"item": "...", "quantity": 1, "unit": "pcs", "unitPrice": 0, "amount": 0, "category": "Grocery"}]. For a single ticket/bill return [].
+3. "subtotal": Number — subtotal BEFORE discount if printed on the receipt, otherwise 0.
+4. "discount": Number — total discount / order discount / rebate / less amount as a positive number (e.g. 11.33). Put 0 if there is NO discount on the receipt.
+5. "totalAmount": Number — the final payable Grand Total AFTER subtracting any discount, in BDT/Taka.
+6. "category": One of: "Transport & Ticket", "Grocery", "Medicine", "Food", "Education", "Shopping", "Mobile Recharge", "Bills", "Office", "Other".
+7. "item": Concise description in Bengali or English (for train/bus tickets include route like "Rohanpur → Rajshahi Train Ticket").
+8. "note": Extra useful details from the image (e.g. train name, seat/coach, PNR, invoice number, or summary).
+9. "paidBy": If payment source is visible ("BRAC Credit Card", "Meghna Credit Card", "bKash", "Nagad", "Rocket", "Pubali Bank"), otherwise "".
+10. "items": Array of line items if there are 2+ separate purchased items: [{"item": "...", "quantity": 1, "unit": "pcs", "unitPrice": 0, "amount": 0, "category": "Grocery"}]. Keep each item's printed line total in "amount". For a single ticket/bill return [].
 
 Return ONLY valid JSON without markdown or code fences.
 ''';

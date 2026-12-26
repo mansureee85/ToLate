@@ -11,6 +11,7 @@ import '../../../core/services/settings_preferences_service.dart';
 import '../../../core/services/voice_learning_service.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../paribarik_khoroch/features/smart_location/presentation/screens/smart_backup_screen.dart';
 import 'widgets/settings_sheets.dart';
 
 class SettingsPrivacyScreen extends StatefulWidget {
@@ -627,6 +628,27 @@ $_playStoreUrl''';
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showSetOrChangePasswordDialog(context, authRepo),
+          ),
+          ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined, color: AppColors.primary),
+            title: Text(
+              context.tr(
+                'ব্যাকআপ ও রিস্টোর (Cloud + Google Drive)',
+                'Backup & Restore (Cloud + Google Drive)',
+              ),
+            ),
+            subtitle: Text(
+              context.tr(
+                'ক্লাউড ও গুগল ড্রাইভে আপনার ডাটা নিরাপদে ব্যাকআপ ও রিস্টোর করুন',
+                'Back up & restore your data safely to Cloud & Google Drive',
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SmartBackupScreen()),
+              );
+            },
           ),
           ListTile(
             leading: const Icon(Icons.security_rounded, color: AppColors.primary),

@@ -169,12 +169,22 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
 
     final accountOptions = isSarmin
         ? <String>[AppConstants.accountSarminMoney]
-        : finance.getActivePaymentOptions(includeCards: true);
+        : <String>{
+            ...finance.accounts.map((a) => a.name),
+            ...finance.creditCards.map((c) => c.name),
+            AppConstants.accountMansurPocket,
+            AppConstants.accountPubaliBank,
+            AppConstants.cardBrac,
+            AppConstants.cardMeghna,
+            AppConstants.accountBkash,
+            AppConstants.accountNagad,
+            AppConstants.accountRocket,
+          }.toList();
     final safePaidBy = accountOptions.contains(_controller.paidBy) ? _controller.paidBy : accountOptions.first;
     if (_controller.paidBy != safePaidBy) _controller.paidBy = safePaidBy;
 
     final memberOptions = isSarmin
-        ? <String>['Family', ...finance.familyMembers.map((m) => m.name), AppConstants.userMansur, AppConstants.userSarmin]
+        ? <String>['Family', 'Samia Rahman', 'Saria Rahman', 'Mayaz Rahman', AppConstants.userMansur, AppConstants.userSarmin]
         : <String>{
             'Family',
             'Office',
@@ -314,7 +324,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                 final safeMember = (item.forWhom != null && memberOptions.contains(item.forWhom)) ? item.forWhom! : 'Family';
 
                 return Card(
-                  key: ValueKey('receipt_item_$idx'),
+                  key: ValueKey('receipt_item_${idx}_${_controller.amountRevision}'),
                   elevation: 0,
                   color: Colors.white,
                   margin: const EdgeInsets.only(bottom: 10),
@@ -491,16 +501,61 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('সর্বমোট (${_controller.items.length}টি আইটেম)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        Text(
-                          ExpenseFormatter.formatCurrency(_controller.totalAmount),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF3F51B5)),
-                        ),
-                      ],
-                    ),
+                    if (_controller.hasDiscount) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'মোট (${_controller.items.length}টি আইটেম)',
+                            style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                          ),
+                          Text(
+                            ExpenseFormatter.formatCurrency(
+                              _controller.originalSubtotal ?? (_controller.totalAmount + _controller.discount),
+                            ),
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Colors.grey.shade800),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'ডিসকাউন্ট (বাদ)',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.green.shade700),
+                          ),
+                          Text(
+                            '- ${ExpenseFormatter.formatCurrency(_controller.discount)}',
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.green.shade700),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'সর্বমোট (ডিসকাউন্ট বাদে)',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5),
+                          ),
+                          Text(
+                            ExpenseFormatter.formatCurrency(_controller.totalAmount),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Color(0xFF3F51B5)),
+                          ),
+                        ],
+                      ),
+                    ] else
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('সর্বমোট (${_controller.items.length}টি আইটেম)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          Text(
+                            ExpenseFormatter.formatCurrency(_controller.totalAmount),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF3F51B5)),
+                          ),
+                        ],
+                      ),
                     const Divider(height: 20),
                     _labeled(
                       'তারিখ (Date)',

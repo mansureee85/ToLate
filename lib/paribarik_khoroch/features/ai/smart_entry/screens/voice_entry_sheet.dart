@@ -4,12 +4,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../../core/services/voice_learning_service.dart';
 import '../../../../app/constants/app_constants.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/brand_colors.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../../core/services/dynamic_ai_rules_service.dart';
 import '../../../../core/services/gemini_ai_service.dart';
+import '../../../../core/services/voice_feedback_service.dart';
+import '../../../../core/services/voice_learning_service.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../../../shared/enums/loan_recording_mode.dart';
 import '../../../../shared/enums/transaction_type.dart';
@@ -21,8 +23,8 @@ import '../../../../shared/models/transaction_model.dart';
 import '../../../../shared/models/transport_route_model.dart';
 import '../../../../shared/utils/custom_dropdown_helper.dart';
 import '../../../../shared/widgets/balance_impact_preview_box.dart';
-import '../../../../shared/widgets/event_name_field.dart';
 import '../../../loans/presentation/widgets/loan_remaining_preview_box.dart';
+import '../../../../shared/widgets/event_name_field.dart';
 import '../../../../shared/widgets/transport_location_field.dart';
 import '../../voice/voice_ai_parser.dart';
 import '../../voice/voice_command_router.dart';
@@ -94,6 +96,10 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
 
   // Parsed / Editable form state
   bool _isParsed = false;
+  bool _isStandaloneEventCreation = false;
+  bool _didSave = false;
+  bool _didLogFailure = false;
+  Map<String, dynamic>? _initialAiSnapshot;
   VoiceParsedResult? _lastParsedResult;
   DateTime _selectedDate = DateTime.now();
   DateTime _partialPaymentDate = DateTime.now();
@@ -120,10 +126,7 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
   VoiceOfficeMealDraft? _officeMealDraft;
   VoiceFarmingDraft? _farmingDraft;
   String? _matchedReimbursementId;
-  bool _isStandaloneEventCreation = false;
   TransactionType _transactionType = TransactionType.expense;
-  String? _voiceLearningTranscript;
-  Map<String, String?> _voiceLearningAiSnapshot = {};
 
   @override
   void initState() {
@@ -136,6 +139,9 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
       _parsedPaidBy = AppConstants.isSarminLockedBuild
           ? AppConstants.accountSarminMoney
           : AppConstants.accountMansurPocket;
+    } else {
+      DynamicAiRulesService.instance.refresh();
+      VoiceLearningService.instance.refresh();
     }
 
     _animController = AnimationController(
@@ -147,8 +153,104 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
     );
   }
 
+  Map<String, dynamic> _buildParsedSnapshot() => {
+    'type': _transactionType.name,
+    'amount': _amountController.text.trim(),
+    'category': _parsedCategory,
+    'forWhom': _parsedForWhom,
+    'paidBy': _parsedPaidBy,
+    'isOffice': _isOffice,
+    'isReimbursable': _isReimbursable,
+    'isTransport': _isTransport,
+    'from': _fromController.text.trim(),
+    'to': _toController.text.trim(),
+    'isTransfer': _isTransfer,
+    'transferTo': _transferToAccount,
+    'splitCount': _splitItems.length,
+    'eventName': _eventController.text.trim(),
+    'note': _noteController.text.trim(),
+  };
+
+  void _applyLearnedMemoryIfMatched(String rawText, String item) {
+    if (!_isStandaloneEventCreation &&
+        !_isTransfer &&
+        _transactionType == TransactionType.expense) {
+      final learned = VoiceLearningService.instance.findBestMatch(rawText, item);
+      if (learned != null) {
+        if (learned.category.isNotEmpty) _parsedCategory = learned.category;
+        if (learned.forWhom.isNotEmpty) _parsedForWhom = learned.forWhom;
+        if (learned.paidBy.isNotEmpty && !AppConstants.isSarminLockedBuild) {
+          _parsedPaidBy = learned.paidBy;
+        }
+        _isOffice = learned.isOffice;
+        _isReimbursable = learned.isReimbursable;
+        if (learned.eventName.isNotEmpty && _eventController.text.trim().isEmpty) {
+          _eventController.text = learned.eventName;
+        }
+      }
+    }
+    _initialAiSnapshot = _buildParsedSnapshot();
+  }
+
+  Future<void> _reportWrongParse(BuildContext context) async {
+    final transcript = _inputController.text.trim();
+    if (transcript.isEmpty) return;
+    final noteCtrl = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ভুল ভয়েস রিপোর্ট করুন', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('কথা: "$transcript"', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(
+                labelText: 'কী হওয়ার কথা ছিল? (ঐচ্ছিক)',
+                hintText: 'যেমন: ক্যাটাগরি Food বা Family হবে',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('পাঠান')),
+        ],
+      ),
+    );
+    if (submitted != true) return;
+    _didLogFailure = true;
+    final ok = await VoiceFeedbackService.instance.logFailure(
+      transcript: transcript,
+      parsedSnapshot: _buildParsedSnapshot(),
+      reason: 'user_reported',
+      userNote: noteCtrl.text,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'রিপোর্ট ফায়ারবেসে পাঠানো হয়েছে—পরবর্তীতে ঠিক করা হবে!' : 'অফলাইনে আছেন—ইন্টারনেট চালু করে চেষ্টা করুন।'),
+          backgroundColor: ok ? Colors.teal : Colors.orange,
+        ),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    if (!widget.manualMode && !_didSave && !_didLogFailure && _isParsed && _inputController.text.trim().isNotEmpty) {
+      VoiceFeedbackService.instance.logFailure(
+        transcript: _inputController.text.trim(),
+        parsedSnapshot: _buildParsedSnapshot(),
+        reason: 'abandoned_unsaved',
+      );
+    }
     _animController.dispose();
     _audioRecorder.dispose();
     _inputController.dispose();

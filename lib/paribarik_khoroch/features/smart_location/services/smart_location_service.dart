@@ -1,9 +1,14 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/services/cloud_sync_service.dart';
+import '../models/equipment_inspection_model.dart';
 import '../models/location_zone_model.dart';
+import 'voice_reminder_parser.dart';
 
 class GpsFix {
   final double latitude;
@@ -28,25 +33,33 @@ class SmartLocationService extends ChangeNotifier {
   static const _channel = MethodChannel('com.paribarikkhoroch/smart_location');
   static const _prefZonesKey = 'smart_location_zones_v1';
   static const _prefTasksKey = 'smart_location_tasks_v1';
+  static const _prefEquipmentKey = 'smart_location_equipment_v1';
+  static const _prefLastBackupKey = 'smart_location_last_backup_iso_v1';
 
   List<LocationZoneModel> _zones = [];
   List<LocationTaskModel> _tasks = [];
+  List<EquipmentItemModel> _equipments = [];
+  String? _lastBackupIso;
   bool _loaded = false;
 
   List<LocationZoneModel> get zones => List.unmodifiable(_zones);
   List<LocationTaskModel> get tasks => List.unmodifiable(_tasks);
+  List<EquipmentItemModel> get equipments => List.unmodifiable(_equipments);
+  String? get lastBackupIso => _lastBackupIso;
 
   List<LocationTaskModel> tasksForZone(String zoneId) =>
       _tasks.where((t) => t.zoneId == zoneId).toList();
 
   List<LocationTaskModel> pendingTasksForZone(String zoneId) =>
-      _tasks.where((t) => t.zoneId == zoneId && !t.isCompleted).toList();
+      _tasks.where((t) => t.zoneId == zoneId && !t.isCompleted && !t.isHandedOver).toList();
 
   Future<void> init() async {
     if (_loaded) return;
     await reloadFromDisk();
     _loaded = true;
     await syncGeofences();
+    await syncTaskAlarms();
+    await scheduleBriefingNotifications();
   }
 
   Future<void> reloadFromDisk() async {
@@ -70,6 +83,15 @@ class SmartLocationService extends ChangeNotifier {
         _tasks = list.whereType<Map>().map((e) => LocationTaskModel.fromMap(Map<String, dynamic>.from(e))).toList();
       } catch (_) {}
     }
+
+    final rawEq = prefs.getString(_prefEquipmentKey);
+    if (rawEq != null && rawEq.isNotEmpty) {
+      try {
+        final list = jsonDecode(rawEq) as List;
+        _equipments = list.whereType<Map>().map((e) => EquipmentItemModel.fromMap(Map<String, dynamic>.from(e))).toList();
+      } catch (_) {}
+    }
+    _lastBackupIso = prefs.getString(_prefLastBackupKey);
     notifyListeners();
   }
 
@@ -78,6 +100,7 @@ class SmartLocationService extends ChangeNotifier {
     await prefs.setString(_prefZonesKey, jsonEncode(_zones.map((e) => e.toMap()).toList()));
     notifyListeners();
     await syncGeofences();
+    backupToCloud();
   }
 
   Future<void> _saveTasks() async {
@@ -85,6 +108,15 @@ class SmartLocationService extends ChangeNotifier {
     await prefs.setString(_prefTasksKey, jsonEncode(_tasks.map((e) => e.toMap()).toList()));
     notifyListeners();
     await syncTaskAlarms();
+    await refreshHomeWidget();
+    backupToCloud();
+  }
+
+  Future<void> _saveEquipments() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefEquipmentKey, jsonEncode(_equipments.map((e) => e.toMap()).toList()));
+    notifyListeners();
+    backupToCloud();
   }
 
   Future<void> updateZone(LocationZoneModel updated) async {
@@ -122,12 +154,17 @@ class SmartLocationService extends ChangeNotifier {
     required String zoneId,
     required String title,
     int quantity = 1,
+    TaskPriority priority = TaskPriority.normal,
+    TaskRepeatType repeatType = TaskRepeatType.once,
+    int? repeatWeekday,
+    int? repeatDayOfMonth,
     bool isDailyRepeat = false,
     String? scheduledDateIso,
     String? scheduledTime,
   }) async {
     final clean = title.trim();
     if (clean.isEmpty) return;
+    final effectiveRepeat = isDailyRepeat && repeatType == TaskRepeatType.once ? TaskRepeatType.daily : repeatType;
     _tasks.insert(
       0,
       LocationTaskModel(
@@ -135,7 +172,10 @@ class SmartLocationService extends ChangeNotifier {
         zoneId: zoneId,
         title: clean,
         quantity: quantity.clamp(1, 999),
-        isDailyRepeat: isDailyRepeat,
+        priority: priority,
+        repeatType: effectiveRepeat,
+        repeatWeekday: repeatWeekday,
+        repeatDayOfMonth: repeatDayOfMonth,
         scheduledDateIso: scheduledDateIso,
         scheduledTime: scheduledTime,
         createdAtIso: DateTime.now().toIso8601String(),
@@ -151,12 +191,51 @@ class SmartLocationService extends ChangeNotifier {
     final nextDone = !old.isCompleted;
     _tasks[idx] = old.copyWith(
       isCompleted: nextDone,
+      clearSnooze: nextDone,
       completedDateIso: nextDone ? DateTime.now().toIso8601String() : null,
     );
     await _saveTasks();
     if (nextDone && pendingTasksForZone(old.zoneId).isEmpty) {
       await cancelZoneAlarm(old.zoneId);
     }
+  }
+
+  Future<void> snoozeTask(String taskId, DateTime until) async {
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    _tasks[idx] = _tasks[idx].copyWith(snoozedUntilIso: until.toIso8601String());
+    await _saveTasks();
+  }
+
+  Future<void> handoverTask(String taskId, {required String colleagueName, required String note}) async {
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    _tasks[idx] = _tasks[idx].copyWith(
+      handoverTo: colleagueName.trim(),
+      handoverNote: note.trim(),
+      handoverAtIso: DateTime.now().toIso8601String(),
+      clearSnooze: true,
+    );
+    await _saveTasks();
+    if (pendingTasksForZone(_tasks[idx].zoneId).isEmpty) {
+      await cancelZoneAlarm(_tasks[idx].zoneId);
+    }
+  }
+
+  Future<void> reclaimHandover(String taskId) async {
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    _tasks[idx] = _tasks[idx].copyWith(clearHandover: true);
+    await _saveTasks();
+  }
+
+  Future<void> postponeToTomorrow(String taskId) async {
+    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    if (idx == -1) return;
+    final tm = DateTime.now().add(const Duration(days: 1));
+    final iso = '${tm.year}-${tm.month.toString().padLeft(2, '0')}-${tm.day.toString().padLeft(2, '0')}';
+    _tasks[idx] = _tasks[idx].copyWith(scheduledDateIso: iso, clearSnooze: true);
+    await _saveTasks();
   }
 
   Future<void> updateTaskQuantity(String taskId, int delta) async {
@@ -170,8 +249,11 @@ class SmartLocationService extends ChangeNotifier {
   Future<void> editTask(
     String taskId, {
     required String title,
-    required bool isDailyRepeat,
     required int quantity,
+    TaskPriority priority = TaskPriority.normal,
+    TaskRepeatType repeatType = TaskRepeatType.once,
+    int? repeatWeekday,
+    int? repeatDayOfMonth,
     String? scheduledDateIso,
     String? scheduledTime,
   }) async {
@@ -179,8 +261,11 @@ class SmartLocationService extends ChangeNotifier {
     if (idx == -1) return;
     _tasks[idx] = _tasks[idx].copyWith(
       title: title.trim(),
-      isDailyRepeat: isDailyRepeat,
       quantity: quantity.clamp(1, 999),
+      priority: priority,
+      repeatType: repeatType,
+      repeatWeekday: repeatWeekday,
+      repeatDayOfMonth: repeatDayOfMonth,
       scheduledDateIso: scheduledDateIso,
       clearScheduledDate: scheduledDateIso == null,
       scheduledTime: scheduledTime,
@@ -200,39 +285,221 @@ class SmartLocationService extends ChangeNotifier {
     }
   }
 
-  /// Detects Bengali/English voice reminder phrases and automatically adds them to Office/Home checklist.
-  static bool isVoiceReminderPhrase(String rawText) {
-    final l = rawText.toLowerCase();
-    const triggerWords = [
-      'রিমাইন্ডার', 'reminder', 'মনে করিয়ে', 'মনে করিয়ে', 'মনে করে দি', 'অ্যালার্ম দাও',
-      'এলার্ম দাও', 'চেকলিস্টে', 'কাজ যোগ', 'মসজিদ সাইলেন্ট', 'মসজিদে গেলে',
-    ];
-    return triggerWords.any(l.contains);
+  // Equipment Inspection Tracker CRUD
+  List<String> get savedEquipmentLocations => _equipments
+      .map((e) => e.location.trim())
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
+
+  List<String> get savedEquipmentCategories {
+    const base = ['Substation', 'Battery / DC', 'Generator', 'Switchgear', 'Motor / Pump', 'Office / IT'];
+    final set = <String>{...base};
+    for (final e in _equipments) {
+      if (e.category.trim().isNotEmpty) set.add(e.category.trim());
+    }
+    return set.toList();
   }
+
+  Future<void> addEquipment({
+    required String name,
+    String category = 'Substation',
+    String equipmentCode = '',
+    String location = '',
+    int totalUnits = 1,
+    String inspectionCycle = 'daily',
+    List<String> checkPoints = const [],
+    String? referencePhotoPath,
+  }) async {
+    final clean = name.trim();
+    if (clean.isEmpty) return;
+    _equipments.insert(
+      0,
+      EquipmentItemModel(
+        id: const Uuid().v4(),
+        name: clean,
+        category: category.trim().isEmpty ? 'Substation' : category.trim(),
+        equipmentCode: equipmentCode.trim(),
+        location: location.trim(),
+        totalUnits: totalUnits.clamp(1, 999),
+        inspectionCycle: inspectionCycle,
+        checkPoints: checkPoints,
+        referencePhotoPath: referencePhotoPath,
+      ),
+    );
+    await _saveEquipments();
+  }
+
+  Future<void> updateEquipment(EquipmentItemModel updated) async {
+    final idx = _equipments.indexWhere((e) => e.id == updated.id);
+    if (idx == -1) return;
+    _equipments[idx] = updated;
+    await _saveEquipments();
+  }
+
+  Future<void> recordInspection({
+    required String equipmentId,
+    required String status, // 'ok' | 'faulty'
+    required String note,
+    int? checkedUnits,
+    Map<String, String> readings = const {},
+    String? photoPath,
+  }) async {
+    final idx = _equipments.indexWhere((e) => e.id == equipmentId);
+    if (idx == -1) return;
+    final nowIso = DateTime.now().toIso8601String();
+    final old = _equipments[idx];
+    final units = (checkedUnits ?? old.totalUnits).clamp(0, old.totalUnits);
+    final entry = InspectionLogEntry(
+      dateIso: nowIso,
+      status: status,
+      checkedUnits: units,
+      note: note.trim(),
+      photoPath: photoPath,
+      readings: readings,
+    );
+    _equipments[idx] = old.copyWith(
+      lastStatus: status,
+      checkedUnits: units,
+      lastInspectedIso: nowIso,
+      lastNote: note.trim(),
+      lastPhotoPath: photoPath ?? old.lastPhotoPath,
+      lastReadings: readings,
+      history: [entry, ...old.history],
+    );
+    await _saveEquipments();
+  }
+
+  Future<void> resetAllEquipmentChecks() async {
+    _equipments = _equipments.map((e) => e.copyWith(lastStatus: 'pending', checkedUnits: 0)).toList();
+    await _saveEquipments();
+  }
+
+  Future<void> deleteEquipment(String id) async {
+    _equipments.removeWhere((e) => e.id == id);
+    await _saveEquipments();
+  }
+
+  // Smart Voice Reminder
+  static bool isVoiceReminderPhrase(String rawText) => VoiceReminderParser.isVoiceReminderPhrase(rawText);
 
   Future<({String zoneName, String taskTitle})?> addFromVoiceText(String rawText) async {
     await init();
-    final clean = rawText.trim();
-    if (clean.isEmpty) return null;
-    final l = clean.toLowerCase();
-
-    final isHome = l.contains('বাসা') || l.contains('বাড়ি') || l.contains('বাড়ি') || l.contains('home');
-    final isDaily = l.contains('প্রতিদিন') || l.contains('রোজ') || l.contains('daily');
-
-    final targetZone = _zones.firstWhere(
-      (z) => z.type == (isHome ? ZoneType.home : ZoneType.office),
-      orElse: () => _zones.first,
+    final parsed = VoiceReminderParser.parse(rawText);
+    final targetZone = _zones.firstWhere((z) => z.type == parsed.zoneType, orElse: () => _zones.first);
+    await addTask(
+      zoneId: targetZone.id,
+      title: parsed.title,
+      priority: parsed.priority,
+      repeatType: parsed.repeatType,
+      repeatDayOfMonth: parsed.repeatDayOfMonth,
+      scheduledDateIso: parsed.scheduledDateIso,
+      scheduledTime: parsed.scheduledTime,
     );
+    return (zoneName: targetZone.name, taskTitle: parsed.title);
+  }
 
-    var taskTitle = clean
-        .replaceAll(RegExp(r'[।\.!?]+$'), '')
-        .replaceAll(RegExp(r'(রিমাইন্ডার\s*(দাও|সেট কর|সেট করো|যোগ কর|যোগ করো|রাখো)?|মনে\s*করি[য়েয়ে]\s*(দিও|দাও|দেন)?|অ্যালার্ম\s*দাও|এলার্ম\s*দাও|reminder)', caseSensitive: false), '')
-        .replaceAll(RegExp(r'^(অফিসে\s*গি[য়েয়ে]|অফিসের\s*জন্য|অফিসে|বাসায়\s*গি[য়েয়ে]|বাসায়\s*গি[য়েয়ে]|বাসার\s*জন্য|বাসায়|বাসায়|প্রতিদিন)\s*', caseSensitive: false), '')
-        .trim();
-    if (taskTitle.isEmpty) taskTitle = clean;
+  // Export/Import JSON for Google Drive / File Backup
+  String exportBackupJson() => jsonEncode({
+        'app': 'Paribarik Khoroch Smart Backup',
+        'exportedAtIso': DateTime.now().toIso8601String(),
+        'zones': _zones.map((e) => e.toMap()).toList(),
+        'tasks': _tasks.map((e) => e.toMap()).toList(),
+        'equipments': _equipments.map((e) => e.toMap()).toList(),
+      });
 
-    await addTask(zoneId: targetZone.id, title: taskTitle, isDailyRepeat: isDaily);
-    return (zoneName: targetZone.name, taskTitle: taskTitle);
+  Future<bool> importBackupJson(String rawJson) async {
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map) return false;
+      final d = Map<String, dynamic>.from(decoded);
+      final prefs = await SharedPreferences.getInstance();
+      if (d['zones'] is List) {
+        _zones = (d['zones'] as List).whereType<Map>().map((e) => LocationZoneModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        await prefs.setString(_prefZonesKey, jsonEncode(_zones.map((e) => e.toMap()).toList()));
+      }
+      if (d['tasks'] is List) {
+        _tasks = (d['tasks'] as List).whereType<Map>().map((e) => LocationTaskModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        await prefs.setString(_prefTasksKey, jsonEncode(_tasks.map((e) => e.toMap()).toList()));
+      }
+      if (d['equipments'] is List) {
+        _equipments = (d['equipments'] as List).whereType<Map>().map((e) => EquipmentItemModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        await prefs.setString(_prefEquipmentKey, jsonEncode(_equipments.map((e) => e.toMap()).toList()));
+      }
+      notifyListeners();
+      await syncGeofences();
+      await syncTaskAlarms();
+      await refreshHomeWidget();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> markBackupTimestamp() async {
+    _lastBackupIso = DateTime.now().toIso8601String();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefLastBackupKey, _lastBackupIso!);
+    notifyListeners();
+  }
+
+  // Smart Cloud Backup & Restore (Firestore)
+  Future<bool> backupToCloud() async {
+    try {
+      if (Firebase.apps.isEmpty) return false;
+      final familyCode = CloudSyncService.instance.familyCode;
+      await FirebaseFirestore.instance
+          .collection('families')
+          .doc(familyCode)
+          .collection('smart_location_backup')
+          .doc('snapshot')
+          .set({
+        'zones': _zones.map((e) => e.toMap()).toList(),
+        'tasks': _tasks.map((e) => e.toMap()).toList(),
+        'equipments': _equipments.map((e) => e.toMap()).toList(),
+        'updatedAtIso': DateTime.now().toIso8601String(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await markBackupTimestamp();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> restoreFromCloud() async {
+    try {
+      if (Firebase.apps.isEmpty) return false;
+      final familyCode = CloudSyncService.instance.familyCode;
+      final doc = await FirebaseFirestore.instance
+          .collection('families')
+          .doc(familyCode)
+          .collection('smart_location_backup')
+          .doc('snapshot')
+          .get();
+      if (!doc.exists || doc.data() == null) return false;
+      final d = doc.data()!;
+      final prefs = await SharedPreferences.getInstance();
+      if (d['zones'] is List) {
+        _zones = (d['zones'] as List).whereType<Map>().map((e) => LocationZoneModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        await prefs.setString(_prefZonesKey, jsonEncode(_zones.map((e) => e.toMap()).toList()));
+      }
+      if (d['tasks'] is List) {
+        _tasks = (d['tasks'] as List).whereType<Map>().map((e) => LocationTaskModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        await prefs.setString(_prefTasksKey, jsonEncode(_tasks.map((e) => e.toMap()).toList()));
+      }
+      if (d['equipments'] is List) {
+        _equipments = (d['equipments'] as List).whereType<Map>().map((e) => EquipmentItemModel.fromMap(Map<String, dynamic>.from(e))).toList();
+        await prefs.setString(_prefEquipmentKey, jsonEncode(_equipments.map((e) => e.toMap()).toList()));
+      }
+      notifyListeners();
+      await syncGeofences();
+      await syncTaskAlarms();
+      await refreshHomeWidget();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   // Native Android MethodChannel Bridges
@@ -309,6 +576,23 @@ class SmartLocationService extends ChangeNotifier {
   Future<void> syncTaskAlarms() async {
     if (kIsWeb) return;
     try { await _channel.invokeMethod('syncTaskAlarms'); } catch (_) {}
+  }
+
+  Future<void> scheduleBriefingNotifications({int morningHour = 8, int morningMinute = 30, int eveningHour = 19, int eveningMinute = 30}) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod('scheduleBriefingAlarms', {
+        'morningHour': morningHour,
+        'morningMinute': morningMinute,
+        'eveningHour': eveningHour,
+        'eveningMinute': eveningMinute,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> refreshHomeWidget() async {
+    if (kIsWeb) return;
+    try { await _channel.invokeMethod('refreshHomeWidget'); } catch (_) {}
   }
 
   Future<bool> setSilentMode(bool silent) async {

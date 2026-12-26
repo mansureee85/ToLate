@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import com.tolate.marketplace.tolate.location.GeofenceManager
+import com.tolate.marketplace.tolate.location.SmartReminderWidgetProvider
 import com.tolate.marketplace.tolate.location.ZoneAlarmReceiver
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -79,6 +80,18 @@ class MainActivity : FlutterActivity() {
                     }
                     "syncTaskAlarms" -> {
                         ZoneAlarmReceiver.syncAllTaskTimeAlarms(this)
+                        result.success(true)
+                    }
+                    "scheduleBriefingAlarms" -> {
+                        val mH = call.argument<Int>("morningHour") ?: 8
+                        val mM = call.argument<Int>("morningMinute") ?: 30
+                        val eH = call.argument<Int>("eveningHour") ?: 19
+                        val eM = call.argument<Int>("eveningMinute") ?: 30
+                        ZoneAlarmReceiver.scheduleDailyBriefing(this, mH, mM, eH, eM)
+                        result.success(true)
+                    }
+                    "refreshHomeWidget" -> {
+                        SmartReminderWidgetProvider.refreshAll(this)
                         result.success(true)
                     }
                     "setSilentMode" -> {

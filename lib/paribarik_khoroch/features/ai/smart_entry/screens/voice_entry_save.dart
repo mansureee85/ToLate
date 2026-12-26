@@ -16,12 +16,21 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('ইভেন্ট সেভ হয়েছে: $ev'), backgroundColor: Colors.indigo),
         );
+        _didSave = true;
         Navigator.pop(context);
       }
       return;
     }
     if (_eventController.text.trim().isNotEmpty) {
       EventNameHelper.remember(finance, _eventController.text);
+    }
+    if (!widget.manualMode && _initialAiSnapshot != null && _inputController.text.trim().isNotEmpty) {
+      VoiceLearningService.instance.recordCorrection(
+        transcript: _inputController.text,
+        item: _noteController.text,
+        initialAi: _initialAiSnapshot!,
+        finalSaved: _buildParsedSnapshot(),
+      );
     }
 
     if (_farmingDraft != null) {
@@ -92,7 +101,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: Colors.green.shade700,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -141,7 +151,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: Colors.orange.shade800,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -149,7 +160,7 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
     if (_schoolFeeDraft != null) {
       final draft = _schoolFeeDraft!;
       final isCard = _parsedPaidBy.contains('Credit Card') || _parsedPaidBy.contains('Card');
-      final shortName = draft.studentName;
+      final shortName = draft.studentName.contains('Saria') ? 'সারিয়া' : 'সামিয়া';
       for (final m in draft.selectedMonths) {
         if (draft.monthlyFeeRate <= 0) continue;
         final mKey = DateFormatter.getMonthKey(m);
@@ -194,7 +205,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: BrandColors.primary,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -249,7 +261,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: BrandColors.primary,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -294,7 +307,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: AppColors.secondary,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -351,7 +365,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: AppColors.secondary,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -365,7 +380,11 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
 
       if (isCardLoan) {
         final purchaseAmt = double.tryParse(_cardPurchaseController.text.trim()) ?? 0.0;
-        final matchedCard = await finance.ensureCreditCardByName(lender);
+        final lenderLower = lender.toLowerCase();
+        final matchedCard = finance.creditCards.firstWhere(
+          (c) => c.name.toLowerCase().contains(lenderLower.split(' ').first),
+          orElse: () => finance.creditCards.first,
+        );
         final receivedTo = _parsedPaidBy != VoiceLoanParser.noBalanceImpactOption
             ? _parsedPaidBy
             : null;
@@ -408,7 +427,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
               backgroundColor: AppColors.cardIndigo,
             ),
           );
-          Navigator.pop(context);
+          _didSave = true;
+      Navigator.pop(context);
         }
         return;
       }
@@ -496,7 +516,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: AppColors.liabilityPurple,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -504,7 +525,11 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
     if (_transactionType == TransactionType.creditCardPayment ||
         (_transactionType == TransactionType.loanRepayment &&
             _lenderController.text.trim().toLowerCase().contains('card'))) {
-      final matchedCard = await finance.ensureCreditCardByName(_lenderController.text.trim());
+      final lenderLower = _lenderController.text.trim().toLowerCase();
+      final matchedCard = finance.creditCards.firstWhere(
+        (c) => lenderLower.isNotEmpty && c.name.toLowerCase().contains(lenderLower.split(' ').first),
+        orElse: () => finance.creditCards.first,
+      );
       final isReward = _parsedCategory == 'Credit Card Reward' || _parsedPaidBy == 'Reward Points';
       final payAccount = isReward
           ? 'Reward Points'
@@ -533,7 +558,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: isReward ? AppColors.incomeGreen : AppColors.cardIndigo,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -565,7 +591,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: AppColors.liabilityPurple,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -601,7 +628,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: Colors.teal,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -640,7 +668,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: Colors.amber.shade800,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -717,7 +746,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: Colors.teal,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -755,7 +785,8 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
             backgroundColor: BrandColors.primary,
           ),
         );
-        Navigator.pop(context);
+        _didSave = true;
+      Navigator.pop(context);
       }
       return;
     }
@@ -846,23 +877,6 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
     } else {
       await finance.addTransaction(tx);
     }
-
-    int learnedCount = 0;
-    if (_voiceLearningTranscript != null && _voiceLearningTranscript!.isNotEmpty) {
-      learnedCount = await VoiceLearningService.instance.recordCorrections(
-        domain: _transactionType == TransactionType.income ? 'income' : 'expense',
-        spokenTranscript: _voiceLearningTranscript!,
-        aiPredicted: _voiceLearningAiSnapshot,
-        userFinal: {
-          'category': _parsedCategory,
-          'forWhom': _parsedForWhom,
-          'paidBy': _parsedPaidBy,
-          'transportFrom': _fromController.text.trim(),
-          'transportTo': _toController.text.trim(),
-        },
-      );
-    }
-
     if (mounted) {
       final baseMsg = _transactionType == TransactionType.reimbursement
           ? '🏢 অফিস রিফান্ড সফলভাবে জমা হয়েছে!'
@@ -871,17 +885,15 @@ extension _VoiceEntrySave on _VoiceEntrySheetState {
               : (_isOffice
                   ? '🏢 Office expense posted successfully!'
                   : '✅ Expense posted successfully to ledger!'));
-      final learnedNote = learnedCount > 0
-          ? '\n🧠 এআই আপনার $learnedCountটি সংশোধন শিখে নিয়েছে!'
-          : '';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$baseMsg${impactLine.isNotEmpty ? '\n$impactLine' : ''}$learnedNote'),
+          content: Text('$baseMsg${impactLine.isNotEmpty ? '\n$impactLine' : ''}'),
           backgroundColor: isIncoming
               ? AppColors.incomeGreen
               : (_isOffice ? const Color(0xFF00897B) : BrandColors.primary),
         ),
       );
+      _didSave = true;
       Navigator.pop(context);
     }
   }

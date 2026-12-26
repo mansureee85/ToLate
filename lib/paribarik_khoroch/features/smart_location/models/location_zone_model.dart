@@ -1,5 +1,9 @@
 enum ZoneType { office, home, mosque }
 
+enum TaskPriority { urgent, important, normal }
+
+enum TaskRepeatType { once, daily, weekly, monthly }
+
 class LocationZoneModel {
   final String id;
   final String name;
@@ -87,10 +91,18 @@ class LocationTaskModel {
   final String zoneId;
   final String title;
   final int quantity;
-  final bool isDailyRepeat;
+  final TaskPriority priority;
+  final TaskRepeatType repeatType;
+  final int? repeatWeekday; // 1=Mon .. 7=Sun
+  final int? repeatDayOfMonth; // 1..31
   final bool isCompleted;
-  final String? scheduledDateIso; // YYYY-MM-DD (optional)
-  final String? scheduledTime; // HH:mm 24h (optional)
+  final String? scheduledDateIso; // YYYY-MM-DD
+  final String? scheduledTime; // HH:mm 24h
+  final String? snoozedUntilIso;
+  final int reminderCount;
+  final String? handoverTo;
+  final String? handoverNote;
+  final String? handoverAtIso;
   final String? completedDateIso;
   final String createdAtIso;
 
@@ -99,23 +111,57 @@ class LocationTaskModel {
     required this.zoneId,
     required this.title,
     this.quantity = 1,
-    this.isDailyRepeat = false,
+    this.priority = TaskPriority.normal,
+    this.repeatType = TaskRepeatType.once,
+    this.repeatWeekday,
+    this.repeatDayOfMonth,
     this.isCompleted = false,
     this.scheduledDateIso,
     this.scheduledTime,
+    this.snoozedUntilIso,
+    this.reminderCount = 0,
+    this.handoverTo,
+    this.handoverNote,
+    this.handoverAtIso,
     this.completedDateIso,
     required this.createdAtIso,
   });
 
+  bool get isDailyRepeat => repeatType == TaskRepeatType.daily;
+  bool get isEscalated => !isCompleted && !isHandedOver && reminderCount >= 2;
+  bool get isHandedOver => (handoverTo ?? '').trim().isNotEmpty;
+
+  bool get isSnoozedActive {
+    if (snoozedUntilIso == null || snoozedUntilIso!.isEmpty) return false;
+    final dt = DateTime.tryParse(snoozedUntilIso!);
+    return dt != null && dt.isAfter(DateTime.now());
+  }
+
+  int get effectiveIntervalMinutes {
+    if (priority == TaskPriority.urgent || isEscalated) return 15;
+    if (priority == TaskPriority.important) return 30;
+    return 60;
+  }
+
   LocationTaskModel copyWith({
     String? title,
     int? quantity,
-    bool? isDailyRepeat,
+    TaskPriority? priority,
+    TaskRepeatType? repeatType,
+    int? repeatWeekday,
+    int? repeatDayOfMonth,
     bool? isCompleted,
     String? scheduledDateIso,
     bool clearScheduledDate = false,
     String? scheduledTime,
     bool clearScheduledTime = false,
+    String? snoozedUntilIso,
+    bool clearSnooze = false,
+    int? reminderCount,
+    String? handoverTo,
+    String? handoverNote,
+    String? handoverAtIso,
+    bool clearHandover = false,
     String? completedDateIso,
   }) =>
       LocationTaskModel(
@@ -123,10 +169,18 @@ class LocationTaskModel {
         zoneId: zoneId,
         title: title ?? this.title,
         quantity: quantity ?? this.quantity,
-        isDailyRepeat: isDailyRepeat ?? this.isDailyRepeat,
+        priority: priority ?? this.priority,
+        repeatType: repeatType ?? this.repeatType,
+        repeatWeekday: repeatWeekday ?? this.repeatWeekday,
+        repeatDayOfMonth: repeatDayOfMonth ?? this.repeatDayOfMonth,
         isCompleted: isCompleted ?? this.isCompleted,
         scheduledDateIso: clearScheduledDate ? null : (scheduledDateIso ?? this.scheduledDateIso),
         scheduledTime: clearScheduledTime ? null : (scheduledTime ?? this.scheduledTime),
+        snoozedUntilIso: clearSnooze ? null : (snoozedUntilIso ?? this.snoozedUntilIso),
+        reminderCount: reminderCount ?? this.reminderCount,
+        handoverTo: clearHandover ? null : (handoverTo ?? this.handoverTo),
+        handoverNote: clearHandover ? null : (handoverNote ?? this.handoverNote),
+        handoverAtIso: clearHandover ? null : (handoverAtIso ?? this.handoverAtIso),
         completedDateIso: completedDateIso ?? this.completedDateIso,
         createdAtIso: createdAtIso,
       );
@@ -136,24 +190,49 @@ class LocationTaskModel {
         'zoneId': zoneId,
         'title': title,
         'quantity': quantity,
+        'priority': priority.name,
+        'repeatType': repeatType.name,
+        'repeatWeekday': repeatWeekday,
+        'repeatDayOfMonth': repeatDayOfMonth,
         'isDailyRepeat': isDailyRepeat,
         'isCompleted': isCompleted,
         'scheduledDateIso': scheduledDateIso,
         'scheduledTime': scheduledTime,
+        'snoozedUntilIso': snoozedUntilIso,
+        'reminderCount': reminderCount,
+        'handoverTo': handoverTo,
+        'handoverNote': handoverNote,
+        'handoverAtIso': handoverAtIso,
         'completedDateIso': completedDateIso,
         'createdAtIso': createdAtIso,
       };
 
-  factory LocationTaskModel.fromMap(Map<String, dynamic> m) => LocationTaskModel(
-        id: (m['id'] ?? '').toString(),
-        zoneId: (m['zoneId'] ?? '').toString(),
-        title: (m['title'] ?? '').toString(),
-        quantity: (m['quantity'] is num) ? (m['quantity'] as num).toInt().clamp(1, 999) : 1,
-        isDailyRepeat: m['isDailyRepeat'] == true,
-        isCompleted: m['isCompleted'] == true,
-        scheduledDateIso: m['scheduledDateIso']?.toString(),
-        scheduledTime: m['scheduledTime']?.toString(),
-        completedDateIso: m['completedDateIso']?.toString(),
-        createdAtIso: (m['createdAtIso'] ?? DateTime.now().toIso8601String()).toString(),
-      );
+  factory LocationTaskModel.fromMap(Map<String, dynamic> m) {
+    final pStr = (m['priority'] ?? 'normal').toString();
+    final pri = TaskPriority.values.firstWhere((e) => e.name == pStr, orElse: () => TaskPriority.normal);
+    final rStr = m['repeatType']?.toString();
+    final rep = rStr != null
+        ? TaskRepeatType.values.firstWhere((e) => e.name == rStr, orElse: () => TaskRepeatType.once)
+        : (m['isDailyRepeat'] == true ? TaskRepeatType.daily : TaskRepeatType.once);
+    return LocationTaskModel(
+      id: (m['id'] ?? '').toString(),
+      zoneId: (m['zoneId'] ?? '').toString(),
+      title: (m['title'] ?? '').toString(),
+      quantity: (m['quantity'] is num) ? (m['quantity'] as num).toInt().clamp(1, 999) : 1,
+      priority: pri,
+      repeatType: rep,
+      repeatWeekday: (m['repeatWeekday'] is num) ? (m['repeatWeekday'] as num).toInt() : null,
+      repeatDayOfMonth: (m['repeatDayOfMonth'] is num) ? (m['repeatDayOfMonth'] as num).toInt() : null,
+      isCompleted: m['isCompleted'] == true,
+      scheduledDateIso: m['scheduledDateIso']?.toString(),
+      scheduledTime: m['scheduledTime']?.toString(),
+      snoozedUntilIso: m['snoozedUntilIso']?.toString(),
+      reminderCount: (m['reminderCount'] is num) ? (m['reminderCount'] as num).toInt() : 0,
+      handoverTo: m['handoverTo']?.toString(),
+      handoverNote: m['handoverNote']?.toString(),
+      handoverAtIso: m['handoverAtIso']?.toString(),
+      completedDateIso: m['completedDateIso']?.toString(),
+      createdAtIso: (m['createdAtIso'] ?? DateTime.now().toIso8601String()).toString(),
+    );
+  }
 }

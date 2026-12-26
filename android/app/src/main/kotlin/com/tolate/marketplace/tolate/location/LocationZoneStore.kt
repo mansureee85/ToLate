@@ -24,11 +24,25 @@ data class NativeTask(
     val zoneId: String,
     val title: String,
     val quantity: Int,
-    val isDailyRepeat: Boolean,
-    val isCompleted: Boolean,
+    val priority: String = "normal", // urgent | important | normal
+    val repeatType: String = "once", // once | daily | weekly | monthly
+    val repeatDayOfMonth: Int? = null,
+    val isDailyRepeat: Boolean = false,
+    val isCompleted: Boolean = false,
     val scheduledDateIso: String? = null,
-    val scheduledTime: String? = null
-)
+    val scheduledTime: String? = null,
+    val snoozedUntilIso: String? = null,
+    val reminderCount: Int = 0,
+    val handoverTo: String? = null
+) {
+    val isHandedOver: Boolean get() = !handoverTo.isNullOrBlank()
+    val isEscalated: Boolean get() = !isCompleted && !isHandedOver && reminderCount >= 2
+    fun effectiveIntervalMinutes(zoneDefault: Int): Int = when {
+        priority == "urgent" || isEscalated -> 15
+        priority == "important" -> 30
+        else -> zoneDefault.coerceAtLeast(15)
+    }
+}
 
 object LocationZoneStore {
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
@@ -75,16 +89,25 @@ object LocationZoneStore {
                 val o = arr.getJSONObject(i)
                 val sd = o.optString("scheduledDateIso", "").takeIf { it.isNotBlank() && it != "null" }
                 val st = o.optString("scheduledTime", "").takeIf { it.isNotBlank() && it != "null" }
+                val sn = o.optString("snoozedUntilIso", "").takeIf { it.isNotBlank() && it != "null" }
+                val ho = o.optString("handoverTo", "").takeIf { it.isNotBlank() && it != "null" }
+                val dom = if (o.has("repeatDayOfMonth") && !o.isNull("repeatDayOfMonth")) o.optInt("repeatDayOfMonth") else null
                 list.add(
                     NativeTask(
                         id = o.optString("id"),
                         zoneId = o.optString("zoneId"),
                         title = o.optString("title"),
                         quantity = o.optInt("quantity", 1),
-                        isDailyRepeat = o.optBoolean("isDailyRepeat", false),
+                        priority = o.optString("priority", "normal"),
+                        repeatType = o.optString("repeatType", if (o.optBoolean("isDailyRepeat", false)) "daily" else "once"),
+                        repeatDayOfMonth = dom,
+                        isDailyRepeat = o.optBoolean("isDailyRepeat", false) || o.optString("repeatType") == "daily",
                         isCompleted = o.optBoolean("isCompleted", false),
                         scheduledDateIso = sd,
-                        scheduledTime = st
+                        scheduledTime = st,
+                        snoozedUntilIso = sn,
+                        reminderCount = o.optInt("reminderCount", 0),
+                        handoverTo = ho
                     )
                 )
             }
@@ -92,8 +115,62 @@ object LocationZoneStore {
         return list
     }
 
-    fun loadPendingTasks(context: Context, zoneId: String): List<NativeTask> =
-        loadAllTasks(context).filter { it.zoneId == zoneId && !it.isCompleted }
+    fun loadPendingTasks(context: Context, zoneId: String): List<NativeTask> {
+        val nowMs = System.currentTimeMillis()
+        return loadAllTasks(context).filter { t ->
+            if (t.zoneId != zoneId || t.isCompleted || t.isHandedOver) return@filter false
+            if (!t.snoozedUntilIso.isNullOrBlank()) {
+                val snoozeMs = parseIsoMillis(t.snoozedUntilIso)
+                if (snoozeMs != null && snoozeMs > nowMs) return@filter false
+            }
+            true
+        }
+    }
+
+    fun parseIsoMillis(iso: String): Long? {
+        val formats = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ss")
+        for (fmt in formats) {
+            try {
+                val d = SimpleDateFormat(fmt, Locale.US).parse(iso.take(23))
+                if (d != null) return d.time
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
+    fun incrementReminderCount(context: Context, taskIds: Set<String>) {
+        val prefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_TASKS, null) ?: return
+        try {
+            val arr = JSONArray(raw)
+            var changed = false
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (taskIds.contains(o.optString("id"))) {
+                    o.put("reminderCount", o.optInt("reminderCount", 0) + 1)
+                    changed = true
+                }
+            }
+            if (changed) prefs.edit().putString(KEY_TASKS, arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun completeSingleTask(context: Context, taskId: String) {
+        val prefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_TASKS, null) ?: return
+        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (o.optString("id") == taskId) {
+                    o.put("isCompleted", true)
+                    o.put("completedDateIso", nowIso)
+                }
+            }
+            prefs.edit().putString(KEY_TASKS, arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
 
     fun resetDailyTasksIfNewDay(context: Context, zoneId: String) {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -108,15 +185,15 @@ object LocationZoneStore {
             var changed = false
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                if (o.optString("zoneId") == zoneId && o.optBoolean("isDailyRepeat", false) && o.optBoolean("isCompleted", false)) {
+                val isDaily = o.optBoolean("isDailyRepeat", false) || o.optString("repeatType") == "daily"
+                if (o.optString("zoneId") == zoneId && isDaily && o.optBoolean("isCompleted", false)) {
                     o.put("isCompleted", false)
+                    o.put("reminderCount", 0)
                     o.put("completedDateIso", JSONObject.NULL)
                     changed = true
                 }
             }
-            if (changed) {
-                prefs.edit().putString(KEY_TASKS, arr.toString()).apply()
-            }
+            if (changed) prefs.edit().putString(KEY_TASKS, arr.toString()).apply()
             nativePrefs.edit().putString(key, today).apply()
         } catch (_: Exception) {}
     }

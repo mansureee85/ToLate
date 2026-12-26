@@ -22,10 +22,13 @@ class VoiceSplitItem {
 
 class VoiceSplitParser {
   static const Map<String, List<String>> _memberAliases = {
-    'Self (নিজের জন্য)': ['নিজের', 'আমার', 'self'],
-    'Spouse (স্ত্রী / স্বামী)': ['স্ত্রী', 'বউ', 'স্বামী', 'wife', 'spouse'],
-    'Children (সন্তান)': ['বাচ্চা', 'বাবু', 'সন্তান', 'ছেলে', 'মেয়ে', 'মেয়ে', 'kids'],
-    'Parents (বাবা-মা)': ['আব্বা', 'বাবা', 'আম্মা', 'মা', 'parents'],
+    'Samia Rahman': ['সামিয়া', 'সামিয়া', 'samia'],
+    'Saria Rahman': ['সারিয়া', 'সারিয়া', 'শারিয়া', 'শারিয়া', 'শারিয়ান', 'সারিয়ান', 'saria', 'sharia', 'sarian', 'sharian'],
+    'Manjarul (Vatija)': ['মঞ্জারুল', 'মনজারুল', 'মঞ্জুরুল', 'ভাতিজা', 'manjarul', 'manjurul', 'monjarul', 'vatija'],
+    'Sarmin Khatun': ['শারমিন', 'সারমিন', 'সারমীন', 'শারমীন', 'sarmin', 'sharmin'],
+    'Mayaz Rahman': ['মায়াজ', 'মায়াজ', 'mayaz'],
+    'Majibur Rahman (Abba)': ['আব্বা', 'মজিবুর', 'abba', 'majibur'],
+    'Mansur Rahman': ['মনসুর', 'mansur'],
   };
 
   static String normalizeMemberName(String rawName) {
@@ -133,6 +136,27 @@ class VoiceSplitParser {
         }
       }
     }
+    // If Gemini split an item across 2+ members but kept the full total quantity (e.g. "১০টি ডিম") on every row,
+    // automatically divide the quantity equally across the members (e.g. "৫টি ডিম" each).
+    if (items.length >= 2 && isMemberSplit(items)) {
+      final firstItem = items.first.item.trim();
+      final allSameItem = firstItem.isNotEmpty &&
+          items.every((e) => e.item.trim().toLowerCase() == firstItem.toLowerCase());
+      if (allSameItem) {
+        final itemQty = VoiceQuantityParser.extract(firstItem);
+        final rawQty = rawText.isNotEmpty ? VoiceQuantityParser.extract(rawText) : itemQty;
+        if (itemQty.quantity != null &&
+            itemQty.quantity! > 0 &&
+            (rawQty.quantity == null || (itemQty.quantity! - rawQty.quantity!).abs() < 0.01)) {
+          final splitRes = splitItemQuantityLabel(firstItem, items.length, rawText: rawText);
+          for (final row in items) {
+            row.item = splitRes.item;
+            row.quantity = splitRes.quantity;
+            row.unit = splitRes.unit ?? row.unit;
+          }
+        }
+      }
+    }
     return items.length >= 2 ? items : [];
   }
 
@@ -187,6 +211,109 @@ class VoiceSplitParser {
       result.add(VoiceSplitItem(forWhom: matches[i].member, amount: finalAmt, item: itemDesc));
     }
     return result.length >= 2 ? result : [];
+  }
+
+  static List<String> detectMentionedMembers(String rawText) {
+    final lower = rawText.toLowerCase();
+    // Strip payer-only phrases so "শারমিনের পকেট থেকে" or "মানসুরের পকেট থেকে" isn't treated as a beneficiary
+    final cleaned = lower
+        .replaceAll(RegExp(r'(?:মানসুরের|মনসুরের|শারমিনের|সারমিনের|সারমীনের|শারমীনের)\s*(?:পকেট|টাকা|কাছ|একাউন্ট|অ্যাকাউন্ট)'), '')
+        .replaceAll(RegExp(r"(?:mansur|sarmin|sharmin)(?:'s)?\s*(?:pocket|money|account)"), '');
+
+    final found = <({int idx, String member})>[];
+    for (final entry in _memberAliases.entries) {
+      int bestIdx = -1;
+      for (final alias in entry.value) {
+        final idx = cleaned.indexOf(alias);
+        if (idx != -1 && (bestIdx == -1 || idx < bestIdx)) bestIdx = idx;
+      }
+      if (bestIdx != -1) found.add((idx: bestIdx, member: entry.key));
+    }
+    found.sort((a, b) => a.idx.compareTo(b.idx));
+    return found.map((e) => e.member).toList();
+  }
+
+  /// If user mentions 2+ family members on a single expense (e.g. "সামিয়া ও সারিয়ার জন্য ডাব ১৩০ টাকা"),
+  /// split the total amount equally across all mentioned members.
+  static List<VoiceSplitItem> detectEqualMemberSplit(
+    String rawText, {
+    required double totalAmount,
+    required String item,
+    String? category,
+    String? paidBy,
+  }) {
+    if (totalAmount <= 0) return [];
+    final members = detectMentionedMembers(rawText);
+    if (members.length < 2) return [];
+
+    final perPerson = double.parse((totalAmount / members.length).toStringAsFixed(2));
+    final splitLabel = splitItemQuantityLabel(
+      item.trim().isNotEmpty ? item.trim() : 'যৌথ খরচ',
+      members.length,
+      rawText: rawText,
+    );
+    final items = <VoiceSplitItem>[];
+    double running = 0.0;
+    for (int i = 0; i < members.length; i++) {
+      final amt = (i == members.length - 1)
+          ? double.parse((totalAmount - running).toStringAsFixed(2))
+          : perPerson;
+      running += amt;
+      items.add(VoiceSplitItem(
+        forWhom: members[i],
+        amount: amt,
+        item: splitLabel.item,
+        paidBy: paidBy,
+        category: category,
+        quantity: splitLabel.quantity,
+        unit: splitLabel.unit,
+      ));
+    }
+    return items;
+  }
+
+  /// Divides an item's total quantity by [count] (e.g. "১০টি ডিম" ÷ 2 ➔ "৫টি ডিম").
+  static ({String item, double? quantity, String? unit}) splitItemQuantityLabel(
+    String item,
+    int count, {
+    String? rawText,
+  }) {
+    if (count < 2) {
+      final q = VoiceQuantityParser.extract(item);
+      return (item: item, quantity: q.quantity, unit: q.unit);
+    }
+    var q = VoiceQuantityParser.extract(item);
+    if ((q.quantity == null || q.quantity! <= 0) && rawText != null && rawText.isNotEmpty) {
+      q = VoiceQuantityParser.extract(rawText);
+    }
+    if (q.quantity == null || q.quantity! <= 0) {
+      return (item: item, quantity: null, unit: null);
+    }
+
+    final totalQty = q.quantity!;
+    final perQty = double.parse((totalQty / count).toStringAsFixed(2));
+    final useBn = RegExp(r'[০-৯]').hasMatch(item);
+    String fmt(double v, {required bool bn}) {
+      final s = v % 1 == 0 ? v.toInt().toString() : v.toString();
+      if (!bn) return s;
+      const d = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      return s.split('').map((c) {
+        final code = c.codeUnitAt(0) - 48;
+        return (code >= 0 && code <= 9) ? d[code] : c;
+      }).join();
+    }
+
+    final totalEn = fmt(totalQty, bn: false);
+    final totalBn = fmt(totalQty, bn: true);
+    final perStr = fmt(perQty, bn: useBn);
+
+    String updated = item;
+    if (updated.contains(totalBn)) {
+      updated = updated.replaceFirst(totalBn, perStr);
+    } else if (updated.contains(totalEn)) {
+      updated = updated.replaceFirst(totalEn, perStr);
+    }
+    return (item: updated, quantity: perQty, unit: q.unit);
   }
 
   static String _normalizeBnDigits(String input) {

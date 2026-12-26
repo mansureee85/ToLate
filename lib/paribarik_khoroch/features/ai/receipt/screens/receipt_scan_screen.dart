@@ -39,6 +39,8 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
       merchant: parsed.merchant,
       date: parsed.date,
       totalAmount: parsed.totalAmount,
+      discount: parsed.discount,
+      subtotal: parsed.subtotal,
       paidBy: parsed.paidBy,
       category: parsed.category,
       itemSummary: parsed.itemSummary,

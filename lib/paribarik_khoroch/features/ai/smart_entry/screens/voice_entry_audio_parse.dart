@@ -69,7 +69,9 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
     });
 
     final finance = context.read<FinanceProvider>();
-    final allPayMethods = finance.getActivePaymentOptions(includeCards: true);
+    final accounts = finance.accounts.map((a) => a.name).toList();
+    final cards = finance.creditCards.map((c) => c.name).toList();
+    final allPayMethods = [...accounts, ...cards];
     final memberNames = finance.familyMembers.map((m) => m.name).toList();
 
     VoiceParsedResult? result;
@@ -190,8 +192,7 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
             parsedAmount: result.amount,
           );
           _isStandaloneEventCreation = standaloneEv != null;
-          _eventController.text = standaloneEv ??
-              (EventExpenseCalculator.detectEventFromVoice(result.rawSpokenText) ?? '');
+          _eventController.text = standaloneEv ?? (EventExpenseCalculator.detectEventFromVoice(result.rawSpokenText) ?? '');
           _noteController.text = _parsedCategory == 'Credit Card Reward'
               ? 'Reward Points Redeem'
               : ((_transactionType == TransactionType.loanTaken ||
@@ -200,6 +201,7 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
                       _transactionType == TransactionType.loanRepayment)
                   ? VoiceLoanReasonExtractor.extract(result.rawSpokenText)
                   : result.item);
+          _applyLearnedMemoryIfMatched(result.rawSpokenText, result.item);
           final isLoan = _transactionType == TransactionType.loanTaken ||
             _transactionType == TransactionType.loanGiven ||
             _transactionType == TransactionType.loanReceived ||
@@ -229,11 +231,20 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
         final catLower = result.category.toLowerCase();
         _isTransfer = !isLoan &&
             (transfer != null || catLower.contains('withdrawal') || catLower.contains('transfer'));
+        final localSplits = detectedSplits.length >= 2
+            ? detectedSplits
+            : VoiceSplitParser.tryParseLocal(result.rawSpokenText);
         final rawSplits = (isLoan || _isTransfer)
             ? <VoiceSplitItem>[]
-            : (detectedSplits.length >= 2
-                ? detectedSplits
-                : VoiceSplitParser.tryParseLocal(result.rawSpokenText));
+            : (localSplits.length >= 2
+                ? localSplits
+                : VoiceSplitParser.detectEqualMemberSplit(
+                    result.rawSpokenText,
+                    totalAmount: result.amount,
+                    item: result.item,
+                    category: result.category,
+                    paidBy: _parsedPaidBy,
+                  ));
         _schoolFeeDraft = (isLoan || _isTransfer)
             ? null
             : VoiceSchoolFeeParser.tryParse(
@@ -241,7 +252,6 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
                 result.amount,
                 _selectedDate,
                 splits: rawSplits,
-                defaultStudentName: _parsedForWhom,
               );
         _officeMealDraft = (isLoan || _isTransfer || _schoolFeeDraft != null)
             ? null
@@ -388,6 +398,9 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
           _statusMessage = 'অডিও স্পষ্ট বোঝা যায়নি। অনুগ্রহ করে আবার বলুন বা নিচে লিখে চেক করুন।';
         }
       });
+      try {
+        if (await audioFile.exists()) await audioFile.delete();
+      } catch (_) {}
     }
   }
 

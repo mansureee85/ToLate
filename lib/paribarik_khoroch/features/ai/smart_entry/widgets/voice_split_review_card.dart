@@ -6,6 +6,7 @@ class VoiceSplitReviewCard extends StatelessWidget {
   final List<VoiceSplitItem> splits;
   final List<String> memberOptions;
   final List<String> payOptions;
+  final List<String> categoryOptions;
   final String category;
   final String paidBy;
   final ValueChanged<String> onCategoryChanged;
@@ -17,6 +18,7 @@ class VoiceSplitReviewCard extends StatelessWidget {
     required this.splits,
     required this.memberOptions,
     required this.payOptions,
+    required this.categoryOptions,
     required this.category,
     required this.paidBy,
     required this.onCategoryChanged,
@@ -37,9 +39,45 @@ class VoiceSplitReviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'সদস্যদের মাঝে ভাগ (${splits.length} জন • মোট ৳${total.toStringAsFixed(0)})',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${splits.length} জন সদস্য',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.primary),
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    final used = splits.map((s) => s.forWhom).toSet();
+                    final nextMember = memberOptions.firstWhere(
+                      (m) => m != 'Office' && m != 'Family' && !used.contains(m),
+                      orElse: () => memberOptions.first,
+                    );
+                    splits.add(VoiceSplitItem(
+                      forWhom: nextMember,
+                      amount: 0,
+                      item: splits.isNotEmpty ? splits.first.item : '',
+                      paidBy: safePaidBy,
+                      category: category,
+                    ));
+                    onChanged();
+                  },
+                  icon: const Icon(Icons.person_add_alt_1, size: 17),
+                  label: const Text('সদস্য যোগ করুন', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.14),
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             ...splits.asMap().entries.map((entry) {
@@ -61,7 +99,6 @@ class VoiceSplitReviewCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          flex: 5,
                           child: DropdownButtonFormField<String>(
                             value: item.forWhom,
                             isExpanded: true,
@@ -72,30 +109,13 @@ class VoiceSplitReviewCard extends StatelessWidget {
                             ),
                             items: options
                                 .map((m) => DropdownMenuItem(
-                                    value: m, child: Text(m, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))))
+                                    value: m, child: Text(m, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500))))
                                 .toList(),
                             onChanged: (val) {
                               if (val != null) {
                                 item.forWhom = val;
                                 onChanged();
                               }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          flex: 4,
-                          child: TextFormField(
-                            initialValue: item.amount.toStringAsFixed(0),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: const InputDecoration(
-                              prefixText: '৳',
-                              isDense: true,
-                              border: OutlineInputBorder(),
-                            ),
-                            onChanged: (val) {
-                              item.amount = double.tryParse(val.trim()) ?? 0;
-                              onChanged();
                             },
                           ),
                         ),
@@ -112,39 +132,98 @@ class VoiceSplitReviewCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      value: rowPay,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'কোন অ্যাকাউন্ট থেকে (Paid By)',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                      items: rowPayOpts
-                          .map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))))
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          item.paidBy = val;
-                          onChanged();
-                        }
-                      },
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextFormField(
+                            initialValue: item.amount % 1 == 0 ? item.amount.toStringAsFixed(0) : item.amount.toString(),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: const InputDecoration(
+                              labelText: 'টাকা',
+                              prefixText: '৳',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (val) {
+                              item.amount = double.tryParse(val.trim()) ?? 0;
+                              onChanged();
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 5,
+                          child: DropdownButtonFormField<String>(
+                            value: rowPay,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'পেমেন্ট মাধ্যম',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            items: rowPayOpts
+                                .map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))))
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                item.paidBy = val;
+                                onChanged();
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               );
             }),
-            const Divider(),
-            const SizedBox(height: 6),
-            TextFormField(
-              initialValue: category,
-              decoration: const InputDecoration(
-                labelText: 'Category / ক্যাটাগরি',
-                isDense: true,
-                border: OutlineInputBorder(),
+            // Bottom Total Summary Box right after the split rows
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
               ),
-              onChanged: onCategoryChanged,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'সর্বমোট (${splits.length} জন)',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary),
+                  ),
+                  Text(
+                    '৳${total % 1 == 0 ? total.toStringAsFixed(0) : total.toStringAsFixed(2)}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppColors.primary),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
+            Builder(builder: (_) {
+              final cats = <String>{
+                ...categoryOptions,
+                if (category.trim().isNotEmpty) category.trim(),
+              }.toList();
+              final safeCat = cats.contains(category) ? category : cats.first;
+              return DropdownButtonFormField<String>(
+                value: safeCat,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Category / ক্যাটাগরি',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                items: cats
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) onCategoryChanged(val);
+                },
+              );
+            }),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: safePaidBy,

@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'item_custom_icons.dart';
 
 class ItemVisual {
   final String emoji;
   final Color bgColor;
-  const ItemVisual(this.emoji, this.bgColor);
+  final CustomItemIconType? customIcon;
+  const ItemVisual(this.emoji, this.bgColor, {this.customIcon});
 }
 
 class _EmojiRule {
   final List<String> keywords;
   final String emoji;
   final Color bg;
-  const _EmojiRule(this.keywords, this.emoji, this.bg);
+  final CustomItemIconType? customIcon;
+  const _EmojiRule(this.keywords, this.emoji, this.bg, {this.customIcon});
 }
 
 class ItemVisualHelper {
@@ -22,8 +25,23 @@ class ItemVisualHelper {
       .replaceAll('ঢ়', 'ঢ়');
 
   static const List<_EmojiRule> _rules = [
-    // Farming & Fertilizer (checked BEFORE crops/vegetables so গোবর/সার for টমেটো never shows 🍅!)
-    _EmojiRule(['গোবর', 'বিষ্ঠা', 'সার', 'কম্পোস্ট', 'কীটনাশক', 'বীজ', 'চারা', 'মজুরি', 'লেবার', 'fertilizer', 'manure', 'compost', 'seed', 'labor'], '🌱', Color(0xFFE8F5E9)),
+    // Custom high-priority items (checked first!)
+    _EmojiRule(
+      ['চাউলের আটা', 'চালের আটা', 'চাউলের গুড়া', 'চালের গুড়া', 'চাউলের গুঁড়া', 'চালের গুঁড়া', 'rice flour'],
+      '🍚',
+      Color(0xFFFFF3E0),
+      customIcon: CustomItemIconType.riceFlour,
+    ),
+    _EmojiRule(
+      ['ডাব', 'কচি ডাব', 'green coconut', 'tender coconut'],
+      '🥥',
+      Color(0xFFE8F5E9),
+      customIcon: CustomItemIconType.greenCoconut,
+    ),
+    _EmojiRule(['নারিকেল', 'নারকেল', 'coconut'], '🥥', Color(0xFFEFEBE9)),
+
+    // Farming & Fertilizer (avoid bare 'সার' matching 'সারিয়া' or 'সারমিন'!)
+    _EmojiRule(['গোবর', 'বিষ্ঠা', ' সার ', 'সারের', 'ইউরিয়া', 'পটাশ', 'টিএসপি', 'ডিএপি', 'কম্পোস্ট', 'কীটনাশক', 'বীজ', 'চারা', 'মজুরি', 'লেবার', 'fertilizer', 'manure', 'compost', 'seed', 'labor'], '🌱', Color(0xFFE8F5E9)),
 
     // Personal Care, Grooming & Tissue
     _EmojiRule(['টিস্যু', 'ন্যাপকিন', 'tissue', 'napkin'], '🧻', Color(0xFFE0F7FA)),
@@ -66,11 +84,11 @@ class ItemVisualHelper {
     _EmojiRule(['সাবান', 'শ্যাম্পু', 'ডিটারজেন্ট', 'হুইল', 'সার্ফ', 'লন্ড্রি', 'soap', 'shampoo'], '🧼', Color(0xFFE0F7FA)),
     _EmojiRule(['টুথপেস্ট', 'ব্রাশ', 'পেস্ট', 'toothpaste'], '🪥', Color(0xFFE3F2FD)),
 
-    // Transport (exact vehicle matching!)
+    // Transport (exact vehicle matching: rickshaw BEFORE bus, and 'বাস' never matches 'বাসা'!)
     _EmojiRule(['ট্রেন', 'রেল', 'train', 'rail'], '🚆', Color(0xFFE8EAF6)),
-    _EmojiRule(['বাস', 'bus'], '🚌', Color(0xFFE8EAF6)),
+    _EmojiRule(['রিকশা', 'রিক্সা', 'rickshaw'], '🛺', Color(0xFFE8F5E9), customIcon: CustomItemIconType.rickshaw),
     _EmojiRule(['অটো', 'ইজিবাইক', 'মিশুক', 'auto'], '🛺', Color(0xFFE0F2F1)),
-    _EmojiRule(['রিকশা', 'rickshaw'], '🚲', Color(0xFFE8F5E9)),
+    _EmojiRule([' বাস ', 'বাসে', 'বাসের', 'বাস ভাড়া', 'বাসভাড়া', 'bus'], '🚌', Color(0xFFE8EAF6)),
     _EmojiRule(['সিএনজি', 'ট্যাক্সি', 'উবার', 'পাঠাও', 'cng', 'taxi', 'uber'], '🚕', Color(0xFFFFF8E1)),
     _EmojiRule(['নৌকা', 'বোট', 'লঞ্চ', 'ট্রলার', 'boat', 'launch'], '⛵', Color(0xFFE3F2FD)),
     _EmojiRule(['বিমান', 'ফ্লাইট', 'air', 'flight'], '✈️', Color(0xFFE3F2FD)),
@@ -108,9 +126,12 @@ class ItemVisualHelper {
     // First scan item name for exact multi-item emojis (up to 3!)
     for (final rule in _rules) {
       if (found.length >= 3) break;
-      if (rule.keywords.any(itemText.contains) && !seenEmoji.contains(rule.emoji)) {
-        seenEmoji.add(rule.emoji);
-        found.add(ItemVisual(rule.emoji, rule.bg));
+      final key = rule.customIcon?.name ?? rule.emoji;
+      if (rule.keywords.any(itemText.contains) && !seenEmoji.contains(key)) {
+        seenEmoji.add(key);
+        found.add(ItemVisual(rule.emoji, rule.bg, customIcon: rule.customIcon));
+        // If rice flour matched, don't also add plain rice/flour icons
+        if (rule.customIcon == CustomItemIconType.riceFlour) return found;
       }
     }
     if (found.isNotEmpty) return found;
@@ -118,7 +139,7 @@ class ItemVisualHelper {
     // Fallback: scan category + note
     for (final rule in _rules) {
       if (rule.keywords.any(fullText.contains)) {
-        return [ItemVisual(rule.emoji, rule.bg)];
+        return [ItemVisual(rule.emoji, rule.bg, customIcon: rule.customIcon)];
       }
     }
 
@@ -140,6 +161,13 @@ class ItemVisualHelper {
   }) =>
       visualsOf(item: item, category: category, note: note, isCredit: isCredit).first;
 
+  static Widget _renderVisual(ItemVisual v, double size) {
+    if (v.customIcon != null) {
+      return CustomItemIcon(type: v.customIcon!, size: size);
+    }
+    return Text(v.emoji, style: TextStyle(fontSize: size));
+  }
+
   static Widget buildAvatar({
     String? item,
     String? category,
@@ -149,10 +177,13 @@ class ItemVisualHelper {
   }) {
     final list = visualsOf(item: item, category: category, note: note, isCredit: isCredit);
     if (list.length == 1) {
+      final v = list.first;
       return CircleAvatar(
         radius: size / 2,
-        backgroundColor: list.first.bgColor,
-        child: Text(list.first.emoji, style: TextStyle(fontSize: size * 0.48)),
+        backgroundColor: v.bgColor,
+        child: v.customIcon != null
+            ? CustomItemIcon(type: v.customIcon!, size: size * 0.78)
+            : Text(v.emoji, style: TextStyle(fontSize: size * 0.48)),
       );
     }
     if (list.length == 2) {
@@ -163,13 +194,13 @@ class ItemVisualHelper {
         decoration: BoxDecoration(
           color: list.first.bgColor,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.black.withOpacity(0.06)),
+          border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(list[0].emoji, style: TextStyle(fontSize: size * 0.38)),
-            Text(list[1].emoji, style: TextStyle(fontSize: size * 0.38)),
+            _renderVisual(list[0], size * 0.40),
+            _renderVisual(list[1], size * 0.40),
           ],
         ),
       );
@@ -181,7 +212,7 @@ class ItemVisualHelper {
       decoration: BoxDecoration(
         color: list.first.bgColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black.withOpacity(0.06)),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -189,11 +220,11 @@ class ItemVisualHelper {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(list[0].emoji, style: TextStyle(fontSize: size * 0.33, height: 1.05)),
-              Text(list[1].emoji, style: TextStyle(fontSize: size * 0.33, height: 1.05)),
+              _renderVisual(list[0], size * 0.34),
+              _renderVisual(list[1], size * 0.34),
             ],
           ),
-          Text(list[2].emoji, style: TextStyle(fontSize: size * 0.33, height: 1.05)),
+          _renderVisual(list[2], size * 0.34),
         ],
       ),
     );
