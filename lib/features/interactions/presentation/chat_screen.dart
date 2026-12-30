@@ -235,23 +235,31 @@ class _ChatScreenState extends State<ChatScreen> {
         (user.roles.contains(UserRole.owner) ||
             user.roles.contains(UserRole.landlord) ||
             user.roles.contains(UserRole.agent));
-    final List<String> quickPrompts = isHouseWantedPost
-        ? (viewerIsOwnerOrAgent
-            ? const [
-                'আসসালামু আলাইকুম, আমার একটি বাসা/ফ্ল্যাট খালি আছে।',
-                'আপনি কোন মাস থেকে উঠতে চাচ্ছেন?',
-                'আমার বাসার ছবি ও বিস্তারিত পাঠাচ্ছি।',
-              ]
+    final bool isDirectChatWithoutListing =
+        linkedListing == null && !isHouseWantedPost;
+    final List<String> quickPrompts = isDirectChatWithoutListing
+        ? const [
+            'আসসালামু আলাইকুম, কেমন আছেন?',
+            'আপনার সাথে একটু কথা ছিল।',
+            'এলাকার বাসা বা পরিবেশ সম্পর্কে জানতে চাচ্ছিলাম।',
+          ]
+        : isHouseWantedPost
+            ? (viewerIsOwnerOrAgent
+                ? const [
+                    'আসসালামু আলাইকুম, আমার একটি বাসা/ফ্ল্যাট খালি আছে।',
+                    'আপনি কোন মাস থেকে উঠতে চাচ্ছেন?',
+                    'আমার বাসার ছবি ও বিস্তারিত পাঠাচ্ছি।',
+                  ]
+                : const [
+                    'আসসালামু আলাইকুম, আপনি কি রুমমেট বা সাবলেট খুঁজছেন?',
+                    'আমাদের এলাকায় একটি ভালো বাসার খোঁজ আছে।',
+                    'আপনার বাজেট ও পছন্দ একটু জানাবেন?',
+                  ])
             : const [
-                'আসসালামু আলাইকুম, আপনি কি রুমমেট বা সাবলেট খুঁজছেন?',
-                'আমাদের এলাকায় একটি ভালো বাসার খোঁজ আছে।',
-                'আপনার বাজেট ও পছন্দ একটু জানাবেন?',
-              ])
-        : const [
-            'আসসালামু আলাইকুম, বাসাটি কি এখনো খালি আছে?',
-            'ভাড়া ও সার্ভিস চার্জ কত?',
-            'কখন বাসাটি দেখতে আসতে পারি?',
-          ];
+                'আসসালামু আলাইকুম, বাসাটি কি এখনো খালি আছে?',
+                'ভাড়া ও সার্ভিস চার্জ কত?',
+                'কখন বাসাটি দেখতে আসতে পারি?',
+              ];
 
     return Scaffold(
       backgroundColor: context.isDark ? AppColors.darkBackground : const Color(0xFFEFF3F2),

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../app/app_router.dart';
+import '../../app/route_names.dart';
 import 'firebase_service.dart';
 
 /// Represents a local or FCM push notification item for ToLate Bangladesh.
@@ -96,7 +98,17 @@ class PushNotificationService extends ChangeNotifier {
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const initSettings = InitializationSettings(android: androidInit);
-      await _localNotifs.initialize(settings: initSettings);
+      await _localNotifs.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (response) {
+          final route = response.payload?.trim();
+          if (route != null && route.startsWith('/')) {
+            AppRouter.router.push(route);
+          } else {
+            AppRouter.router.push(RouteNames.inbox);
+          }
+        },
+      );
       _localNotifsReady = true;
     } catch (_) {}
   }
@@ -104,6 +116,7 @@ class PushNotificationService extends ChangeNotifier {
   static Future<void> showDeviceNotification({
     required String title,
     required String body,
+    String? payload,
   }) async {
     if (kIsWeb) return;
     try {
@@ -121,6 +134,7 @@ class PushNotificationService extends ChangeNotifier {
         title: title,
         body: body,
         notificationDetails: details,
+        payload: payload,
       );
     } catch (_) {}
   }
@@ -200,6 +214,8 @@ class PushNotificationService extends ChangeNotifier {
               showDeviceNotification(
                 title: alert.titleBn,
                 body: alert.bodyBn,
+                payload: alert.targetRoute ??
+                    (alert.category == 'chat' ? RouteNames.inbox : RouteNames.notifications),
               );
             }
           } catch (_) {}

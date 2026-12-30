@@ -75,9 +75,10 @@ class NotificationsScreen extends StatelessWidget {
         .take(15)
         .toList();
 
-    if (newMemberEvents.isNotEmpty) {
+    if (newMemberEvents.isNotEmpty || (pushService?.unreadCount ?? 0) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        membersRepo.markJoinEventsRead();
+        if (newMemberEvents.isNotEmpty) membersRepo.markJoinEventsRead();
+        if ((pushService?.unreadCount ?? 0) > 0) pushService?.markAllRead();
       });
     }
 
@@ -284,19 +285,30 @@ class NotificationsScreen extends StatelessWidget {
             const SizedBox(height: 10),
             ...pushAlerts.map((alert) {
               final isEn = context.isEnglish;
+              final route = (alert.targetRoute != null && alert.targetRoute!.isNotEmpty)
+                  ? alert.targetRoute!
+                  : (alert.category == 'chat' ? RouteNames.inbox : null);
+              final IconData iconData = alert.category == 'chat'
+                  ? Icons.chat_bubble_outline_rounded
+                  : alert.category == 'like'
+                      ? Icons.thumb_up_alt_rounded
+                      : alert.category == 'comment'
+                          ? Icons.comment_outlined
+                          : Icons.notifications_active_outlined;
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.primaryLight,
-                    child: Icon(Icons.notifications_active_outlined, color: AppColors.primary, size: 18),
+                  leading: CircleAvatar(
+                    backgroundColor: context.primaryTint,
+                    child: Icon(iconData, color: Theme.of(context).colorScheme.primary, size: 18),
                   ),
                   title: Text(
                     isEn ? alert.titleEn : alert.titleBn,
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                   ),
                   subtitle: Text(isEn ? alert.bodyEn : alert.bodyBn, style: AppTextStyles.bodySmall),
-                  onTap: alert.targetRoute != null ? () => context.push(alert.targetRoute!) : null,
+                  trailing: route != null ? const Icon(Icons.chevron_right_rounded, size: 18) : null,
+                  onTap: route != null ? () => context.push(route) : null,
                 ),
               );
             }),
