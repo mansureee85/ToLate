@@ -110,6 +110,13 @@ class _ChatScreenState extends State<ChatScreen> {
     return '$h:$m $ampm';
   }
 
+  String _formatDateAndClock(DateTime dt) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final now = DateTime.now();
+    final yearPart = dt.year != now.year ? ' ${dt.year % 100}' : '';
+    return '${dt.day} ${months[dt.month - 1]}$yearPart • ${_formatClock(dt)}';
+  }
+
   String _formatDateHeader(DateTime dt) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -570,7 +577,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                         mainAxisAlignment: MainAxisAlignment.end,
                                         children: [
                                           Text(
-                                            _formatClock(msg.sentAt),
+                                            _formatDateAndClock(msg.sentAt),
                                             style: TextStyle(
                                               fontSize: 10,
                                               color: isMe ? Colors.white70 : AppColors.textMuted,
