@@ -52,26 +52,40 @@ class AuthRepository extends ChangeNotifier {
     await prefs.setBool('auth_phone_verified', user.isPhoneVerified);
     await prefs.setBool('auth_nid_verified', user.isNidVerified);
     await prefs.setStringList('auth_roles', user.roles.map((r) => r.name).toList());
-    if (user.displayName != null) {
+    if (user.displayName != null && user.displayName!.isNotEmpty) {
       await prefs.setString('auth_display_name', user.displayName!);
+    } else {
+      await prefs.remove('auth_display_name');
     }
-    if (user.email != null) {
+    if (user.email != null && user.email!.isNotEmpty) {
       await prefs.setString('auth_email', user.email!);
+    } else {
+      await prefs.remove('auth_email');
     }
-    if (user.phoneNumber != null) {
+    if (user.phoneNumber != null && user.phoneNumber!.isNotEmpty) {
       await prefs.setString('auth_phone', user.phoneNumber!);
+    } else {
+      await prefs.remove('auth_phone');
     }
-    if (user.nidLast4Digits != null) {
+    if (user.nidLast4Digits != null && user.nidLast4Digits!.isNotEmpty) {
       await prefs.setString('auth_nid_last4', user.nidLast4Digits!);
+    } else {
+      await prefs.remove('auth_nid_last4');
     }
-    if (user.profilePhotoUrl != null) {
+    if (user.profilePhotoUrl != null && user.profilePhotoUrl!.isNotEmpty) {
       await prefs.setString('auth_profile_photo', user.profilePhotoUrl!);
+    } else {
+      await prefs.remove('auth_profile_photo');
     }
-    if (user.coverPhotoUrl != null) {
+    if (user.coverPhotoUrl != null && user.coverPhotoUrl!.isNotEmpty) {
       await prefs.setString('auth_cover_photo', user.coverPhotoUrl!);
+    } else {
+      await prefs.remove('auth_cover_photo');
     }
-    if (user.bio != null) {
+    if (user.bio != null && user.bio!.isNotEmpty) {
       await prefs.setString('auth_bio', user.bio!);
+    } else {
+      await prefs.remove('auth_bio');
     }
   }
 
@@ -1191,12 +1205,18 @@ class AuthRepository extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_user_id');
     await prefs.remove('auth_admin_role');
+    await prefs.remove('auth_display_name');
     await prefs.remove('auth_email');
     await prefs.remove('auth_phone');
     await prefs.remove('auth_phone_verified');
     await prefs.remove('auth_nid_verified');
     await prefs.remove('auth_nid_last4');
     await prefs.remove('auth_provider');
+    await prefs.remove('auth_profile_photo');
+    await prefs.remove('auth_cover_photo');
+    await prefs.remove('auth_bio');
+    await prefs.remove('auth_roles');
+    await prefs.remove('tolate_mess_gender_pref');
 
     try {
       await GoogleAuthService.signOut();
