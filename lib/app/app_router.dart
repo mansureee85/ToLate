@@ -34,7 +34,7 @@ import '../features/profile/presentation/settings_privacy_screen.dart';
 import '../features/profile/presentation/verify_phone_screen.dart';
 import '../paribarik_khoroch/paribarik_khoroch_embedded_host.dart';
 import '../features/services/presentation/kindergarten_hub_screen.dart';
-import '../features/services/presentation/mess_meal_manager_screen.dart';
+import '../features/services/presentation/student_mess_finance_hub_screen.dart';
 import '../features/services/presentation/shifting_services_screen.dart';
 import '../paribarik_khoroch/features/smart_location/presentation/screens/smart_location_screen.dart';
 import '../features/services/presentation/wifi_isp_hub_screen.dart';
@@ -119,7 +119,7 @@ class AppRouter {
           ),
           GoRoute(
             path: RouteNames.messMealManager,
-            builder: (context, state) => const MessMealManagerScreen(),
+            builder: (context, state) => const StudentMessFinanceHubScreen(),
           ),
           GoRoute(
             path: RouteNames.saved,

@@ -14,7 +14,9 @@ import '../../../data/repositories/mess_meal_repository.dart';
 
 /// Complete Daily Mess / Hostel Meal Management Screen for Students & Boarders.
 class MessMealManagerScreen extends StatelessWidget {
-  const MessMealManagerScreen({super.key});
+  final bool embedded;
+
+  const MessMealManagerScreen({super.key, this.embedded = false});
 
   void _openAddBoarderDialog(BuildContext context) {
     final nameCtrl = TextEditingController();
@@ -265,41 +267,17 @@ class MessMealManagerScreen extends StatelessWidget {
     final isEn = context.isEnglish;
     final repo = context.watch<MessMealRepository>();
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(context.tr('মেস মিল ম্যানেজার', 'Mess Meal Manager')),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.restart_alt_rounded),
-              tooltip: context.tr('নতুন মাস শুরু / রিসেট', 'Start New Month'),
-              onPressed: () => _confirmResetMonth(context, repo),
-            ),
-            IconButton(
-              icon: const Icon(Icons.share_outlined),
-              tooltip: context.tr('হিসাব শেয়ার করুন', 'Share Monthly Sheet'),
-              onPressed: () {
-                final text = repo.generateWhatsAppReport(isEnglish: isEn);
-                Clipboard.setData(ClipboardData(text: text));
-                launchUrl(
-                  Uri.https('wa.me', '/', {'text': text}),
-                  mode: LaunchMode.externalApplication,
-                );
-              },
-            ),
-          ],
-          bottom: TabBar(
-            labelColor: AppColors.primary,
-            indicatorColor: AppColors.primary,
-            tabs: [
-              Tab(text: context.tr('সারাংশ ও মিল', 'Summary & Meals')),
-              Tab(text: context.tr('বাজার (${repo.bazars.length})', 'Bazar (${repo.bazars.length})')),
-              Tab(text: context.tr('বর্ডার (${repo.boarders.length})', 'Boarders (${repo.boarders.length})')),
-            ],
-          ),
-        ),
-        body: TabBarView(
+    final subTabBar = TabBar(
+      labelColor: AppColors.primary,
+      indicatorColor: AppColors.primary,
+      tabs: [
+        Tab(text: context.tr('সারাংশ ও মিল', 'Summary & Meals')),
+        Tab(text: context.tr('বাজার (${repo.bazars.length})', 'Bazar (${repo.bazars.length})')),
+        Tab(text: context.tr('বর্ডার (${repo.boarders.length})', 'Boarders (${repo.boarders.length})')),
+      ],
+    );
+
+    final bodyView = TabBarView(
           children: [
             // TAB 1: Auto Meal Rate Summary + 1-Tap Daily Meal Entry
             ListView(
@@ -578,7 +556,71 @@ class MessMealManagerScreen extends StatelessWidget {
               ],
             ),
           ],
+        );
+
+    if (embedded) {
+      return DefaultTabController(
+        length: 3,
+        child: Column(
+          children: [
+            Container(
+              color: context.cardBg,
+              child: Row(
+                children: [
+                  Expanded(child: subTabBar),
+                  IconButton(
+                    icon: const Icon(Icons.restart_alt_rounded, size: 20),
+                    tooltip: context.tr('নতুন মাস শুরু / রিসেট', 'Start New Month'),
+                    onPressed: () => _confirmResetMonth(context, repo),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.share_outlined, size: 20),
+                    tooltip: context.tr('মেস হিসাব শেয়ার', 'Share Mess Sheet'),
+                    onPressed: () {
+                      final text = repo.generateWhatsAppReport(isEnglish: isEn);
+                      Clipboard.setData(ClipboardData(text: text));
+                      launchUrl(
+                        Uri.https('wa.me', '/', {'text': text}),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: bodyView),
+          ],
         ),
+      );
+    }
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(context.tr('মেস মিল ম্যানেজার', 'Mess Meal Manager')),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.restart_alt_rounded),
+              tooltip: context.tr('নতুন মাস শুরু / রিসেট', 'Start New Month'),
+              onPressed: () => _confirmResetMonth(context, repo),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share_outlined),
+              tooltip: context.tr('হিসাব শেয়ার করুন', 'Share Monthly Sheet'),
+              onPressed: () {
+                final text = repo.generateWhatsAppReport(isEnglish: isEn);
+                Clipboard.setData(ClipboardData(text: text));
+                launchUrl(
+                  Uri.https('wa.me', '/', {'text': text}),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+            ),
+          ],
+          bottom: subTabBar,
+        ),
+        body: bodyView,
       ),
     );
   }

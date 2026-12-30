@@ -15,6 +15,7 @@ import '../data/repositories/interaction_repository.dart';
 import '../data/repositories/location_reminder_repository.dart';
 import '../data/repositories/location_repository.dart';
 import '../data/repositories/mess_meal_repository.dart';
+import '../data/repositories/student_expense_repository.dart';
 import '../data/repositories/property_repository.dart';
 import '../data/repositories/referral_repository.dart';
 import '../data/repositories/rent_ledger_repository.dart';
@@ -48,6 +49,7 @@ class ToLateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CommunityHubRepository()),
         ChangeNotifierProvider(create: (_) => CommunityMembersRepository()),
         ChangeNotifierProvider(create: (_) => MessMealRepository()),
+        ChangeNotifierProvider(create: (_) => StudentExpenseRepository()),
         ChangeNotifierProvider(create: (_) => FamilyFinanceRepository()),
         ChangeNotifierProvider(create: (_) => InteractionRepository()),
         ChangeNotifierProxyProvider<PropertyRepository, AdminRepository>(

@@ -75,6 +75,24 @@ class VoiceBuildingSetupExtraction {
   });
 }
 
+/// A single parsed item from a student's voice expense/income/meal dictation.
+class VoiceStudentExpenseItem {
+  /// 'expense', 'income', 'mess_meal', or 'mess_bazar'
+  final String entryType;
+  final String categoryBn;
+  final double amount; // For 'mess_meal', this holds the meal count (e.g. 2.0)
+  final String paymentMethod;
+  final String note;
+
+  const VoiceStudentExpenseItem({
+    required this.entryType,
+    required this.categoryBn,
+    required this.amount,
+    this.paymentMethod = 'নগদ (Cash)',
+    this.note = '',
+  });
+}
+
 /// Calls Google Gemini API using fast `gemini-3.5-transcribe` for audio-to-text
 /// and fast text-only `gemini-3.5-flash-lite` for structured search filter extraction.
 class GeminiVoiceService {
@@ -436,6 +454,163 @@ Return ONLY a valid JSON object with these exact keys (use null if not mentioned
       }
       return VoiceSearchExtraction(transcript: cleaned);
     }
+  }
+
+  /// Parses natural Bangla/English student voice speech into multiple structured
+  /// personal/study expenses, income (family allowance/tuition), or mess meal/bazar items.
+  Future<List<VoiceStudentExpenseItem>> parseStudentExpensesFromText({
+    required String spokenText,
+    required AiConfigService config,
+  }) async {
+    final clean = spokenText.trim();
+    if (clean.isEmpty) return const [];
+
+    if (!config.hasApiKey) {
+      return _fallbackParseStudentExpenses(clean);
+    }
+
+    final prompt = '''
+You are a smart financial assistant for Bangladeshi students living in a mess or hostel.
+Extract EVERY expense, income, mess meal, or mess bazar item mentioned in this text.
+A single sentence may contain MULTIPLE items — return ALL of them as a JSON array.
+
+Text: "$clean"
+
+Allowed entryType values:
+- "expense" (personal, education, coaching, school/college fee, books, photocopy, snacks, transport, mobile recharge, medicine, seat rent, etc.)
+- "income" (money received from parents/family, tuition salary, scholarship, etc.)
+- "mess_meal" (daily meal count e.g. "আজ ২টা মিল হয়েছে" -> amount = meal count like 2.0)
+- "mess_bazar" (mess bazar deposit or buying mess groceries e.g. "৫০০ টাকা বাজার জমা দিলাম")
+
+Allowed categoryBn values (pick the closest Bengali label):
+Expenses: "কোচিং / প্রাইভেট ফি", "স্কুল / কলেজ / ভার্সিটি ফি", "বই, খাতা, কলম", "ফটোকপি / প্রিন্ট", "পরীক্ষা / ফর্ম ফিলাপ / কোর্স", "সিট / রুম ভাড়া", "মেস মিল / বাজার জমা", "নাস্তা / চা-কফি / টিফিন", "রিকশা / বাস / অটো ভাড়া", "বাড়ি যাওয়ার টিকেট", "মোবাইল রিচার্জ / ইন্টারনেট", "লন্ড্রি / সেলুন", "ওষুধ ও ডাক্তার", "জামাকাপড় / প্রসাধনী", "অন্যান্য খরচ"
+Income: "বাসা থেকে পাওয়া টাকা", "টিউশনি / পার্ট-টাইম আয়", "বৃত্তি / উপবৃত্তি", "অন্যান্য আয়"
+Mess: "মেস মিল", "মেস বাজার"
+
+Allowed paymentMethod: "নগদ (Cash)", "বিকাশ", "নগদ (Nagad)", "রকেট", "ব্যাংক / কার্ড"
+
+Return ONLY valid JSON:
+{"items": [{"entryType": "expense", "categoryBn": "...", "amount": 0, "paymentMethod": "নগদ (Cash)", "note": "..."}]}
+''';
+
+    try {
+      final raw = await _callGemini(
+        model: config.selectedModel,
+        apiKey: config.apiKey,
+        parts: [
+          {'text': prompt},
+        ],
+        responseMimeType: 'application/json',
+      );
+      final cleanedJson = raw
+          .replaceAll(RegExp(r'^```json\s*', multiLine: true), '')
+          .replaceAll(RegExp(r'^```\s*', multiLine: true), '')
+          .replaceAll('```', '')
+          .trim();
+      final decoded = jsonDecode(cleanedJson);
+      final rawItems = decoded is Map<String, dynamic>
+          ? (decoded['items'] as List<dynamic>? ?? const [])
+          : (decoded is List<dynamic> ? decoded : const []);
+
+      final parsed = <VoiceStudentExpenseItem>[];
+      for (final item in rawItems) {
+        if (item is! Map) continue;
+        final amount = (item['amount'] as num?)?.toDouble() ??
+            double.tryParse((item['amount'] ?? '').toString()) ??
+            0;
+        if (amount <= 0) continue;
+        parsed.add(
+          VoiceStudentExpenseItem(
+            entryType: (item['entryType'] ?? 'expense').toString(),
+            categoryBn: (item['categoryBn'] ?? 'অন্যান্য খরচ').toString(),
+            amount: amount,
+            paymentMethod: (item['paymentMethod'] ?? 'নগদ (Cash)').toString(),
+            note: (item['note'] ?? '').toString(),
+          ),
+        );
+      }
+      if (parsed.isNotEmpty) return parsed;
+    } catch (e) {
+      debugPrint('[GeminiVoiceService] Student expense parse fallback: $e');
+    }
+    return _fallbackParseStudentExpenses(clean);
+  }
+
+  List<VoiceStudentExpenseItem> _fallbackParseStudentExpenses(String text) {
+    final normalized = _bnDigitsToEn(text);
+    final match = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(normalized);
+    if (match == null) return const [];
+    final amount = double.tryParse(match.group(1) ?? '') ?? 0;
+    if (amount <= 0) return const [];
+
+    final lower = text.toLowerCase();
+    final isIncome = lower.contains('পাঠিয়েছে') ||
+        lower.contains('পেয়েছি') ||
+        lower.contains('টিউশনি') ||
+        lower.contains('আব্বু') ||
+        lower.contains('আম্মু') ||
+        lower.contains('বৃত্তি');
+    final isMeal = lower.contains('মিল') && amount <= 10;
+
+    String payment = 'নগদ (Cash)';
+    if (lower.contains('বিকাশ') || lower.contains('bkash')) {
+      payment = 'বিকাশ';
+    } else if (lower.contains('রকেট') || lower.contains('rocket')) {
+      payment = 'রকেট';
+    } else if (lower.contains('নগদ') && (lower.contains('nagad') || lower.contains('অ্যাপ'))) {
+      payment = 'নগদ (Nagad)';
+    }
+
+    if (isMeal) {
+      return [
+        VoiceStudentExpenseItem(
+          entryType: 'mess_meal',
+          categoryBn: 'মেস মিল',
+          amount: amount,
+          note: text,
+        ),
+      ];
+    }
+
+    String cat = isIncome ? 'বাসা থেকে পাওয়া টাকা' : 'অন্যান্য খরচ';
+    if (!isIncome) {
+      if (lower.contains('কোচিং') || lower.contains('প্রাইভেট')) {
+        cat = 'কোচিং / প্রাইভেট ফি';
+      } else if (lower.contains('স্কুল') || lower.contains('কলেজ') || lower.contains('ভার্সিটি')) {
+        cat = 'স্কুল / কলেজ / ভার্সিটি ফি';
+      } else if (lower.contains('বই') || lower.contains('খাতা') || lower.contains('কলম')) {
+        cat = 'বই, খাতা, কলম';
+      } else if (lower.contains('ফটোকপি') || lower.contains('প্রিন্ট')) {
+        cat = 'ফটোকপি / প্রিন্ট';
+      } else if (lower.contains('নাস্তা') || lower.contains('চা') || lower.contains('টিফিন')) {
+        cat = 'নাস্তা / চা-কফি / টিফিন';
+      } else if (lower.contains('রিকশা') || lower.contains('বাস') || lower.contains('অটো')) {
+        cat = 'রিকশা / বাস / অটো ভাড়া';
+      } else if (lower.contains('রিচার্জ') || lower.contains('ইন্টারনেট') || lower.contains('এমবি')) {
+        cat = 'মোবাইল রিচার্জ / ইন্টারনেট';
+      } else if (lower.contains('ওষুধ') || lower.contains('ডাক্তার')) {
+        cat = 'ওষুধ ও ডাক্তার';
+      }
+    }
+
+    return [
+      VoiceStudentExpenseItem(
+        entryType: isIncome ? 'income' : 'expense',
+        categoryBn: cat,
+        amount: amount,
+        paymentMethod: payment,
+        note: text,
+      ),
+    ];
+  }
+
+  String _bnDigitsToEn(String input) {
+    const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    var out = input;
+    for (var i = 0; i < bn.length; i++) {
+      out = out.replaceAll(bn[i], i.toString());
+    }
+    return out;
   }
 
   Future<String> _callGemini({
