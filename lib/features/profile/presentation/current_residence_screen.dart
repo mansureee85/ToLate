@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
+import '../../../core/constants/property_enums.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/ai_config_service.dart';
 import '../../../core/services/contact_picker_helper.dart';
@@ -47,21 +49,36 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
   final _serviceChargeCtrl = TextEditingController();
 
   String _buildingType = 'ফ্ল্যাট / অ্যাপার্টমেন্ট';
+  bool _isMessMode = false;
+  String _messGender = 'boys'; // 'boys' | 'girls'
   int? _totalBuildingFloors;
   int? _floorNumber;
-  int? _bedrooms;
+  int? _bedrooms; // In mess mode: seat count per room (1..6)
   int? _bathrooms;
   int? _balconies;
   final Set<String> _selectedAmenities = {};
 
+  static const List<String> _tenantBuildingTypes = [
+    'ফ্ল্যাট / অ্যাপার্টমেন্ট',
+    'স্বতন্ত্র বাসা',
+    'সাবলেট',
+  ];
+
+  static const List<String> _messBuildingTypes = [
+    'ছেলেদের মেস / ছাত্র হোস্টেল',
+    'মেয়েদের মেস / ছাত্রীনিবাস',
+  ];
+
   static const List<String> _buildingTypes = [
     'ফ্ল্যাট / অ্যাপার্টমেন্ট',
     'স্বতন্ত্র বাসা',
+    'ছেলেদের মেস / ছাত্র হোস্টেল',
+    'মেয়েদের মেস / ছাত্রীনিবাস',
     'ছাত্র/ছাত্রী মেস',
     'সাবলেট',
   ];
 
-  static const List<String> _amenityOptions = [
+  static const List<String> _tenantAmenityOptions = [
     'লিফট',
     'লাইন গ্যাস',
     'সিলিন্ডার গ্যাস',
@@ -71,6 +88,21 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
     'সিসিটিভি',
     'সার্বক্ষণিক পানি',
     'সিকিউরিটি গার্ড',
+  ];
+
+  static const List<String> _messAmenityOptions = [
+    'মিল সিস্টেম',
+    'বুয়া / রান্না',
+    'WiFi',
+    'অ্যাটাচ বাথ',
+    'বারান্দা',
+    'ফ্রিজ',
+    'ফিল্টার পানি',
+    'পড়ার টেবিল',
+    'জেনারেটর',
+    'সিসিটিভি',
+    'সিকিউরিটি গার্ড',
+    'সার্বক্ষণিক পানি',
   ];
 
   String? _selectedDivisionId;
@@ -102,11 +134,37 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
     }
   }
 
-  void _loadExisting() {
+  Future<void> _loadExisting() async {
     final user = context.read<AuthRepository>().currentUser;
     if (user == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final savedMessGender = prefs.getString('tolate_mess_gender_pref') ?? 'boys';
+    final hasMessRole = user.roles.contains(UserRole.messBoarder);
+
     final existing = context.read<TenantResidenceRepository>().getResidenceForTenant(user.id);
-    if (existing == null) return;
+    if (existing == null) {
+      if (hasMessRole) {
+        _isMessMode = true;
+        _messGender = savedMessGender;
+        _buildingType = _messGender == 'girls'
+            ? 'মেয়েদের মেস / ছাত্রীনিবাস'
+            : 'ছেলেদের মেস / ছাত্র হোস্টেল';
+      } else {
+        _isMessMode = false;
+        _buildingType = 'ফ্ল্যাট / অ্যাপার্টমেন্ট';
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final existingIsMess = existing.buildingType.contains('মেস') ||
+        existing.buildingType.contains('হোস্টেল') ||
+        existing.buildingType.contains('ছাত্রীনিবাস');
+    _isMessMode = hasMessRole || existingIsMess;
+    _messGender = existing.buildingType.contains('মেয়েদের') || existing.buildingType.contains('ছাত্রী')
+        ? 'girls'
+        : savedMessGender;
 
     final locRepo = context.read<LocationRepository>();
     _houseNameCtrl.text = existing.houseName;
@@ -117,11 +175,19 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
     _ownerNameCtrl.text = existing.ownerName;
     _ownerPhoneCtrl.text = existing.ownerPhone ?? '';
     _mapsLinkCtrl.text = existing.googleMapsUrl ?? '';
-    _buildingType = existing.buildingType;
+    if (_isMessMode) {
+      _buildingType = _messGender == 'girls'
+          ? 'মেয়েদের মেস / ছাত্রীনিবাস'
+          : 'ছেলেদের মেস / ছাত্র হোস্টেল';
+    } else {
+      _buildingType = _tenantBuildingTypes.contains(existing.buildingType)
+          ? existing.buildingType
+          : 'ফ্ল্যাট / অ্যাপার্টমেন্ট';
+    }
     _totalBuildingFloors = existing.totalBuildingFloors?.clamp(1, 25);
     final maxFloorIdx = (_totalBuildingFloors ?? 25) - 1;
     _floorNumber = existing.floorNumber?.clamp(0, maxFloorIdx);
-    _bedrooms = existing.bedrooms?.clamp(1, 8);
+    _bedrooms = existing.bedrooms?.clamp(1, _isMessMode ? 6 : 8);
     _bathrooms = existing.bathrooms?.clamp(1, 6);
     _balconies = existing.balconies?.clamp(0, 5);
     _rentCtrl.text = existing.monthlyRent != null ? existing.monthlyRent!.toStringAsFixed(0) : '';
@@ -279,16 +345,30 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
   Future<void> _autoFillFromVoice() async {
     final spoken = await VoiceInputSheet.dictateText(
       context,
-      title: context.trRead('বর্তমান বাসার তথ্য মুখে বলুন', 'Speak Current Residence Details'),
-      exampleHint: context.trRead(
-        'বাসার নাম, নম্বর, এলাকা, থানা, জেলা ও মালিকের নাম বলুন',
-        'Speak house name, number, area, thana, district & owner name',
-      ),
-      fieldHint: 'Bangladesh tenant current house address, house name, number, owner name',
-      samplePhrases: const [
-        'আমি রাজশাহীর রাজপাড়া থানার লক্ষ্মীপুর এলাকার স্বপ্ননীড় ভবনের ৪২ নম্বর বাসার ৩ তলায় থাকি, মালিকের নাম আব্দুল করিম',
-        'ঢাকার মিরপুর ১০ নম্বর, রোড ৪, বাড়ি নম্বর ১৫, ফ্ল্যাট ৩বি, মালিক রফিকুল ইসলাম',
-      ],
+      title: _isMessMode
+          ? context.trRead('বর্তমান মেস / হোস্টেলের তথ্য মুখে বলুন', 'Speak Current Mess / Hostel Details')
+          : context.trRead('বর্তমান বাসার তথ্য মুখে বলুন', 'Speak Current Residence Details'),
+      exampleHint: _isMessMode
+          ? context.trRead(
+              'মেসের নাম, তলা, কয় সিটের রুম, ভাড়া, এলাকা ও মালিকের নাম বলুন',
+              'Speak mess name, floor, seats per room, rent, area & owner name',
+            )
+          : context.trRead(
+              'বাসার নাম, নম্বর, এলাকা, থানা, জেলা ও মালিকের নাম বলুন',
+              'Speak house name, number, area, thana, district & owner name',
+            ),
+      fieldHint: _isMessMode
+          ? 'Bangladesh student mess or hostel address, floor, seat count, rent, owner name'
+          : 'Bangladesh tenant current house address, house name, number, owner name',
+      samplePhrases: _isMessMode
+          ? const [
+              'আমি রাজশাহীর রাজপাড়া থানার লক্ষ্মীপুর এলাকার স্বপ্ননীড় ছাত্রাবাসের ৩ তলায় ২ সিটের রুমে থাকি, সিট ভাড়া ২৫০০ টাকা',
+              'ঢাকার ফার্মগেট এলাকার গ্রীন ভিউ মেস, ৪ তলা, রুম ৪০২, ৩ সিটের রুম, ভাড়া ৩০০০ টাকা',
+            ]
+          : const [
+              'আমি রাজশাহীর রাজপাড়া থানার লক্ষ্মীপুর এলাকার স্বপ্ননীড় ভবনের ৪২ নম্বর বাসার ৩ তলায় থাকি, মালিকের নাম আব্দুল করিম',
+              'ঢাকার মিরপুর ১০ নম্বর, রোড ৪, বাড়ি নম্বর ১৫, ফ্ল্যাট ৩বি, মালিক রফিকুল ইসলাম',
+            ],
     );
     if (spoken == null || spoken.trim().isEmpty || !mounted) return;
 
@@ -390,7 +470,9 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
     final user = context.read<AuthRepository>().currentUser;
     if (user == null) return;
 
-    if (_houseNameCtrl.text.trim().isEmpty && _houseNumberCtrl.text.trim().isEmpty) {
+    if (!_isMessMode &&
+        _houseNameCtrl.text.trim().isEmpty &&
+        _houseNumberCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.trRead(
@@ -401,6 +483,11 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
         ),
       );
       return;
+    }
+
+    if (_isMessMode) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('tolate_mess_gender_pref', _messGender);
     }
 
     final locRepo = context.read<LocationRepository>();
@@ -520,7 +607,11 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
     return Scaffold(
       backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: Text(context.tr('আমার বর্তমান বাসা', 'My Current Residence')),
+        title: Text(
+          _isMessMode
+              ? context.tr('আমার বর্তমান মেস / হোস্টেল', 'My Current Mess / Hostel')
+              : context.tr('আমার বর্তমান বাসা', 'My Current Residence'),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -681,22 +772,30 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
             ),
             const SizedBox(height: 16),
 
-            // Card 1: House & Owner Identity
+            // Card 1: Mess / House & Owner Identity
             _FormCard(
-              title: context.tr('বাসা ও মালিকের তথ্য', 'House & Owner Details'),
+              title: _isMessMode
+                  ? context.tr('মেস ও মেস মালিকের তথ্য (ঐচ্ছিক)', 'Mess & Manager Details (Optional)')
+                  : context.tr('বাসা ও মালিকের তথ্য', 'House & Owner Details'),
               children: [
                 AppLabeledField(
-                  label: context.tr('বাসা / ভবনের নাম', 'House / Building Name'),
+                  label: _isMessMode
+                      ? context.tr('মেস / হোস্টেলের নাম (ঐচ্ছিক)', 'Mess / Hostel Name (Optional)')
+                      : context.tr('বাসা / ভবনের নাম', 'House / Building Name'),
                   child: TextField(
                     controller: _houseNameCtrl,
                     decoration: AppLabeledField.decoration(
-                      hint: context.tr('যেমন: স্বপ্ননীড় ভবন', 'e.g. Swapnoneer Villa'),
+                      hint: _isMessMode
+                          ? context.tr('যেমন: স্বপ্ননীড় ছাত্রাবাস / গ্রীন ভিউ মেস', 'e.g. Swapnoneer Hostel / Green Mess')
+                          : context.tr('যেমন: স্বপ্ননীড় ভবন', 'e.g. Swapnoneer Villa'),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 AppLabeledField(
-                  label: context.tr('বাসার নম্বর / হোল্ডিং নম্বর', 'House / Holding Number'),
+                  label: _isMessMode
+                      ? context.tr('মেসের বাসা নম্বর / হোল্ডিং নম্বর (ঐচ্ছিক)', 'Mess House / Holding No. (Optional)')
+                      : context.tr('বাসার নম্বর / হোল্ডিং নম্বর', 'House / Holding Number'),
                   child: TextField(
                     controller: _houseNumberCtrl,
                     decoration: AppLabeledField.decoration(hint: 'যেমন: ৪২/ক'),
@@ -704,7 +803,9 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
                 ),
                 const SizedBox(height: 12),
                 AppLabeledField(
-                  label: context.tr('বাসার মালিকের নাম', 'Landlord / Owner Name'),
+                  label: _isMessMode
+                      ? context.tr('মেস মালিক / ম্যানেজারের নাম (ঐচ্ছিক)', 'Mess Owner / Manager Name (Optional)')
+                      : context.tr('বাসার মালিকের নাম', 'Landlord / Owner Name'),
                   child: TextField(
                     controller: _ownerNameCtrl,
                     decoration: AppLabeledField.decoration(
@@ -714,7 +815,9 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
                 ),
                 const SizedBox(height: 12),
                 AppLabeledField(
-                  label: context.tr('মালিকের মোবাইল নম্বর (ঐচ্ছিক — দ্রুত ম্যাচের জন্য)', 'Owner Phone (Optional — faster match)'),
+                  label: _isMessMode
+                      ? context.tr('মেস মালিকের মোবাইল নম্বর (ঐচ্ছিক)', 'Mess Owner Mobile (Optional)')
+                      : context.tr('মালিকের মোবাইল নম্বর (ঐচ্ছিক — দ্রুত ম্যাচের জন্য)', 'Owner Phone (Optional — faster match)'),
                   child: TextField(
                     controller: _ownerPhoneCtrl,
                     keyboardType: TextInputType.phone,
@@ -732,26 +835,35 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
             ),
             const SizedBox(height: 14),
 
-            // Card 1.5: Floor, Rooms, Washrooms, Balconies, Rent & Amenities (mirrors Owner Specs)
+            // Card 1.5: Mess Room Details vs Family Flat Details
             _FormCard(
-              title: context.tr('ফ্ল্যাট ও বাসার বিস্তারিত (ঐচ্ছিক)', 'Flat & Unit Details (Optional)'),
+              title: _isMessMode
+                  ? context.tr('মেস ও রুমের বিস্তারিত', 'Mess & Room Details')
+                  : context.tr('ফ্ল্যাট ও বাসার বিস্তারিত (ঐচ্ছিক)', 'Flat & Unit Details (Optional)'),
               children: [
                 Text(
-                  context.tr('ভবনের ধরন', 'Building / Home Type'),
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  _isMessMode
+                      ? context.tr('মেস / হোস্টেলের ধরন', 'Mess / Hostel Type')
+                      : context.tr('ভবনের ধরন', 'Building / Home Type'),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.textPrimary),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
-                  children: _buildingTypes.map((type) {
+                  children: (_isMessMode ? _messBuildingTypes : _tenantBuildingTypes).map((type) {
                     final selected = _buildingType == type;
                     return ChoiceChip(
                       visualDensity: VisualDensity.compact,
                       selected: selected,
                       selectedColor: AppColors.primaryLight,
                       label: Text(type, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      onSelected: (_) => setState(() => _buildingType = type),
+                      onSelected: (_) => setState(() {
+                        _buildingType = type;
+                        if (_isMessMode) {
+                          _messGender = type.contains('মেয়েদের') ? 'girls' : 'boys';
+                        }
+                      }),
                     );
                   }).toList(),
                 ),
@@ -781,7 +893,9 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppLabeledField(
-                        label: context.tr('কোন তলায় থাকেন', 'Your Floor'),
+                        label: _isMessMode
+                            ? context.tr('মেস কত তলায়?', 'Mess Floor')
+                            : context.tr('কোন তলায় থাকেন', 'Your Floor'),
                         child: DropdownButtonFormField<int>(
                           value: _floorNumber,
                           isExpanded: true,
@@ -800,86 +914,129 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
                   ],
                 ),
                 const SizedBox(height: 12),
-                AppLabeledField(
-                  label: context.tr('ফ্ল্যাট / ইউনিট / রুম নম্বর (ঐচ্ছিক)', 'Flat / Unit / Room No. (Optional)'),
-                  child: TextField(
-                    controller: _flatRoomCtrl,
-                    decoration: AppLabeledField.decoration(hint: 'যেমন: ফ্ল্যাট ৩বি / রুম ২'),
+                if (_isMessMode) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppLabeledField(
+                          label: context.tr('কয় সিটের রুম?', 'Seats in Room'),
+                          child: DropdownButtonFormField<int>(
+                            value: _bedrooms != null && _bedrooms! <= 6 ? _bedrooms : null,
+                            isExpanded: true,
+                            decoration: AppLabeledField.decoration(hint: context.tr('সিট সংখ্যা', 'Seats')),
+                            items: List.generate(
+                              6,
+                              (i) => DropdownMenuItem(
+                                value: i + 1,
+                                child: Text(i == 0 ? '১ সিট (সিঙ্গেল)' : '${i + 1} সিটের রুম'),
+                              ),
+                            ),
+                            onChanged: (v) => setState(() => _bedrooms = v),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppLabeledField(
+                          label: context.tr('রুম নম্বর (ঐচ্ছিক)', 'Room No. (Optional)'),
+                          child: TextField(
+                            controller: _flatRoomCtrl,
+                            decoration: AppLabeledField.decoration(hint: 'যেমন: রুম ৩০২'),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ] else ...[
+                  AppLabeledField(
+                    label: context.tr('ফ্ল্যাট / ইউনিট নম্বর (ঐচ্ছিক)', 'Flat / Unit No. (Optional)'),
+                    child: TextField(
+                      controller: _flatRoomCtrl,
+                      decoration: AppLabeledField.decoration(hint: 'যেমন: ফ্ল্যাট ৩বি'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppLabeledField(
+                          label: context.tr('বেডরুম', 'Rooms'),
+                          child: DropdownButtonFormField<int>(
+                            value: _bedrooms,
+                            isExpanded: true,
+                            decoration: AppLabeledField.decoration(hint: 'রুম'),
+                            items: List.generate(
+                              8,
+                              (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}টি')),
+                            ),
+                            onChanged: (v) => setState(() => _bedrooms = v),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppLabeledField(
+                          label: context.tr('ওয়াশরুম', 'Baths'),
+                          child: DropdownButtonFormField<int>(
+                            value: _bathrooms,
+                            isExpanded: true,
+                            decoration: AppLabeledField.decoration(hint: 'বাথ'),
+                            items: List.generate(
+                              6,
+                              (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}টি')),
+                            ),
+                            onChanged: (v) => setState(() => _bathrooms = v),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppLabeledField(
+                          label: context.tr('বারান্দা', 'Balcony'),
+                          child: DropdownButtonFormField<int>(
+                            value: _balconies,
+                            isExpanded: true,
+                            decoration: AppLabeledField.decoration(hint: 'বারান্দা'),
+                            items: List.generate(
+                              6,
+                              (i) => DropdownMenuItem(value: i, child: Text(i == 0 ? 'নেই' : '$iটি')),
+                            ),
+                            onChanged: (v) => setState(() => _balconies = v),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: AppLabeledField(
-                        label: context.tr('বেডরুম', 'Rooms'),
-                        child: DropdownButtonFormField<int>(
-                          value: _bedrooms,
-                          isExpanded: true,
-                          decoration: AppLabeledField.decoration(hint: 'রুম'),
-                          items: List.generate(
-                            8,
-                            (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}টি')),
-                          ),
-                          onChanged: (v) => setState(() => _bedrooms = v),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppLabeledField(
-                        label: context.tr('ওয়াশরুম', 'Baths'),
-                        child: DropdownButtonFormField<int>(
-                          value: _bathrooms,
-                          isExpanded: true,
-                          decoration: AppLabeledField.decoration(hint: 'বাথ'),
-                          items: List.generate(
-                            6,
-                            (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}টি')),
-                          ),
-                          onChanged: (v) => setState(() => _bathrooms = v),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppLabeledField(
-                        label: context.tr('বারান্দা', 'Balcony'),
-                        child: DropdownButtonFormField<int>(
-                          value: _balconies,
-                          isExpanded: true,
-                          decoration: AppLabeledField.decoration(hint: 'বারান্দা'),
-                          items: List.generate(
-                            6,
-                            (i) => DropdownMenuItem(value: i, child: Text(i == 0 ? 'নেই' : '$iটি')),
-                          ),
-                          onChanged: (v) => setState(() => _balconies = v),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppLabeledField(
-                        label: context.tr('মাসিক ভাড়া (৳)', 'Monthly Rent (৳)'),
+                        label: _isMessMode
+                            ? context.tr('মাসিক সিট / রুম ভাড়া (৳)', 'Monthly Seat / Room Rent (৳)')
+                            : context.tr('মাসিক ভাড়া (৳)', 'Monthly Rent (৳)'),
                         child: TextField(
                           controller: _rentCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: AppLabeledField.decoration(hint: 'যেমন: 12000'),
+                          decoration: AppLabeledField.decoration(
+                            hint: _isMessMode ? 'যেমন: 2500' : 'যেমন: 12000',
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppLabeledField(
-                        label: context.tr('সার্ভিস চার্জ (৳)', 'Service Charge'),
+                        label: _isMessMode
+                            ? context.tr('মিল / ইউটিলিটি (৳)', 'Meal / Utility (৳)')
+                            : context.tr('সার্ভিস চার্জ (৳)', 'Service Charge'),
                         child: TextField(
                           controller: _serviceChargeCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: AppLabeledField.decoration(hint: 'যেমন: 1500'),
+                          decoration: AppLabeledField.decoration(
+                            hint: _isMessMode ? 'যেমন: 3000' : 'যেমন: 1500',
+                          ),
                         ),
                       ),
                     ),
@@ -887,14 +1044,16 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  context.tr('সুবিধাসমূহ (ঐচ্ছিক)', 'Amenities (Optional)'),
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  _isMessMode
+                      ? context.tr('মেসের সুবিধাসমূহ (ঐচ্ছিক)', 'Mess Facilities (Optional)')
+                      : context.tr('সুবিধাসমূহ (ঐচ্ছিক)', 'Amenities (Optional)'),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.textPrimary),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: _amenityOptions.map((a) {
+                  children: (_isMessMode ? _messAmenityOptions : _tenantAmenityOptions).map((a) {
                     final selected = _selectedAmenities.contains(a);
                     return FilterChip(
                       visualDensity: VisualDensity.compact,
@@ -1040,7 +1199,9 @@ class _CurrentResidenceScreenState extends State<CurrentResidenceScreen>
             SizedBox(
               width: double.infinity,
               child: AppButton(
-                label: context.tr('বাসার তথ্য সংরক্ষণ করুন', 'Save Current Residence'),
+                label: _isMessMode
+                    ? context.tr('মেসের তথ্য সংরক্ষণ করুন', 'Save Mess / Hostel Info')
+                    : context.tr('বাসার তথ্য সংরক্ষণ করুন', 'Save Current Residence'),
                 isLoading: _isSaving,
                 onPressed: _isSaving ? null : _handleSave,
               ),

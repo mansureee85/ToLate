@@ -240,6 +240,11 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                                         _selectedRoles.remove(role);
                                       }
                                     } else {
+                                      if (role == UserRole.messBoarder) {
+                                        _selectedRoles.remove(UserRole.tenant);
+                                      } else if (role == UserRole.tenant) {
+                                        _selectedRoles.remove(UserRole.messBoarder);
+                                      }
                                       _selectedRoles.add(role);
                                     }
                                   });
@@ -311,6 +316,11 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                                         onChanged: (val) {
                                           setState(() {
                                             if (val == true) {
+                                              if (role == UserRole.messBoarder) {
+                                                _selectedRoles.remove(UserRole.tenant);
+                                              } else if (role == UserRole.tenant) {
+                                                _selectedRoles.remove(UserRole.messBoarder);
+                                              }
                                               _selectedRoles.add(role);
                                             } else if (_selectedRoles.length > 1) {
                                               _selectedRoles.remove(role);
