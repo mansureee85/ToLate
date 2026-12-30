@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/app_colors.dart';
 import '../../../../app/app_text_styles.dart';
@@ -10,6 +11,7 @@ import '../../../../core/services/maps_link_helper.dart';
 import '../../../../core/validation/money_validator.dart';
 import '../../../../data/models/property_listing_model.dart';
 import '../../../../data/repositories/auth_repository.dart';
+import '../../../../data/repositories/community_members_repository.dart';
 import '../../../../data/repositories/review_repository.dart';
 import '../../../../data/repositories/social_post_repository.dart';
 import '../../../properties/presentation/widgets/tolet_poster_sheet.dart';
@@ -129,6 +131,149 @@ class PropertyFeedCard extends StatelessWidget {
       specs.add(listing.gasType!);
     }
     return specs;
+  }
+
+  void _showUsersListSheet(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required List<String> userIds,
+  }) {
+    final currentUser = context.read<AuthRepository>().currentUser;
+    context.read<CommunityMembersRepository>().startListening(currentUser?.id);
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: context.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Consumer<CommunityMembersRepository>(
+        builder: (ctx, membersRepo, _) {
+          final uniqueIds = userIds.where((id) => id.isNotEmpty && id != 'guest').toList();
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: ctx.borderCol,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Row(
+                      children: [
+                        Icon(icon, color: Theme.of(ctx).colorScheme.primary, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '$title (${uniqueIds.length})',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: ctx.textPrimary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 20),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  if (uniqueIds.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        ctx.tr('এখনো কোনো ইউজার রেকর্ড হয়নি', 'No users recorded yet'),
+                        style: TextStyle(color: ctx.textSecondary),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: uniqueIds.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1, indent: 68),
+                        itemBuilder: (_, idx) {
+                          final uid = uniqueIds[idx];
+                          String name = ctx.tr('ব্যবহারকারী', 'User');
+                          String? photoUrl;
+                          String subtitle = '';
+                          if (currentUser != null && currentUser.id == uid) {
+                            name = currentUser.displayName ?? name;
+                            photoUrl = currentUser.profilePhotoUrl;
+                            subtitle = ctx.tr('আপনি', 'You');
+                          } else {
+                            for (final m in membersRepo.members) {
+                              if (m.id == uid) {
+                                name = m.displayName ?? name;
+                                photoUrl = m.profilePhotoUrl;
+                                subtitle = m.roles.map((r) => r.labelBn).join(', ');
+                                break;
+                              }
+                            }
+                          }
+                          final img = AppImageHelper.provider(photoUrl);
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: ctx.primaryTint,
+                              backgroundImage: img,
+                              child: img == null
+                                  ? Text(
+                                      name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(ctx).colorScheme.primary,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            title: Text(
+                              name,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: ctx.textPrimary,
+                              ),
+                            ),
+                            subtitle: subtitle.isNotEmpty
+                                ? Text(
+                                    subtitle,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: ctx.textSecondary,
+                                    ),
+                                  )
+                                : null,
+                            trailing: Icon(Icons.chevron_right_rounded, color: ctx.textMuted),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              context.push('/user/$uid');
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _showShareSheet(BuildContext context) {
@@ -600,6 +745,8 @@ class PropertyFeedCard extends StatelessWidget {
                 final isLiked = socialRepo?.isLikedBy(listing.id, currentUserId) ?? false;
                 final commentCount = socialRepo?.getCommentCount(listing.id) ?? 0;
                 final shareCount = socialRepo?.getShareCount(listing.id) ?? 0;
+                final cloudViews = socialRepo?.getViewerCount(listing.id) ?? 0;
+                final totalViews = cloudViews > listing.viewCount ? cloudViews : listing.viewCount;
 
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -617,6 +764,14 @@ class PropertyFeedCard extends StatelessWidget {
                           ownerUserId: listing.ownerUserId,
                           postTitle: cleanTitle,
                         ),
+                        onCountTap: likeCount > 0
+                            ? () => _showUsersListSheet(
+                                  context,
+                                  title: context.tr('যারা লাইক দিয়েছেন', 'Liked by'),
+                                  icon: Icons.thumb_up_alt_rounded,
+                                  userIds: socialRepo?.getLikedUserIds(listing.id) ?? const [],
+                                )
+                            : null,
                       ),
                       const SizedBox(width: 6),
                       _PostActionButton(
@@ -661,20 +816,32 @@ class PropertyFeedCard extends StatelessWidget {
                         ),
                       ],
                       const Spacer(),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.visibility_outlined, size: 15, color: context.textMuted),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${listing.viewCount}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: context.textMuted,
-                            ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => _showUsersListSheet(
+                          context,
+                          title: context.tr('যারা পোস্টটি দেখেছেন', 'Viewed by'),
+                          icon: Icons.visibility_outlined,
+                          userIds: socialRepo?.getViewerUserIds(listing.id) ?? const [],
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.visibility_outlined, size: 16, color: context.textMuted),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$totalViews',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.textMuted,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -694,6 +861,7 @@ class _PostActionButton extends StatelessWidget {
   final String tooltip;
   final Color color;
   final VoidCallback onTap;
+  final VoidCallback? onCountTap;
 
   const _PostActionButton({
     required this.icon,
@@ -701,35 +869,59 @@ class _PostActionButton extends StatelessWidget {
     required this.tooltip,
     required this.color,
     required this.onTap,
+    this.onCountTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20, color: color),
-              if (count != null) ...[
-                const SizedBox(width: 4),
-                Text(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(9, 6, count != null && onCountTap != null ? 3 : 9, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20, color: color),
+                  if (count != null && onCountTap == null) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      count!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (count != null && onCountTap != null)
+            InkWell(
+              onTap: onCountTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(3, 6, 8, 6),
+                child: Text(
                   count!,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: color,
+                    decoration: TextDecoration.underline,
+                    decorationColor: color.withValues(alpha: 0.4),
                   ),
                 ),
-              ],
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }

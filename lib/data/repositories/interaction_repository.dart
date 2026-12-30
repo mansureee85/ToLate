@@ -421,18 +421,17 @@ class InteractionRepository extends ChangeNotifier {
       throw const ValidationError('নিজের সাথে চ্যাট শুরু করা যাবে না।');
     }
 
+    // Always unify 2 users into 1 single chat thread (Messenger / WhatsApp style)
+    final sortedIds = [currentUserId, otherUserId]..sort();
+    final deterministicId = sortedIds.join('_');
+
     for (final c in _conversations) {
       final sameUsers = c.participantUserIds.contains(currentUserId) &&
           c.participantUserIds.contains(otherUserId);
-      if (sameUsers && c.listingId == listingId) {
+      if (sameUsers) {
         return c;
       }
     }
-
-    final sortedIds = [currentUserId, otherUserId]..sort();
-    final deterministicId = listingId.isNotEmpty
-        ? '${sortedIds.join('_')}_$listingId'
-        : sortedIds.join('_');
 
     final conversation = ConversationModel(
       id: deterministicId,

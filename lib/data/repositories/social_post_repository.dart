@@ -62,6 +62,8 @@ class SocialPostRepository extends ChangeNotifier {
 
   // targetId -> Set of userIds who liked
   final Map<String, Set<String>> _likesByTarget = {};
+  // targetId -> Set of userIds who viewed
+  final Map<String, Set<String>> _viewersByTarget = {};
   // targetId -> List of comments
   final Map<String, List<PostCommentModel>> _commentsByTarget = {};
   // targetId -> share count
@@ -97,6 +99,12 @@ class SocialPostRepository extends ChangeNotifier {
             final localLikes = _likesByTarget[targetId] ?? const <String>{};
             _likesByTarget[targetId] = {...localLikes, ...cloudLikes};
 
+            final cloudViewers = (data['viewers'] as List<dynamic>? ?? const [])
+                .map((e) => e.toString())
+                .toSet();
+            final localViewers = _viewersByTarget[targetId] ?? const <String>{};
+            _viewersByTarget[targetId] = {...localViewers, ...cloudViewers};
+
             final cloudComments = (data['comments'] as List<dynamic>? ?? const [])
                 .whereType<Map<String, dynamic>>()
                 .map(PostCommentModel.fromJson)
@@ -110,7 +118,8 @@ class SocialPostRepository extends ChangeNotifier {
               ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
             if (mergedMap.length > cloudComments.length ||
-                _likesByTarget[targetId]!.length > cloudLikes.length) {
+                _likesByTarget[targetId]!.length > cloudLikes.length ||
+                _viewersByTarget[targetId]!.length > cloudViewers.length) {
               _pushTargetToCloud(targetId);
             }
 
@@ -144,6 +153,7 @@ class SocialPostRepository extends ChangeNotifier {
       if (firestore == null || !FirebaseService.isConfigured) return;
       await firestore.collection('tolate_post_social').doc(targetId).set({
         'likes': (_likesByTarget[targetId] ?? const <String>{}).toList(),
+        'viewers': (_viewersByTarget[targetId] ?? const <String>{}).toList(),
         'comments': (_commentsByTarget[targetId] ?? const <PostCommentModel>[])
             .map((c) => c.toJson())
             .toList(),
@@ -226,8 +236,28 @@ class SocialPostRepository extends ChangeNotifier {
 
   int getLikeCount(String targetId) => _likesByTarget[targetId]?.length ?? 0;
 
+  List<String> getLikedUserIds(String targetId) =>
+      List.unmodifiable(_likesByTarget[targetId] ?? const <String>{});
+
   bool isLikedBy(String targetId, String userId) =>
       _likesByTarget[targetId]?.contains(userId) ?? false;
+
+  // --- Unique Viewers (synced to Firestore so counts never drop!) ---
+
+  int getViewerCount(String targetId) => _viewersByTarget[targetId]?.length ?? 0;
+
+  List<String> getViewerUserIds(String targetId) =>
+      List.unmodifiable(_viewersByTarget[targetId] ?? const <String>{});
+
+  Future<void> recordView(String targetId, String? userId) async {
+    if (userId == null || userId.isEmpty || userId == 'guest') return;
+    final set = _viewersByTarget.putIfAbsent(targetId, () => <String>{});
+    if (set.add(userId)) {
+      notifyListeners();
+      await _save();
+      unawaited(_pushTargetToCloud(targetId));
+    }
+  }
 
   Future<bool> toggleLike(
     String targetId,

@@ -49,6 +49,8 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<PropertyRepository>().incrementViewCount(widget.listingId);
+        final uid = context.read<AuthRepository>().currentUser?.id;
+        context.read<SocialPostRepository>().recordView(widget.listingId, uid);
       }
     });
   }
