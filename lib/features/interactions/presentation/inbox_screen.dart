@@ -26,6 +26,16 @@ class _InboxScreenState extends State<InboxScreen> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final uid = context.read<AuthRepository>().currentUser?.id;
+      context.read<CommunityMembersRepository>().startListening(uid);
+    });
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
@@ -134,17 +144,29 @@ class _InboxScreenState extends State<InboxScreen> {
                               separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
                               itemBuilder: (_, idx) {
                                 final target = users[idx];
+                                final members = ctx.watch<CommunityMembersRepository>().members;
+                                String? photoUrl;
+                                for (final m in members) {
+                                  if (m.id == target.id) {
+                                    photoUrl = m.profilePhotoUrl;
+                                    break;
+                                  }
+                                }
+                                final avatarImg = AppImageHelper.provider(photoUrl);
                                 return ListTile(
                                   leading: CircleAvatar(
                                     backgroundColor: AppColors.primaryLight,
-                                    child: Text(
-                                      (target.name.trim().isNotEmpty ? target.name.trim()[0] : 'U')
-                                          .toUpperCase(),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
+                                    backgroundImage: avatarImg,
+                                    child: avatarImg == null
+                                        ? Text(
+                                            (target.name.trim().isNotEmpty ? target.name.trim()[0] : 'U')
+                                                .toUpperCase(),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.primary,
+                                            ),
+                                          )
+                                        : null,
                                   ),
                                   title: Row(
                                     children: [
@@ -392,24 +414,7 @@ class _InboxScreenState extends State<InboxScreen> {
                             ),
                           ],
                         ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (conv.listingTitle.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1, bottom: 2),
-                                child: Text(
-                                  conv.listingTitle,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            Row(
+                        subtitle: Row(
                               children: [
                                 if (sentByMe) ...[
                                   _InboxStatusTick(status: lastMsg.status),
@@ -446,8 +451,6 @@ class _InboxScreenState extends State<InboxScreen> {
                                   ),
                               ],
                             ),
-                          ],
-                        ),
                       );
                     },
                   ),
