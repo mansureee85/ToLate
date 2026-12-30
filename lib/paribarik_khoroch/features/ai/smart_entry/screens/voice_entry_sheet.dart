@@ -22,7 +22,10 @@ import '../../../../shared/models/receivable_model.dart';
 import '../../../../shared/models/transaction_model.dart';
 import '../../../../shared/models/transport_route_model.dart';
 import '../../../../shared/utils/custom_dropdown_helper.dart';
+import '../../../../shared/utils/item_name_normalizer.dart';
 import '../../../../shared/widgets/balance_impact_preview_box.dart';
+import '../../../bike/presentation/screens/bike_tracker_screen.dart';
+import '../../../reports/presentation/screens/electricity_report_screen.dart';
 import '../../../loans/presentation/widgets/loan_remaining_preview_box.dart';
 import '../../../../shared/widgets/event_name_field.dart';
 import '../../../../shared/widgets/transport_location_field.dart';
@@ -308,6 +311,63 @@ class _VoiceEntrySheetState extends State<VoiceEntrySheet> with SingleTickerProv
       return AppConstants.accountMansurPocket;
     }
     return null;
+  }
+
+  /// If voice input is a Bike Fuel/Mobil entry or Electricity Recharge, redirect seamlessly to the unified premium sheet!
+  void _tryRedirectToPremiumTrackerSheet(String rawText) {
+    if (!mounted) return;
+    final l = rawText.toLowerCase();
+    final amt = double.tryParse(_amountController.text.trim());
+    final ltr = double.tryParse(_qtyController.text.trim());
+    final isRegularExpense = _transactionType == TransactionType.expense ||
+        _transactionType == TransactionType.creditCardPurchase;
+
+    if (_isFuel && !_isTransfer && _splitItems.isEmpty) {
+      final isOil = l.contains('মোবিল') || l.contains('mobil') || l.contains('engine oil');
+      final fuelType = (l.contains('অকটেন') || l.contains('octane'))
+          ? 'octane'
+          : ((l.contains('ডিজেল') || l.contains('diesel')) ? 'diesel' : 'petrol');
+      final nav = Navigator.of(context);
+      final rootCtx = nav.context;
+      _didLogFailure = true; // prevent false abandoned log
+      nav.pop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (rootCtx.mounted) {
+          BikeTrackerScreen.showEntrySheet(
+            rootCtx,
+            isOil: isOil,
+            initialAmount: amt,
+            initialLiters: ltr,
+            initialFuelType: fuelType,
+            initialPaidBy: _parsedPaidBy,
+            initialDate: _selectedDate,
+            initialNote: rawText,
+          );
+        }
+      });
+      return;
+    }
+
+    if (isRegularExpense &&
+        !_isTransfer &&
+        _splitItems.isEmpty &&
+        ItemNameNormalizer.isElectricityText(rawText)) {
+      final nav = Navigator.of(context);
+      final rootCtx = nav.context;
+      _didLogFailure = true;
+      nav.pop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (rootCtx.mounted) {
+          ElectricityReportScreen.showAddRechargeSheet(
+            rootCtx,
+            initialAmount: amt,
+            initialPaidBy: _parsedPaidBy,
+            initialDate: _selectedDate,
+            initialVoiceText: rawText,
+          );
+        }
+      });
+    }
   }
 
   /// Start or Stop Recording using direct hardware mic

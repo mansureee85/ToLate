@@ -241,8 +241,16 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
           _toController.clear();
           _saveRouteAsFavorite = false;
         } else if (_isTransport) {
-          _fromController.text = transport?.fromLocation ?? '';
-          _toController.text = transport?.toLocation ?? '';
+          final fallbackRoute = (transport == null ||
+                  (transport.fromLocation.isEmpty && transport.toLocation.isEmpty))
+              ? VoiceTransportParser.extractRoute(result.rawSpokenText)
+              : null;
+          _fromController.text = (transport?.fromLocation.isNotEmpty ?? false)
+              ? transport!.fromLocation
+              : (fallbackRoute?.from ?? '');
+          _toController.text = (transport?.toLocation.isNotEmpty ?? false)
+              ? transport!.toLocation
+              : (fallbackRoute?.to ?? '');
           _transportMode = transport?.mode ?? TransportMode.auto;
           _transportPurpose = transport?.purpose ?? 'Personal';
           _saveRouteAsFavorite = _fromController.text.isNotEmpty && _toController.text.isNotEmpty;
@@ -317,6 +325,7 @@ extension _VoiceEntryTextParse on _VoiceEntrySheetState {
             _matchedReimbursementId = null;
           }
         }
+        _tryRedirectToPremiumTrackerSheet(result.rawSpokenText);
       });
     }
   }

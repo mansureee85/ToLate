@@ -27,10 +27,32 @@ class VoiceTransferParser {
   static bool isWithdrawalOrTransfer(String rawText) {
     final lower = rawText.toLowerCase();
     if (VoiceLoanParser.isLoanIntent(rawText)) return false;
+    // Never treat "পেট্রোল উঠালাম / তেল উঠালাম / মোবিল উঠালাম / ফসল তুললাম" as ATM withdrawal!
+    const nonCashGoods = [
+      'পেট্রোল', 'অকটেন', 'ডিজেল', 'তেল', 'মোবিল', 'ফুয়েল', 'ফুয়েল',
+      'বাইক', 'petrol', 'octane', 'fuel', 'mobil', 'ফসল', 'সবজি', 'মাছ', 'ধান',
+    ];
+    final isGoodsPickup = nonCashGoods.any(lower.contains) &&
+        !lower.contains('বুথ') &&
+        !lower.contains('এটিএম') &&
+        !lower.contains('atm') &&
+        !lower.contains('ব্যাংক') &&
+        !lower.contains('পূবালী');
+    if (isGoodsPickup) return false;
+
     if (_withdrawalWords.any(lower.contains)) return true;
     if (_transferWords.any(lower.contains)) return true;
     final gaveToSarmin = (lower.contains('সারমিনকে') || lower.contains('শারমিনকে')) &&
-        (lower.contains('দিলাম') || lower.contains('দিয়েছি') || lower.contains('দিয়েছি')) &&
+        (lower.contains('দিলাম') ||
+            lower.contains('দিয়েছি') ||
+            lower.contains('দিয়েছি') ||
+            lower.contains('দিয়েছে') ||
+            lower.contains('দিয়েছে') ||
+            lower.contains('দেওয়া') ||
+            lower.contains('দেওয়া') ||
+            lower.contains('পাঠালাম') ||
+            lower.contains('পাঠিয়েছি') ||
+            lower.contains('পাঠিয়েছি')) &&
         !lower.contains('ওষুধ') &&
         !lower.contains('কিন');
     return gaveToSarmin;

@@ -25,22 +25,53 @@ data class NativeTask(
     val title: String,
     val quantity: Int,
     val priority: String = "normal", // urgent | important | normal
-    val repeatType: String = "once", // once | daily | weekly | monthly
+    val customIntervalMinutes: Int? = null,
+    val repeatType: String = "once", // once | daily | weekly | monthly | yearly
     val repeatDayOfMonth: Int? = null,
     val isDailyRepeat: Boolean = false,
     val isCompleted: Boolean = false,
     val scheduledDateIso: String? = null,
     val scheduledTime: String? = null,
+    val scheduledTimes: List<String> = emptyList(),
+    val timeWindowStart: String? = null,
+    val timeWindowEnd: String? = null,
     val snoozedUntilIso: String? = null,
     val reminderCount: Int = 0,
     val handoverTo: String? = null
 ) {
     val isHandedOver: Boolean get() = !handoverTo.isNullOrBlank()
     val isEscalated: Boolean get() = !isCompleted && !isHandedOver && reminderCount >= 2
-    fun effectiveIntervalMinutes(zoneDefault: Int): Int = when {
-        priority == "urgent" || isEscalated -> 15
-        priority == "important" -> 30
-        else -> zoneDefault.coerceAtLeast(15)
+    val hasTimeWindow: Boolean get() = !timeWindowStart.isNullOrBlank() && !timeWindowEnd.isNullOrBlank()
+    val allClockTimes: List<String>
+        get() = when {
+            scheduledTimes.isNotEmpty() -> scheduledTimes
+            !scheduledTime.isNullOrBlank() -> listOf(scheduledTime)
+            else -> emptyList()
+        }
+
+    fun effectiveIntervalMinutes(zoneDefault: Int): Int {
+        if (customIntervalMinutes != null && customIntervalMinutes > 0) return customIntervalMinutes
+        return when {
+            priority == "urgent" || isEscalated -> 15
+            priority == "important" -> 30
+            else -> zoneDefault.coerceAtLeast(15)
+        }
+    }
+
+    fun isWithinTimeWindowNow(): Boolean {
+        if (!hasTimeWindow) return true
+        fun toMins(s: String): Int? {
+            val p = s.split(":")
+            if (p.size < 2) return null
+            val h = p[0].toIntOrNull() ?: return null
+            val m = p[1].toIntOrNull() ?: return null
+            return h * 60 + m
+        }
+        val start = toMins(timeWindowStart!!) ?: return true
+        val end = toMins(timeWindowEnd!!) ?: return true
+        val cal = java.util.Calendar.getInstance()
+        val now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        return if (start <= end) now in start..end else (now >= start || now <= end)
     }
 }
 
@@ -91,7 +122,19 @@ object LocationZoneStore {
                 val st = o.optString("scheduledTime", "").takeIf { it.isNotBlank() && it != "null" }
                 val sn = o.optString("snoozedUntilIso", "").takeIf { it.isNotBlank() && it != "null" }
                 val ho = o.optString("handoverTo", "").takeIf { it.isNotBlank() && it != "null" }
+                val ws = o.optString("timeWindowStart", "").takeIf { it.isNotBlank() && it != "null" }
+                val we = o.optString("timeWindowEnd", "").takeIf { it.isNotBlank() && it != "null" }
                 val dom = if (o.has("repeatDayOfMonth") && !o.isNull("repeatDayOfMonth")) o.optInt("repeatDayOfMonth") else null
+                val ci = if (o.has("customIntervalMinutes") && !o.isNull("customIntervalMinutes")) o.optInt("customIntervalMinutes") else null
+                val timesList = mutableListOf<String>()
+                val rawTimes = o.optJSONArray("scheduledTimes")
+                if (rawTimes != null) {
+                    for (j in 0 until rawTimes.length()) {
+                        val s = rawTimes.optString(j, "")
+                        if (s.contains(":")) timesList.add(s)
+                    }
+                }
+                if (timesList.isEmpty() && !st.isNullOrBlank()) timesList.add(st)
                 list.add(
                     NativeTask(
                         id = o.optString("id"),
@@ -99,12 +142,16 @@ object LocationZoneStore {
                         title = o.optString("title"),
                         quantity = o.optInt("quantity", 1),
                         priority = o.optString("priority", "normal"),
+                        customIntervalMinutes = ci,
                         repeatType = o.optString("repeatType", if (o.optBoolean("isDailyRepeat", false)) "daily" else "once"),
                         repeatDayOfMonth = dom,
                         isDailyRepeat = o.optBoolean("isDailyRepeat", false) || o.optString("repeatType") == "daily",
                         isCompleted = o.optBoolean("isCompleted", false),
                         scheduledDateIso = sd,
                         scheduledTime = st,
+                        scheduledTimes = timesList,
+                        timeWindowStart = ws,
+                        timeWindowEnd = we,
                         snoozedUntilIso = sn,
                         reminderCount = o.optInt("reminderCount", 0),
                         handoverTo = ho
@@ -123,6 +170,7 @@ object LocationZoneStore {
                 val snoozeMs = parseIsoMillis(t.snoozedUntilIso)
                 if (snoozeMs != null && snoozeMs > nowMs) return@filter false
             }
+            if (!t.isWithinTimeWindowNow()) return@filter false
             true
         }
     }

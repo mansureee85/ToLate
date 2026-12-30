@@ -90,18 +90,31 @@ class VoiceFarmingParser {
 
   static bool isFarmingPhrase(String rawText) {
     final l = rawText.toLowerCase();
-    // Never hijack charity/donation entries
+    // Never hijack charity/donation or transport fare entries (e.g. "খেতুর পর্যন্ত রিক্সায় ভাড়া")
     if (l.contains('দান') || l.contains('ফকির') || l.contains('ভিক্ষা') || l.contains('সদকা') || l.contains('যাকাত')) {
       return false;
     }
+    final isTransportFare = (l.contains('ভাড়া') || l.contains('ভাড়া') || l.contains('থেকে')) &&
+        (l.contains('রিকশা') ||
+            l.contains('রিক্সা') ||
+            l.contains('অটো') ||
+            l.contains('ভ্যান') ||
+            l.contains('সিএনজি') ||
+            l.contains('ট্রেন') ||
+            l.contains('বাসে') ||
+            l.contains('বাস '));
+    if (isTransportFare) return false;
+
     const contextWords = [
-      'জমি', 'জমিতে', 'কৃষি', 'বাগান', 'বাগানে', 'ক্ষেত', 'খেত',
+      'জমি', 'জমিতে', 'কৃষি', 'বাগান', 'বাগানে',
       'বীজ', 'চারা', 'কীটনাশক', 'নিড়ানি', 'নিড়ানি', 'সেচ',
       'লাগিয়েছি', 'লাগিয়েছি', 'লাগাইছি', 'রোপণ', 'ফসল', 'ফলন', 'জমি থেকে',
       'গোবর', 'ইউরিয়া', 'ইউরিয়া', 'পটাশ', 'কম্পোস্ট', 'জৈব সার',
     ];
     final hasStandaloneSar = RegExp(r'(?:^|\s)সার(?:ের)?(?:\s|$|[।,.!?])').hasMatch(l);
-    final hasContext = hasStandaloneSar || contextWords.any(l.contains);
+    // Word-boundary check for খেত/ক্ষেত so place names like "খেতুর" NEVER trigger farming!
+    final hasStandaloneKhet = RegExp(r'(?:^|\s)(?:খেত|ক্ষেত)(?:ে|ের)?(?:\s|$|[।,.!?])').hasMatch(l);
+    final hasContext = hasStandaloneSar || hasStandaloneKhet || contextWords.any(l.contains);
     if (!hasContext) return false;
     // Exclude reimbursable office expenses or office flower/fruit ornamental garden unless a specific vegetable crop is named
     final isReimbursableOffice = l.contains('ফেরত') ||

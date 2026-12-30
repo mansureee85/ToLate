@@ -41,7 +41,13 @@ class VoiceSchoolFeeParser {
   static const double samiaDefaultMonthlyFee = 1600.0;
 
   static String? detectStudentName(String text) {
-    // Dynamic member names are extracted by Gemini AI (forWhom) and saved automatically.
+    final l = text.toLowerCase();
+    if (l.contains('সামিয়া') || l.contains('সামিয়া') || l.contains('samia')) {
+      return 'Samia Rahman';
+    }
+    if (l.contains('সারিয়া') || l.contains('সারিয়া') || l.contains('saria')) {
+      return 'Saria Rahman';
+    }
     return null;
   }
 
@@ -60,20 +66,21 @@ class VoiceSchoolFeeParser {
     double totalAmount,
     DateTime now, {
     List<VoiceSplitItem> splits = const [],
-    String? defaultStudentName,
   }) {
     final l = rawText.toLowerCase();
+    // Never hijack school supplies (khata, bag, book, pen, dress, shoes) as monthly school tuition fee!
+    const supplyWords = ['খাতা', 'ব্যাগ', 'বই', 'কলম', 'পেন্সিল', 'ড্রেস', 'ইউনিফর্ম', 'জুতা', 'স্যান্ডেল', 'টিফিন', 'কিনতে হবে'];
+    if (supplyWords.any(l.contains) && !l.contains('বেতন') && !l.contains('স্কুল ফি') && !l.contains('টিউশন ফি')) {
+      return null;
+    }
     final isSchoolFee = l.contains('স্কুল ফি') ||
         l.contains('স্কুলে ফি') ||
         l.contains('school fee') ||
-        l.contains('টিউশন ফি');
+        l.contains('টিউশন ফি') ||
+        (detectStudentName(rawText) != null && (l.contains('বেতন') || l.contains('ফি')));
     if (!isSchoolFee) return null;
 
-    final student = (defaultStudentName != null &&
-            defaultStudentName.trim().isNotEmpty &&
-            defaultStudentName != 'Office')
-        ? defaultStudentName.trim()
-        : 'Family';
+    final student = detectStudentName(rawText) ?? 'Samia Rahman';
     final monthsCount = detectMonthCount(rawText);
     final hasExam = l.contains('বার্ষিক') || l.contains('পরীক্ষা') || l.contains('exam') || l.contains('annual');
     final examLabel = l.contains('বার্ষিক') ? 'বার্ষিক পরীক্ষার ফি' : 'পরীক্ষার ফি';

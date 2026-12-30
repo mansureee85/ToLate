@@ -317,8 +317,16 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
           _toController.clear();
           _saveRouteAsFavorite = false;
         } else if (_isTransport) {
-          _fromController.text = transport?.fromLocation ?? '';
-          _toController.text = transport?.toLocation ?? '';
+          final fallbackRoute = (transport == null ||
+                  (transport.fromLocation.isEmpty && transport.toLocation.isEmpty))
+              ? VoiceTransportParser.extractRoute(result.rawSpokenText)
+              : null;
+          _fromController.text = (transport?.fromLocation.isNotEmpty ?? false)
+              ? transport!.fromLocation
+              : (fallbackRoute?.from ?? '');
+          _toController.text = (transport?.toLocation.isNotEmpty ?? false)
+              ? transport!.toLocation
+              : (fallbackRoute?.to ?? '');
           _transportMode = transport?.mode ?? TransportMode.auto;
           _transportPurpose = transport?.purpose ?? 'Personal';
           _saveRouteAsFavorite = _fromController.text.isNotEmpty && _toController.text.isNotEmpty;
@@ -394,8 +402,12 @@ extension _VoiceEntryAudioParse on _VoiceEntrySheetState {
           }
         }
         _statusMessage = 'সফলভাবে শনাক্ত হয়েছে!';
+        _tryRedirectToPremiumTrackerSheet(result.rawSpokenText);
         } else {
-          _statusMessage = 'অডিও স্পষ্ট বোঝা যায়নি। অনুগ্রহ করে আবার বলুন বা নিচে লিখে চেক করুন।';
+          final err = GeminiAiService.lastAudioError;
+          _statusMessage = (err != null && err.isNotEmpty)
+              ? 'ভয়েস প্রসেস হয়নি: $err'
+              : 'অডিও স্পষ্ট বোঝা যায়নি। অনুগ্রহ করে আবার বলুন বা নিচে লিখে চেক করুন।';
         }
       });
       try {

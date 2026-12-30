@@ -1,5 +1,26 @@
 class VoiceQuantityParser {
-  static const units = ['kg', 'gm', 'ltr', 'pcs', 'dozen', 'hali', 'packet', 'bottle', 'strip', 'box'];
+  static const units = [
+    'kg',
+    'gm',
+    'ltr',
+    'pcs',
+    'pair',
+    'bag',
+    'dozen',
+    'hali',
+    'packet',
+    'bottle',
+    'strip',
+    'box',
+    'set',
+    'carton',
+    'bundle',
+    'tin',
+    'maund',
+    'm',
+    'ft',
+    'yard',
+  ];
 
   static const _bnDigits = {'০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9'};
   static const Map<String, double> _bnWords = {
@@ -21,12 +42,22 @@ class VoiceQuantityParser {
     'কেজি': 'kg', 'কিলো': 'kg', 'kg': 'kg',
     'গ্রাম': 'gm', 'gm': 'gm', 'g': 'gm',
     'লিটার': 'ltr', 'লিঃ': 'ltr', 'ltr': 'ltr', 'liter': 'ltr', 'litre': 'ltr',
+    'জোড়া': 'pair', 'জোড়া': 'pair', 'জোরা': 'pair', 'pair': 'pair', 'pairs': 'pair',
+    'বস্তা': 'bag', 'bag': 'bag', 'bags': 'bag', 'sack': 'bag',
     'ডজন': 'dozen', 'dozen': 'dozen',
     'হালি': 'hali', 'hali': 'hali',
     'প্যাকেট': 'packet', 'packet': 'packet', 'pack': 'packet',
     'বোতল': 'bottle', 'bottle': 'bottle',
     'পাতা': 'strip', 'strip': 'strip',
     'বক্স': 'box', 'box': 'box',
+    'সেট': 'set', 'set': 'set', 'sets': 'set',
+    'কার্টন': 'carton', 'কার্টুন': 'carton', 'carton': 'carton',
+    'বান্ডিল': 'bundle', 'বান্ডেল': 'bundle', 'bundle': 'bundle',
+    'টিন': 'tin', 'tin': 'tin',
+    'মণ': 'maund', 'মন': 'maund', 'maund': 'maund',
+    'মিটার': 'm', 'meter': 'm', 'metre': 'm',
+    'ফুট': 'ft', 'ফিট': 'ft', 'ft': 'ft', 'feet': 'ft',
+    'গজ': 'yard', 'yard': 'yard',
     'পিস': 'pcs', 'pcs': 'pcs', 'টি': 'pcs', 'টা': 'pcs',
   };
 

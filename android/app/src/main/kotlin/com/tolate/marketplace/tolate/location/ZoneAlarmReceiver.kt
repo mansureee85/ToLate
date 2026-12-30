@@ -49,18 +49,27 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
             }
             ACTION_TASK_TIME_ALARM -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+                val clockIdx = intent.getIntExtra(EXTRA_CLOCK_INDEX, 0)
                 val task = LocationZoneStore.loadAllTasks(context).firstOrNull { it.id == taskId } ?: return
                 if (task.isCompleted || task.isHandedOver) return
                 val zone = LocationZoneStore.getZoneById(context, task.zoneId) ?: return
                 if (!zone.isEnabled) return
-                val hasLoc = zone.latitude != 0.0 || zone.longitude != 0.0
-                val shouldRing = !hasLoc || LocationZoneStore.isInZone(context, zone.id)
+                val isQuick = zone.type == "quick"
+                val hasLoc = !isQuick && (zone.latitude != 0.0 || zone.longitude != 0.0)
+                val shouldRing = isQuick || !hasLoc || LocationZoneStore.isInZone(context, zone.id)
                 if (shouldRing) {
                     LocationZoneStore.incrementReminderCount(context, setOf(task.id))
                     showReminderNotification(context, zone, listOf(task))
+                    if (isQuick || task.hasTimeWindow) {
+                        scheduleNextAlarm(context, zone.id, task.effectiveIntervalMinutes(zone.alarmIntervalMinutes))
+                    }
                 }
-                if (task.repeatType != "once" && !task.scheduledTime.isNullOrBlank()) {
-                    scheduleSingleTaskAlarm(context, task, forceNextCycle = true)
+                if (task.repeatType != "once") {
+                    val clocks = if (task.hasTimeWindow) listOf(task.timeWindowStart!!) else task.allClockTimes
+                    val timeStr = clocks.getOrNull(clockIdx)
+                    if (!timeStr.isNullOrBlank()) {
+                        scheduleClockAlarm(context, task, timeStr, clockIdx, forceNextCycle = true)
+                    }
                 }
                 return
             }
@@ -80,7 +89,8 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
             }
             else -> {
                 val zone = LocationZoneStore.getZoneById(context, zoneId) ?: return
-                if (!zone.isEnabled || !LocationZoneStore.isInZone(context, zoneId)) {
+                val isQuick = zone.type == "quick"
+                if (!zone.isEnabled || (!isQuick && !LocationZoneStore.isInZone(context, zoneId))) {
                     cancelAlarm(context, zoneId)
                     return
                 }
@@ -106,6 +116,7 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
         const val ACTION_MARK_ALL_DONE = "com.tolate.marketplace.tolate.ACTION_ZONE_DONE"
         const val EXTRA_ZONE_ID = "zone_id"
         const val EXTRA_TASK_ID = "task_id"
+        const val EXTRA_CLOCK_INDEX = "clock_index"
         private const val ALARM_CHANNEL_ID = "smart_location_alarm_v1"
         private const val QUIET_CHANNEL_ID = "smart_location_quiet_v1"
 
@@ -124,16 +135,16 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
         fun syncAllTaskTimeAlarms(context: Context) {
             val all = LocationZoneStore.loadAllTasks(context)
             for (t in all) {
-                if (!t.isCompleted && !t.isHandedOver && !t.scheduledTime.isNullOrBlank()) {
-                    scheduleSingleTaskAlarm(context, t, forceNextCycle = false)
-                } else {
-                    cancelTaskAlarm(context, t.id)
+                cancelTaskAlarm(context, t.id)
+                if (t.isCompleted || t.isHandedOver) continue
+                val clocks = if (t.hasTimeWindow) listOf(t.timeWindowStart!!) else t.allClockTimes
+                clocks.forEachIndexed { idx, timeStr ->
+                    scheduleClockAlarm(context, t, timeStr, idx, forceNextCycle = false)
                 }
             }
         }
 
-        fun scheduleSingleTaskAlarm(context: Context, task: NativeTask, forceNextCycle: Boolean) {
-            val timeStr = task.scheduledTime ?: return
+        fun scheduleClockAlarm(context: Context, task: NativeTask, timeStr: String, clockIdx: Int, forceNextCycle: Boolean) {
             val parts = timeStr.split(":")
             if (parts.size < 2) return
             val hour = parts[0].toIntOrNull() ?: return
@@ -141,15 +152,15 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
 
             val cal = Calendar.getInstance()
             val nowMs = cal.timeInMillis
-            if (task.repeatType == "monthly" && task.repeatDayOfMonth != null) {
-                cal.set(Calendar.DAY_OF_MONTH, task.repeatDayOfMonth.coerceIn(1, 28))
-            } else if (task.repeatType == "once" && !task.scheduledDateIso.isNullOrBlank()) {
+            if (!task.scheduledDateIso.isNullOrBlank()) {
                 val dp = task.scheduledDateIso.split("-")
                 if (dp.size == 3) {
                     cal.set(Calendar.YEAR, dp[0].toIntOrNull() ?: cal.get(Calendar.YEAR))
                     cal.set(Calendar.MONTH, (dp[1].toIntOrNull() ?: 1) - 1)
                     cal.set(Calendar.DAY_OF_MONTH, dp[2].toIntOrNull() ?: cal.get(Calendar.DAY_OF_MONTH))
                 }
+            } else if (task.repeatType == "monthly" && task.repeatDayOfMonth != null) {
+                cal.set(Calendar.DAY_OF_MONTH, task.repeatDayOfMonth.coerceIn(1, 28))
             }
             cal.set(Calendar.HOUR_OF_DAY, hour)
             cal.set(Calendar.MINUTE, minute)
@@ -158,13 +169,26 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
 
             if (forceNextCycle || cal.timeInMillis <= nowMs) {
                 when (task.repeatType) {
-                    "daily" -> cal.add(Calendar.DAY_OF_MONTH, 1)
-                    "weekly" -> cal.add(Calendar.DAY_OF_MONTH, 7)
-                    "monthly" -> cal.add(Calendar.MONTH, 1)
+                    "daily" -> while (cal.timeInMillis <= nowMs || forceNextCycle) {
+                        cal.add(Calendar.DAY_OF_MONTH, 1)
+                        if (forceNextCycle) break
+                    }
+                    "weekly" -> while (cal.timeInMillis <= nowMs || forceNextCycle) {
+                        cal.add(Calendar.DAY_OF_MONTH, 7)
+                        if (forceNextCycle) break
+                    }
+                    "monthly" -> while (cal.timeInMillis <= nowMs || forceNextCycle) {
+                        cal.add(Calendar.MONTH, 1)
+                        if (forceNextCycle) break
+                    }
+                    "yearly" -> while (cal.timeInMillis <= nowMs || forceNextCycle) {
+                        cal.add(Calendar.YEAR, 1)
+                        if (forceNextCycle) break
+                    }
                     else -> if (cal.timeInMillis <= nowMs) return
                 }
             }
-            scheduleExact(context, cal.timeInMillis, taskAlarmPendingIntent(context, task.id, task.zoneId))
+            scheduleExact(context, cal.timeInMillis, taskAlarmPendingIntent(context, task.id, task.zoneId, clockIdx))
         }
 
         fun scheduleDailyBriefing(context: Context, mHour: Int, mMin: Int, eHour: Int, eMin: Int) {
@@ -209,17 +233,20 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
 
         fun cancelTaskAlarm(context: Context, taskId: String) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            alarmManager.cancel(taskAlarmPendingIntent(context, taskId, ""))
+            for (idx in 0 until 8) {
+                alarmManager.cancel(taskAlarmPendingIntent(context, taskId, "", idx))
+            }
         }
 
-        private fun taskAlarmPendingIntent(context: Context, taskId: String, zoneId: String): PendingIntent {
+        private fun taskAlarmPendingIntent(context: Context, taskId: String, zoneId: String, clockIdx: Int = 0): PendingIntent {
             val intent = Intent(context, ZoneAlarmReceiver::class.java).apply {
                 action = ACTION_TASK_TIME_ALARM
                 putExtra(EXTRA_TASK_ID, taskId)
                 putExtra(EXTRA_ZONE_ID, zoneId)
+                putExtra(EXTRA_CLOCK_INDEX, clockIdx)
             }
             return PendingIntent.getBroadcast(
-                context, ("task_$taskId").hashCode(), intent,
+                context, ("task_${taskId}_$clockIdx").hashCode(), intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
@@ -302,6 +329,7 @@ class ZoneAlarmReceiver : BroadcastReceiver() {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(taskLines))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVibrate(longArrayOf(0, 500, 250, 500, 250, 500))
                 .setAutoCancel(true)
                 .setContentIntent(openPi)
                 .addAction(0, "স্নুজ ৩০ মি.", snoozePi)

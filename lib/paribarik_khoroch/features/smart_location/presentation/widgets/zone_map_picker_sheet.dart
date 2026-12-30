@@ -83,6 +83,7 @@ class _ZoneMapPickerScreenState extends State<ZoneMapPickerScreen> {
   }
 
   Color get _zoneColor => switch (widget.zone.type) {
+        ZoneType.quick => const Color(0xFFD84315),
         ZoneType.office => const Color(0xFF00897B),
         ZoneType.home => const Color(0xFF1E88E5),
         ZoneType.mosque => const Color(0xFF2E7D32),

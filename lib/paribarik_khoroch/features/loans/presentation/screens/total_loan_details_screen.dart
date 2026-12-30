@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/controllers/finance_provider.dart';
+import '../../../../shared/enums/transaction_type.dart';
 import '../widgets/loan_quick_actions_sheet.dart';
 import '../widgets/total_loan_section_card.dart';
 import 'loan_category_list_screen.dart';
+import 'loan_repayment_report_screen.dart';
 
 class TotalLoanDetailsScreen extends StatelessWidget {
   const TotalLoanDetailsScreen({super.key});
@@ -22,6 +24,17 @@ class TotalLoanDetailsScreen extends StatelessWidget {
     final bankTotal = bankLoans.fold(0.0, (s, l) => s + l.remainingAmount);
     final personalTotal = personalDebts.fold(0.0, (s, l) => s + l.remainingAmount);
     final grandTotal = cardTotal + bankTotal + personalTotal;
+
+    final now = DateTime.now();
+    final repayments = finance.getAllTransactions().where(
+          (t) => t.type == TransactionType.loanRepayment || t.type == TransactionType.creditCardPayment,
+        );
+    final monthRepaid = repayments
+        .where((t) => t.date.year == now.year && t.date.month == now.month)
+        .fold(0.0, (s, t) => s + t.amount);
+    final yearRepaid = repayments
+        .where((t) => t.date.year == now.year)
+        .fold(0.0, (s, t) => s + t.amount);
 
     return Scaffold(
       appBar: AppBar(
@@ -60,6 +73,18 @@ class TotalLoanDetailsScreen extends StatelessWidget {
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
+            ),
+          ),
+          // Monthly & Yearly Loan Repayment Report Card
+          TotalLoanCategoryCard(
+            title: 'লোন পরিশোধ রিপোর্ট (মাসিক ও বাৎসরিক)',
+            subtitle: 'এই মাসে শোধ: ${CurrencyFormatter.format(monthRepaid)} • ${now.year} সালে মোট শোধ',
+            icon: Icons.bar_chart_rounded,
+            color: const Color(0xFF065F46),
+            amount: yearRepaid,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LoanRepaymentReportScreen()),
             ),
           ),
           TotalLoanCategoryCard(

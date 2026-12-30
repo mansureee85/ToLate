@@ -31,7 +31,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
               item: parsed.itemSummary ?? parsed.merchant ?? 'রিসিট খরচ',
               amount: parsed.totalAmount,
               category: parsed.category ?? 'Grocery',
-              forWhom: 'Family',
+              forWhom: parsed.forWhom ?? 'Family',
             ),
           ];
 
@@ -42,6 +42,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> {
       discount: parsed.discount,
       subtotal: parsed.subtotal,
       paidBy: parsed.paidBy,
+      forWhom: parsed.forWhom,
       category: parsed.category,
       itemSummary: parsed.itemSummary,
       note: parsed.note,

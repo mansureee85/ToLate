@@ -4,12 +4,17 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.tolate.marketplace.tolate.location.GeofenceManager
+import com.tolate.marketplace.tolate.location.LocationZoneStore
 import com.tolate.marketplace.tolate.location.SmartReminderWidgetProvider
 import com.tolate.marketplace.tolate.location.ZoneAlarmReceiver
 import io.flutter.embedding.android.FlutterActivity
@@ -81,6 +86,34 @@ class MainActivity : FlutterActivity() {
                     "syncTaskAlarms" -> {
                         ZoneAlarmReceiver.syncAllTaskTimeAlarms(this)
                         result.success(true)
+                    }
+                    "getActiveZoneIds" -> {
+                        val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        var bestLoc: Location? = null
+                        if (hasFine) {
+                            try {
+                                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                                for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+                                    val l = try { lm.getLastKnownLocation(p) } catch (_: Exception) { null }
+                                    if (l != null && (bestLoc == null || l.time > bestLoc!!.time)) bestLoc = l
+                                }
+                            } catch (_: Exception) {}
+                        }
+                        val active = mutableListOf<String>()
+                        for (z in LocationZoneStore.loadZones(this)) {
+                            if (z.type == "quick" || !z.isEnabled) continue
+                            val hasCoords = z.latitude != 0.0 || z.longitude != 0.0
+                            if (hasCoords && bestLoc != null) {
+                                val dist = FloatArray(1)
+                                Location.distanceBetween(bestLoc!!.latitude, bestLoc!!.longitude, z.latitude, z.longitude, dist)
+                                val inside = dist[0] <= (z.radiusMeters + 30f)
+                                LocationZoneStore.setInZone(this, z.id, inside)
+                                if (inside) active.add(z.id)
+                            } else if (hasCoords && LocationZoneStore.isInZone(this, z.id)) {
+                                active.add(z.id)
+                            }
+                        }
+                        result.success(active)
                     }
                     "scheduleBriefingAlarms" -> {
                         val mH = call.argument<Int>("morningHour") ?: 8

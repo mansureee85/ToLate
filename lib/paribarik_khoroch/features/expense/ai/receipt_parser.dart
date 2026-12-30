@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../../../core/services/gemini_receipt_service.dart';
+import '../../ai/voice/voice_split_parser.dart';
 
 class ReceiptLineItem {
   String item;
@@ -31,6 +32,7 @@ class ParsedReceiptResult {
   double? subtotal;
   String? paymentMethod;
   String? paidBy;
+  String? forWhom;
   String? category;
   String? itemSummary;
   String? note;
@@ -45,6 +47,7 @@ class ParsedReceiptResult {
     this.subtotal,
     this.paymentMethod,
     this.paidBy,
+    this.forWhom,
     this.category,
     this.itemSummary,
     this.note,
@@ -71,6 +74,16 @@ class ReceiptParser {
         final itemSummary = data['item']?.toString().trim();
         final note = data['note']?.toString().trim();
         final paidBy = data['paidBy']?.toString().trim();
+        String detectedForWhom = data['forWhom']?.toString().trim() ?? '';
+        if (detectedForWhom.isNotEmpty && detectedForWhom != 'Family' && detectedForWhom != 'Office') {
+          detectedForWhom = VoiceSplitParser.normalizeMemberName(detectedForWhom);
+        }
+        if (detectedForWhom.isEmpty || detectedForWhom == 'Family') {
+          final combinedText = '${merchant ?? ''} ${itemSummary ?? ''} ${note ?? ''}';
+          final mentioned = VoiceSplitParser.detectMentionedMembers(combinedText);
+          if (mentioned.isNotEmpty) detectedForWhom = mentioned.first;
+        }
+        if (detectedForWhom.isEmpty) detectedForWhom = 'Family';
 
         final items = <ReceiptLineItem>[];
         if (data['items'] is List) {
@@ -78,6 +91,10 @@ class ReceiptParser {
             if (raw is! Map) continue;
             final amt = (raw['amount'] is num) ? (raw['amount'] as num).toDouble() : 0.0;
             if (amt <= 0) continue;
+            final rawItemFor = raw['forWhom']?.toString().trim() ?? '';
+            final itemFor = (rawItemFor.isNotEmpty && rawItemFor != 'Family')
+                ? VoiceSplitParser.normalizeMemberName(rawItemFor)
+                : detectedForWhom;
             items.add(ReceiptLineItem(
               item: (raw['item'] ?? 'Item').toString(),
               quantity: (raw['quantity'] is num) ? (raw['quantity'] as num).toDouble() : null,
@@ -85,7 +102,7 @@ class ReceiptParser {
               unitPrice: (raw['unitPrice'] is num) ? (raw['unitPrice'] as num).toDouble() : null,
               amount: amt,
               category: raw['category']?.toString() ?? category ?? 'Grocery',
-              forWhom: 'Family',
+              forWhom: itemFor,
             ));
           }
         }
@@ -97,6 +114,7 @@ class ReceiptParser {
           discount: discount,
           subtotal: rawSubtotal > 0 ? rawSubtotal : null,
           paidBy: (paidBy != null && paidBy.isNotEmpty) ? paidBy : null,
+          forWhom: detectedForWhom,
           category: (category != null && category.isNotEmpty) ? category : null,
           itemSummary: (itemSummary != null && itemSummary.isNotEmpty) ? itemSummary : null,
           note: (note != null && note.isNotEmpty) ? note : null,

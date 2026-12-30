@@ -3,6 +3,10 @@ import 'package:provider/provider.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../core/constants/brand_colors.dart';
 import '../../../../shared/controllers/finance_provider.dart';
+import '../../../../shared/utils/item_name_normalizer.dart';
+import '../../../bike/presentation/screens/bike_tracker_screen.dart';
+import '../../../reports/presentation/screens/electricity_report_screen.dart';
+import '../../../smart_location/presentation/screens/personal_grooming_screen.dart';
 import '../controllers/expense_comparisons_controller.dart';
 import '../widgets/comparison_app_bar.dart';
 import '../widgets/comparison_month_selector.dart';
@@ -98,6 +102,18 @@ class _ExpenseComparisonsScreenState extends State<ExpenseComparisonsScreen> {
               currentDate: controller.selectedDate,
               previousDate: controller.previousDate,
               onSeeTransactions: () {
+                if (entry.itemName == ItemNameNormalizer.electricityItem) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const ElectricityReportScreen()));
+                  return;
+                }
+                if (entry.itemName == ItemNameNormalizer.groomingItem) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonalGroomingScreen()));
+                  return;
+                }
+                if (entry.itemName == ItemNameNormalizer.bikeFuelItem) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const BikeTrackerScreen()));
+                  return;
+                }
                 final txs = controller.getTransactionsForItem(entry.itemName);
                 Navigator.push(
                   context,

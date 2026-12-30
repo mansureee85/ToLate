@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../ai/smart_entry/screens/voice_entry_sheet.dart';
 import '../../models/location_zone_model.dart';
 import '../../services/smart_location_service.dart';
 import '../widgets/add_location_task_sheet.dart';
@@ -7,6 +8,7 @@ import '../widgets/task_action_sheets.dart';
 import '../widgets/zone_map_picker_sheet.dart';
 import 'briefing_and_eod_screens.dart';
 import 'equipment_inspection_screen.dart';
+import 'personal_grooming_screen.dart';
 import 'smart_backup_screen.dart';
 
 class SmartLocationScreen extends StatefulWidget {
@@ -40,6 +42,7 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
     if (state == AppLifecycleState.resumed) {
       _refreshPerms();
       _service.reloadFromDisk();
+      _service.refreshActiveZones();
     }
   }
 
@@ -60,18 +63,14 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
   }
 
   Color _colorOf(ZoneType t) => switch (t) {
+        ZoneType.quick => const Color(0xFFD84315),
         ZoneType.office => const Color(0xFF00796B),
         ZoneType.home => const Color(0xFF1565C0),
         ZoneType.mosque => const Color(0xFF2E7D32),
       };
 
-  List<Color> _gradientOf(ZoneType t) => switch (t) {
-        ZoneType.office => const [Color(0xFF00695C), Color(0xFF26A69A)],
-        ZoneType.home => const [Color(0xFF0D47A1), Color(0xFF1E88E5)],
-        ZoneType.mosque => const [Color(0xFF1B5E20), Color(0xFF43A047)],
-      };
-
   IconData _iconOf(ZoneType t) => switch (t) {
+        ZoneType.quick => Icons.alarm_on_rounded,
         ZoneType.office => Icons.business_center_rounded,
         ZoneType.home => Icons.home_rounded,
         ZoneType.mosque => Icons.mosque_rounded,
@@ -84,24 +83,33 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
       zoneColor: _colorOf(zone.type),
       editing: editing,
       onSave: ({
+        required String zoneId,
         required String title,
         required int qty,
         required TaskPriority priority,
+        int? customIntervalMinutes,
         required TaskRepeatType repeatType,
         int? repeatDayOfMonth,
         String? scheduledDateIso,
         String? scheduledTime,
+        List<String> scheduledTimes = const [],
+        String? timeWindowStart,
+        String? timeWindowEnd,
       }) async {
         if (editing == null) {
           await _service.addTask(
-            zoneId: zone.id,
+            zoneId: zoneId,
             title: title,
             quantity: qty,
             priority: priority,
+            customIntervalMinutes: customIntervalMinutes,
             repeatType: repeatType,
             repeatDayOfMonth: repeatDayOfMonth,
             scheduledDateIso: scheduledDateIso,
             scheduledTime: scheduledTime,
+            scheduledTimes: scheduledTimes,
+            timeWindowStart: timeWindowStart,
+            timeWindowEnd: timeWindowEnd,
           );
         } else {
           await _service.editTask(
@@ -109,10 +117,14 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
             title: title,
             quantity: qty,
             priority: priority,
+            customIntervalMinutes: customIntervalMinutes,
             repeatType: repeatType,
             repeatDayOfMonth: repeatDayOfMonth,
             scheduledDateIso: scheduledDateIso,
             scheduledTime: scheduledTime,
+            scheduledTimes: scheduledTimes,
+            timeWindowStart: timeWindowStart,
+            timeWindowEnd: timeWindowEnd,
           );
         }
       },
@@ -124,20 +136,33 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
   }
 
   String _formatScheduleBadge(LocationTaskModel t) {
-    final parts = <String>[];
-    if (t.scheduledTime != null && t.scheduledTime!.contains(':')) {
-      final p = t.scheduledTime!.split(':');
+    String fmt(String hhmm) {
+      final p = hhmm.split(':');
       final h = int.tryParse(p[0]) ?? 0;
       final m = int.tryParse(p[1]) ?? 0;
-      parts.add(TimeOfDay(hour: h, minute: m).format(context));
+      return TimeOfDay(hour: h, minute: m).format(context);
     }
-    if (t.repeatType == TaskRepeatType.monthly && t.repeatDayOfMonth != null) {
+
+    final parts = <String>[];
+    if (t.hasTimeWindow) {
+      parts.add('${fmt(t.timeWindowStart!)} - ${fmt(t.timeWindowEnd!)}');
+    } else if (t.allClockTimes.isNotEmpty) {
+      parts.add(t.allClockTimes.map(fmt).join(', '));
+    }
+    if (t.customIntervalMinutes != null && t.customIntervalMinutes! > 0) {
+      final m = t.customIntervalMinutes!;
+      parts.add(m >= 60 && m % 60 == 0 ? '${m ~/ 60} ঘণ্টা পর পর' : '$m মি. পর পর');
+    }
+    if (t.repeatType == TaskRepeatType.yearly) {
+      parts.add('বাৎসরিক');
+    } else if (t.repeatType == TaskRepeatType.monthly && t.repeatDayOfMonth != null) {
       parts.add('প্রতি মাসের ${t.repeatDayOfMonth} তারিখ');
     } else if (t.repeatType == TaskRepeatType.weekly) {
       parts.add('সাপ্তাহিক');
     } else if (t.repeatType == TaskRepeatType.daily) {
       parts.add('প্রতিদিন');
-    } else if (t.scheduledDateIso != null) {
+    }
+    if (t.scheduledDateIso != null) {
       final d = DateTime.tryParse(t.scheduledDateIso!);
       if (d != null) parts.add(DateFormatter.formatShortDate(d));
     }
@@ -189,10 +214,48 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
       backgroundColor: const Color(0xFFF3F6FA),
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embeddedInNav,
-        title: const Padding(
-          padding: EdgeInsets.only(right: 44),
-          child: Text('স্মার্ট লোকেশন রিমাইন্ডার', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16)),
-        ),
+        title: const Text('স্মার্ট রিমাইন্ডার', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5)),
+        actions: [
+          IconButton(
+            tooltip: 'ভয়েসে রিমাইন্ডার বা খরচ বলুন',
+            icon: const Icon(Icons.mic_rounded),
+            onPressed: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => const VoiceEntrySheet(),
+            ),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded),
+            tooltip: 'অন্যান্য টুলস',
+            onSelected: (v) {
+              switch (v) {
+                case 'briefing':
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const BriefingAndEodScreen(initialEveningTab: false)));
+                case 'eod':
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const BriefingAndEodScreen(initialEveningTab: true)));
+                case 'equipment':
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const EquipmentInspectionScreen()));
+                case 'grooming':
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonalGroomingScreen()));
+                case 'backup':
+                  _openBackupPage();
+                case 'add_mosque':
+                  _addExtraMosque();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'grooming', child: ListTile(dense: true, leading: Icon(Icons.clean_hands_rounded, color: Color(0xFF00796B)), title: Text('পরিচ্ছন্নতা ও গ্রুমিং (১৫ দিন)'))),
+              PopupMenuItem(value: 'briefing', child: ListTile(dense: true, leading: Icon(Icons.wb_sunny_outlined, color: Color(0xFF0284C7)), title: Text('সকালের ব্রিফিং'))),
+              PopupMenuItem(value: 'eod', child: ListTile(dense: true, leading: Icon(Icons.nights_stay_outlined, color: Color(0xFF4F46E5)), title: Text('দিনের শেষ রিপোর্ট'))),
+              PopupMenuItem(value: 'equipment', child: ListTile(dense: true, leading: Icon(Icons.build_circle_outlined, color: Color(0xFF00796B)), title: Text('Equipment Inspection'))),
+              PopupMenuItem(value: 'backup', child: ListTile(dense: true, leading: Icon(Icons.cloud_done_outlined, color: Colors.deepOrange), title: Text('স্মার্ট ব্যাকআপ ও ড্রাইভ'))),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'add_mosque', child: ListTile(dense: true, leading: Icon(Icons.add_location_alt_outlined, color: Color(0xFF2E7D32)), title: Text('+ নতুন মসজিদ যোগ করুন'))),
+            ],
+          ),
+        ],
       ),
       bottomNavigationBar: activeZone.type == ZoneType.mosque
           ? null
@@ -203,131 +266,138 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
                 child: FilledButton.icon(
                   onPressed: () => _openAddTask(activeZone),
                   style: FilledButton.styleFrom(backgroundColor: zoneColor, padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  icon: const Icon(Icons.add_task_rounded),
-                  label: Text('${activeZone.name}-এ নতুন কাজ যোগ করুন', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  icon: Icon(activeZone.type == ZoneType.quick ? Icons.alarm_add_rounded : Icons.add_task_rounded),
+                  label: Text(
+                    activeZone.type == ZoneType.quick ? 'নতুন কুইক অ্যালার্ম সেট করুন' : '${activeZone.name}-এ নতুন কাজ যোগ করুন',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
                 ),
               ),
             ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
         children: [
           if (needsPerm) _buildCompactPermissionGrid(),
 
-          // Quick Productivity Tools Row (Briefing, EOD Report, Equipment Inspection, Backup)
-          Row(
-            children: [
-              _toolBtn(Icons.wb_sunny_outlined, 'ব্রিফিং', const Color(0xFF0284C7), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BriefingAndEodScreen(initialEveningTab: false)))),
-              const SizedBox(width: 6),
-              _toolBtn(Icons.nights_stay_outlined, 'দিনের রিপোর্ট', const Color(0xFF4F46E5), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BriefingAndEodScreen(initialEveningTab: true)))),
-              const SizedBox(width: 6),
-              _toolBtn(Icons.build_circle_outlined, 'Equipment', const Color(0xFF00796B), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EquipmentInspectionScreen()))),
-              const SizedBox(width: 6),
-              _toolBtn(Icons.cloud_done_outlined, 'ব্যাকআপ', Colors.deepOrange, _openBackupPage),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Zone Selector Chips
+          // Clean Horizontal Zone Tabs (Quick Alarm • Office • Home • Mosque)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [
-                ...zones.map((z) {
-                  final sel = z.id == activeZone.id;
-                  final c = _colorOf(z.type);
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(_iconOf(z.type), size: 17, color: sel ? Colors.white : c),
-                      label: Text(z.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: sel ? Colors.white : Colors.black87)),
-                      selected: sel,
-                      selectedColor: c,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(color: sel ? c : Colors.grey.shade300),
-                      onSelected: (_) => setState(() => _selectedZoneId = z.id),
-                    ),
-                  );
-                }),
-                ActionChip(
-                  avatar: const Icon(Icons.add_location_alt_outlined, size: 17, color: Color(0xFF2E7D32)),
-                  label: const Text('+ মসজিদ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF2E7D32))),
-                  backgroundColor: Colors.white,
-                  side: BorderSide(color: const Color(0xFF2E7D32).withOpacity(0.4)),
-                  onPressed: _addExtraMosque,
-                ),
-              ],
+              children: zones.map((z) {
+                final sel = z.id == activeZone.id;
+                final c = _colorOf(z.type);
+                final count = _service.pendingTasksForZone(z.id).length;
+                final label = count > 0 && z.type != ZoneType.mosque ? '${z.name} ($count)' : z.name;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    avatar: Icon(_iconOf(z.type), size: 17, color: sel ? Colors.white : c),
+                    label: Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: sel ? Colors.white : Colors.black87)),
+                    selected: sel,
+                    selectedColor: c,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: sel ? c : Colors.grey.shade300),
+                    onSelected: (_) => setState(() => _selectedZoneId = z.id),
+                  ),
+                );
+              }).toList(),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Premium Gradient Zone Hero Card
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: _gradientOf(activeZone.type), begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [BoxShadow(color: zoneColor.withOpacity(0.28), blurRadius: 10, offset: const Offset(0, 4))],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(12)),
-                      child: Icon(_iconOf(activeZone.type), color: Colors.white, size: 22),
+          // Slim 1-Line Status & Map Bar (replaces the cluttered giant Hero Card!)
+          if (activeZone.type == ZoneType.quick)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.deepOrange.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.deepOrange.shade200),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.shopping_bag_outlined, color: Color(0xFFD84315), size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'বাইরে গেলে কেনাকাটা বা জরুরি কাজের টাইমার অ্যালার্ম — সম্পন্ন না হওয়া পর্যন্ত ভাইব্রেশনসহ বাজবে।',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFBF360C), fontWeight: FontWeight.w500),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(activeZone.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                          Text(activeZone.hasLocation ? 'লোকেশন সেট করা আছে ✓' : 'ম্যাপে লোকেশন সেট করুন', style: TextStyle(color: Colors.white.withOpacity(0.88), fontSize: 11.5)),
-                        ],
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: zoneColor.withValues(alpha: 0.28)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 16,
+                        backgroundColor: zoneColor.withValues(alpha: 0.12),
+                        child: Icon(_iconOf(activeZone.type), color: zoneColor, size: 18),
                       ),
-                    ),
-                    Switch(value: activeZone.isEnabled, activeThumbColor: Colors.white, activeTrackColor: Colors.white38, onChanged: (v) => _service.updateZone(activeZone.copyWith(isEnabled: v))),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _heroPill(Icons.radar_rounded, 'রেডিয়াস: ${activeZone.radiusMeters.round()}m'),
-                    _heroPill(Icons.timer_outlined, 'Dwell: ${activeZone.dwellSeconds >= 60 ? '${activeZone.dwellSeconds ~/ 60} মি.' : '${activeZone.dwellSeconds} সে.'}'),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ZoneMapPickerScreen(zone: activeZone))),
-                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: zoneColor, padding: const EdgeInsets.symmetric(vertical: 9), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                        icon: const Icon(Icons.map_rounded, size: 17),
-                        label: Text(activeZone.hasLocation ? 'ম্যাপ, রেডিয়াস ও Dwell বদলান' : 'ম্যাপে লোকেশন ও সার্কেল সেট করুন', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          activeZone.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
                       ),
-                    ),
-                    if (activeZone.type == ZoneType.mosque && activeZone.id != 'mosque_main') ...[
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(backgroundColor: Colors.white24),
-                        icon: const Icon(Icons.delete_outline, color: Colors.white),
-                        onPressed: () async {
-                          await _service.deleteZone(activeZone.id);
-                          setState(() => _selectedZoneId = 'mosque_main');
-                        },
+                      Switch.adaptive(
+                        value: activeZone.isEnabled,
+                        activeTrackColor: zoneColor,
+                        onChanged: (v) => _service.updateZone(activeZone.copyWith(isEnabled: v)),
                       ),
                     ],
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            activeZone.hasLocation ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
+                            size: 15,
+                            color: activeZone.hasLocation ? zoneColor : Colors.orange,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            activeZone.hasLocation
+                                ? 'রেডিয়াস: ${activeZone.radiusMeters.round()}m${_service.activeZoneIds.contains(activeZone.id) ? ' • ভেতরে আছেন ✓' : ''}'
+                                : 'লোকেশন সেট করা হয়নি',
+                            style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ZoneMapPickerScreen(zone: activeZone))),
+                        icon: Icon(Icons.map_outlined, size: 15, color: zoneColor),
+                        label: Text(
+                          activeZone.hasLocation ? 'ম্যাপ বদলান' : 'ম্যাপ সেট করুন',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: zoneColor),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: zoneColor.withValues(alpha: 0.1),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           if (activeZone.type == ZoneType.mosque)
             _buildMosquePanel(activeZone)
@@ -390,37 +460,6 @@ class _SmartLocationScreenState extends State<SmartLocationScreen> with WidgetsB
       ),
     );
   }
-
-  Widget _toolBtn(IconData icon, String label, Color c, VoidCallback onTap) => Expanded(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.withOpacity(0.28))),
-            child: Column(
-              children: [
-                Icon(icon, size: 19, color: c),
-                const SizedBox(height: 3),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c))),
-              ],
-            ),
-          ),
-        ),
-      );
-
-  Widget _heroPill(IconData icon, String label) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: Colors.white.withOpacity(0.18), borderRadius: BorderRadius.circular(20)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: Colors.white),
-            const SizedBox(width: 4),
-            Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-          ],
-        ),
-      );
 
   Widget _buildMosquePanel(LocationZoneModel zone) {
     return Container(

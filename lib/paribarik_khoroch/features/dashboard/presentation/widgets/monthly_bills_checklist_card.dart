@@ -64,7 +64,7 @@ class _MonthlyBillsChecklistCardState extends State<MonthlyBillsChecklistCard> {
       _BillItem(
         title: 'স্কুল ফি (School Fee)',
         isPaid: _hasTx(monthTxs, ['school fee', 'স্কুল ফি', 'টিউশন', 'বেতন']),
-        statusText: 'শিক্ষা / টিউশন',
+        statusText: 'সামিয়া ও সারিয়া',
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpenseEntryScreen(initialCategory: 'Education', initialItem: 'School Fee'))),
       ),
       ...f.loans.where((l) => l.isActive && l.hasInstallmentSchedule && l.remainingAmount > 0).map((loan) {
@@ -127,7 +127,7 @@ class _MonthlyBillsChecklistCardState extends State<MonthlyBillsChecklistCard> {
                         Text(
                           'মাসিক বিল চেকলিস্ট (${DateFormatter.formatMonthYear(f.selectedDate)})',
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
                         ),
                         Text(
                           pendingCount == 0

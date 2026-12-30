@@ -30,6 +30,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   ];
 
   void _onTabTapped(int index) {
+    SmartLocationService.instance.refreshActiveZones();
     if (index == 2) {
       showModalBottomSheet(
         context: context,
@@ -55,7 +56,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       bottomNavigationBar: ListenableBuilder(
         listenable: SmartLocationService.instance,
         builder: (_, _) {
-          final pendingCount = SmartLocationService.instance.tasks.where((t) => !t.isCompleted).length;
+          final pendingCount = SmartLocationService.instance.activeBadgePendingCount;
           return NavigationBar(
             selectedIndex: _currentIndex,
             onDestinationSelected: _onTabTapped,

@@ -456,6 +456,7 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                               TextField(
                                 controller: _amountController,
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                onChanged: (_) => _update(() {}),
                                 decoration: const InputDecoration(
                                   labelText: 'Amount (টাকার পরিমাণ ৳)',
                                   prefixText: '৳ ',
@@ -739,7 +740,16 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                 );
                               }),
                               const SizedBox(height: 14),
-                              if (_isOffice && !isIncoming) ...[
+                              if (_isOffice &&
+                                  !isIncoming &&
+                                  (_selectedColleagues.isNotEmpty ||
+                                      const {
+                                        'Office Meal',
+                                        'Office Personal',
+                                        'Food',
+                                        'Snacks',
+                                        'Tea/Coffee',
+                                      }.contains(_parsedCategory))) ...[
                                 OfficeColleaguesSelector(
                                   selected: _selectedColleagues,
                                   onChanged: (list) => _update(() => _selectedColleagues = list),
@@ -811,9 +821,10 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                       child: TextField(
                                         controller: _qtyController,
                                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                        onChanged: (_) => _update(() {}),
                                         decoration: const InputDecoration(
                                           labelText: 'পরিমাণ (ঐচ্ছিক)',
-                                          hintText: 'যেমন: 1.5',
+                                          hintText: 'যেমন: 2',
                                           border: OutlineInputBorder(),
                                         ),
                                       ),
@@ -875,6 +886,39 @@ extension _VoiceEntryBuild on _VoiceEntrySheetState {
                                     ),
                                   ],
                                 ),
+                                Builder(builder: (_) {
+                                  final qty = double.tryParse(_qtyController.text.trim()) ?? 0.0;
+                                  final amt = double.tryParse(_amountController.text.trim()) ?? 0.0;
+                                  if (qty <= 0 || amt <= 0) return const SizedBox.shrink();
+                                  final unitPrice = amt / qty;
+                                  final qtyStr = qty % 1 == 0 ? qty.toInt().toString() : qty.toString();
+                                  final unitStr = _parsedUnit.trim().isNotEmpty ? _parsedUnit.trim() : 'pcs';
+                                  final perStr = unitPrice % 1 == 0
+                                      ? unitPrice.toInt().toString()
+                                      : unitPrice.toStringAsFixed(2);
+                                  return Container(
+                                    margin: const EdgeInsets.only(top: 8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.indigo.shade50,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: Colors.indigo.shade200),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'মোট: $qtyStr $unitStr',
+                                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.indigo.shade900),
+                                        ),
+                                        Text(
+                                          'প্রতি $unitStr = ৳$perStr',
+                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.indigo.shade800),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
                                 const SizedBox(height: 14),
                               ],
 

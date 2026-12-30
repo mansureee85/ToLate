@@ -5,11 +5,10 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../services/monthly_pdf_report_service.dart';
+import '../../../bike/presentation/screens/bike_tracker_screen.dart';
 import '../widgets/export_report_sheet.dart';
-import '../../../permissions/presentation/widgets/office_access_guard.dart';
+import 'electricity_report_screen.dart';
 import '../../../permissions/presentation/widgets/admin_access_guard.dart';
-import '../../../dashboard/presentation/widgets/financial_summary_card.dart';
-import '../../../dashboard/presentation/widgets/this_month_summary_card.dart';
 
 class ReportsScreen extends StatelessWidget {
   const ReportsScreen({super.key});
@@ -17,7 +16,6 @@ class ReportsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceProvider>();
-    final hasOffice = OfficeAccessGuard.hasOfficeAccess(context);
     final hasAdmin = AdminAccessGuard.hasAdminAccess(context);
 
     return Scaffold(
@@ -75,27 +73,6 @@ class ReportsScreen extends StatelessWidget {
               label: const Text('মাসিক সামারি PDF প্রিভিউ ও শেয়ার', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               onPressed: () => MonthlyPdfReportService.openPreview(context, finance),
             ),
-            const SizedBox(height: 12),
-            ThisMonthSummaryCard(
-              income: finance.thisMonthIncome,
-              expense: finance.thisMonthRegularExpense,
-              loanPayment: finance.thisMonthLoanPayment,
-              cardPayment: finance.thisMonthCardPayment,
-              reimbursementReceived: finance.thisMonthReimbursementReceived,
-              officeExpense: finance.thisMonthOfficeExpense,
-              showOffice: hasOffice,
-            ),
-            const SizedBox(height: 10),
-            FinancialSummaryCard(
-              moneyIHave: finance.totalMoneyIHave,
-              moneyIOwe: finance.totalMoneyIOwe,
-              othersOweMe: hasOffice
-                  ? finance.totalMoneyOthersOweMe
-                  : finance.totalMoneyOthersOweMe - finance.pendingOfficeReimbursement,
-              netPosition: hasOffice
-                  ? finance.netFinancialPosition
-                  : (finance.totalMoneyIHave + (finance.totalMoneyOthersOweMe - finance.pendingOfficeReimbursement)) - finance.totalMoneyIOwe,
-            ),
             const SizedBox(height: 14),
             _buildNavTile(
               context,
@@ -114,12 +91,30 @@ class ReportsScreen extends StatelessWidget {
               color: AppColors.primary,
               onTap: () => Navigator.pushNamed(context, AppRoutes.expenseComparison),
             ),
+            const SizedBox(height: 8),
+            _buildNavTile(
+              context,
+              title: 'বিদ্যুৎ বিল ও রিচার্জ রিপোর্ট (Electricity)',
+              subtitle: 'রিচার্জ কতদিন চলেছে, মাসিক গড় বিল ও ২০২৭ বাৎসরিক হিসাব',
+              icon: Icons.bolt_rounded,
+              color: const Color(0xFF1E3A8A),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ElectricityReportScreen())),
+            ),
+            const SizedBox(height: 8),
+            _buildNavTile(
+              context,
+              title: 'বাইক মাইলেজ ও মোবিল ট্র্যাকার (Platina 110)',
+              subtitle: 'মিটার ছবি দিয়ে তেল, মাইলেজ হিসাব ও মোবিল চেঞ্জ অটো-অ্যালার্ম',
+              icon: Icons.two_wheeler_rounded,
+              color: const Color(0xFF0F172A),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BikeTrackerScreen())),
+            ),
             if (hasAdmin) ...[
               const SizedBox(height: 8),
               _buildNavTile(
                 context,
                 title: 'Family Profiles (সদস্যদের প্রোফাইল ও PDF)',
-                subtitle: 'পরিবারের প্রতিটি সদস্যের দিন/সপ্তাহ/মাসের খরচ ও স্টেটমেন্ট PDF',
+                subtitle: 'সামিয়া, সারমিন, সারিয়া ও মানসুর রহমানের দিন/সপ্তাহ/মাসের খরচ ও স্টেটমেন্ট PDF',
                 icon: Icons.badge_outlined,
                 color: Colors.teal,
                 onTap: () => Navigator.pushNamed(context, AppRoutes.familyProfiles),
@@ -129,7 +124,7 @@ class ReportsScreen extends StatelessWidget {
             _buildNavTile(
               context,
               title: 'Person-wise Comparison',
-              subtitle: 'পরিবারের প্রতিটি সদস্যের আলাদা হিসাব ও তুলনা',
+              subtitle: 'Sarmin, Samia, Saria, Mansur, Mayaz, Abba, Vatija breakdown',
               icon: Icons.people,
               color: AppColors.secondary,
               onTap: () => Navigator.pushNamed(context, AppRoutes.personComparison),
@@ -138,7 +133,7 @@ class ReportsScreen extends StatelessWidget {
             _buildNavTile(
               context,
               title: 'Payment Source & Method Analysis',
-              subtitle: 'নগদ, ব্যাংক, মোবাইল ওয়ালেট ও ক্রেডিট কার্ড বিশ্লেষণ',
+              subtitle: 'Cash vs Pubali Bank vs BRAC/Meghna card vs Sarmin',
               icon: Icons.credit_card,
               color: AppColors.cardIndigo,
               onTap: () => Navigator.pushNamed(context, AppRoutes.sourceAnalysis),

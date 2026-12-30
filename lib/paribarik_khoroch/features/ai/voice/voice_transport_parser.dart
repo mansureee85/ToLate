@@ -1,5 +1,6 @@
 import '../../../app/constants/app_constants.dart';
 import '../../../shared/enums/transport_mode.dart';
+import '../../charity/domain/charity_calculator.dart';
 import 'voice_loan_parser.dart';
 
 class VoiceTransportParsed {
@@ -71,10 +72,27 @@ class VoiceTransportParser {
     return 'Personal';
   }
 
+  static bool _hasRouteTravelPattern(String rawText) {
+    final hasRouteVerb = RegExp(
+      r'থেকে\s+.+?\s+(?:পর্যন্ত|অব্দি|গেলাম|গিয়েছি|গিয়েছি|এলাম|আসলাম|এসেছি|আসছি|ফিরলাম|ফিরেছি|যাচ্ছি|যাব|যেতে|আসতে|আসার|যাওয়ার|যাওয়ার|ফেরার)',
+    ).hasMatch(rawText);
+    if (!hasRouteVerb) return false;
+    final route = extractRoute(rawText);
+    return route.from.isNotEmpty && route.to.isNotEmpty;
+  }
+
   static bool isTransportIntent(String rawText) {
     if (isBikeFuelOrMaintenance(rawText)) return false;
     final lower = rawText.toLowerCase();
-    return _transportWords.any(lower.contains);
+    if (CharityCalculator.isCharityPhrase(rawText) &&
+        !lower.contains('ভাড়া') &&
+        !lower.contains('ভাড়া') &&
+        !lower.contains('টিকিট') &&
+        !lower.contains('টিকেট') &&
+        !lower.contains('fare')) {
+      return false;
+    }
+    return _transportWords.any(lower.contains) || _hasRouteTravelPattern(rawText);
   }
 
   static TransportMode detectMode(String rawText) {
@@ -244,7 +262,9 @@ class VoiceTransportParser {
     if (paidBy == AppConstants.accountMansurPocket) {
       if (lower.contains('পূবালী') || lower.contains('পুবালি') || lower.contains('pubali')) {
         paidBy = AppConstants.accountPubaliBank;
-      } else if (lower.contains('শারমিন') || lower.contains('সারমিন') || lower.contains('sarmin')) {
+      } else if (RegExp(
+              r"(?:শারমিনের|সারমিনের|সারমীনের|শারমীনের)\s*(?:পকেট|টাকা|কাছ|একাউন্ট|অ্যাকাউন্ট)|(?:শারমিন|সারমিন)\s*(?:দিয়েছে|দিয়েছে|দিল|দিয়েছিল|দিয়েছিল|পে করেছে)|sarmin(?:'s)?\s*(?:money|pocket|account)")
+          .hasMatch(lower)) {
         paidBy = AppConstants.accountSarminMoney;
       } else if (lower.contains('বিকাশ') || lower.contains('bkash')) {
         paidBy = 'bKash';

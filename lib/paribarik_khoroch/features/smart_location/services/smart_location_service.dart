@@ -35,17 +35,28 @@ class SmartLocationService extends ChangeNotifier {
   static const _prefTasksKey = 'smart_location_tasks_v1';
   static const _prefEquipmentKey = 'smart_location_equipment_v1';
   static const _prefLastBackupKey = 'smart_location_last_backup_iso_v1';
+  static const _prefSavedTitlesKey = 'smart_location_saved_titles_v1';
 
   List<LocationZoneModel> _zones = [];
   List<LocationTaskModel> _tasks = [];
   List<EquipmentItemModel> _equipments = [];
+  Map<String, List<String>> _savedTitlesByType = {};
+  Set<String> _activeZoneIds = {};
   String? _lastBackupIso;
   bool _loaded = false;
 
   List<LocationZoneModel> get zones => List.unmodifiable(_zones);
   List<LocationTaskModel> get tasks => List.unmodifiable(_tasks);
   List<EquipmentItemModel> get equipments => List.unmodifiable(_equipments);
+  Set<String> get activeZoneIds => Set.unmodifiable(_activeZoneIds);
   String? get lastBackupIso => _lastBackupIso;
+
+  /// Badge count for bottom nav: ONLY pending Quick Alarms + pending tasks in the zone you are currently inside!
+  int get activeBadgePendingCount => _tasks.where((t) {
+        if (t.isCompleted || t.isHandedOver) return false;
+        if (t.zoneId == 'quick_alarm') return true;
+        return _activeZoneIds.contains(t.zoneId);
+      }).length;
 
   List<LocationTaskModel> tasksForZone(String zoneId) =>
       _tasks.where((t) => t.zoneId == zoneId).toList();
@@ -57,9 +68,19 @@ class SmartLocationService extends ChangeNotifier {
     if (_loaded) return;
     await reloadFromDisk();
     _loaded = true;
+    await refreshActiveZones();
     await syncGeofences();
     await syncTaskAlarms();
     await scheduleBriefingNotifications();
+  }
+
+  Future<void> refreshActiveZones() async {
+    if (kIsWeb) return;
+    try {
+      final list = await _channel.invokeListMethod<String>('getActiveZoneIds');
+      _activeZoneIds = (list ?? const <String>[]).toSet();
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> reloadFromDisk() async {
@@ -73,6 +94,19 @@ class SmartLocationService extends ChangeNotifier {
     }
     if (_zones.isEmpty) {
       _zones = LocationZoneModel.defaultZones();
+      await prefs.setString(_prefZonesKey, jsonEncode(_zones.map((e) => e.toMap()).toList()));
+    } else if (!_zones.any((z) => z.id == 'quick_alarm')) {
+      _zones.insert(
+        0,
+        const LocationZoneModel(
+          id: 'quick_alarm',
+          name: 'কুইক অ্যালার্ম',
+          type: ZoneType.quick,
+          radiusMeters: 0,
+          dwellSeconds: 0,
+          alarmIntervalMinutes: 30,
+        ),
+      );
       await prefs.setString(_prefZonesKey, jsonEncode(_zones.map((e) => e.toMap()).toList()));
     }
 
@@ -92,7 +126,45 @@ class SmartLocationService extends ChangeNotifier {
       } catch (_) {}
     }
     _lastBackupIso = prefs.getString(_prefLastBackupKey);
+    final rawTitles = prefs.getString(_prefSavedTitlesKey);
+    if (rawTitles != null && rawTitles.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawTitles) as Map;
+        _savedTitlesByType = decoded.map((k, v) => MapEntry(
+              k.toString(),
+              (v is List) ? v.map((e) => e.toString()).where((s) => s.trim().isNotEmpty).toList() : <String>[],
+            ));
+      } catch (_) {}
+    }
     notifyListeners();
+  }
+
+  List<String> savedTitlesForZoneType(ZoneType type) {
+    final defaults = switch (type) {
+      ZoneType.quick => const ['ব্লেড ও পেস্ট কেনা', 'ওষুধ কেনা', 'বাজার থেকে সবজি আনা', 'ফোন কল করা', 'বিল পরিশোধ'],
+      ZoneType.office => const ['ব্যাটারি ভোল্টেজ চেক', 'ফাইল সাইন করা', 'বিল চেক করা', 'স্যারের সাথে মিটিং', 'চিঠি পাঠানো'],
+      _ => const ['বিদ্যুৎ বিল দেওয়া', 'গ্যাস সিলিন্ডার চেক', 'ওষুধ খাওয়া', 'পানির ফিল্টার চেক', 'বাজার মিলানো'],
+    };
+    final custom = _savedTitlesByType[type.name] ?? const <String>[];
+    final fromTasks = _tasks
+        .where((t) {
+          final z = _zones.where((e) => e.id == t.zoneId).firstOrNull;
+          return z?.type == type;
+        })
+        .map((t) => t.title.trim())
+        .where((s) => s.isNotEmpty);
+    return <String>{...custom, ...fromTasks, ...defaults}.toList();
+  }
+
+  Future<void> rememberTaskTitle(ZoneType type, String title) async {
+    final clean = title.trim();
+    if (clean.isEmpty) return;
+    final list = List<String>.from(_savedTitlesByType[type.name] ?? const []);
+    list.remove(clean);
+    list.insert(0, clean);
+    _savedTitlesByType[type.name] = list;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefSavedTitlesKey, jsonEncode(_savedTitlesByType));
   }
 
   Future<void> _saveZones() async {
@@ -155,16 +227,27 @@ class SmartLocationService extends ChangeNotifier {
     required String title,
     int quantity = 1,
     TaskPriority priority = TaskPriority.normal,
+    int? customIntervalMinutes,
     TaskRepeatType repeatType = TaskRepeatType.once,
     int? repeatWeekday,
     int? repeatDayOfMonth,
     bool isDailyRepeat = false,
     String? scheduledDateIso,
     String? scheduledTime,
+    List<String> scheduledTimes = const [],
+    String? timeWindowStart,
+    String? timeWindowEnd,
   }) async {
     final clean = title.trim();
     if (clean.isEmpty) return;
+    final zone = _zones.where((z) => z.id == zoneId).firstOrNull;
+    if (zone != null) {
+      await rememberTaskTitle(zone.type, clean);
+    }
     final effectiveRepeat = isDailyRepeat && repeatType == TaskRepeatType.once ? TaskRepeatType.daily : repeatType;
+    final effectiveTimes = scheduledTimes.isNotEmpty
+        ? scheduledTimes
+        : (scheduledTime != null && scheduledTime.contains(':') ? [scheduledTime] : const <String>[]);
     _tasks.insert(
       0,
       LocationTaskModel(
@@ -173,11 +256,15 @@ class SmartLocationService extends ChangeNotifier {
         title: clean,
         quantity: quantity.clamp(1, 999),
         priority: priority,
+        customIntervalMinutes: customIntervalMinutes,
         repeatType: effectiveRepeat,
         repeatWeekday: repeatWeekday,
         repeatDayOfMonth: repeatDayOfMonth,
         scheduledDateIso: scheduledDateIso,
-        scheduledTime: scheduledTime,
+        scheduledTime: effectiveTimes.isNotEmpty ? effectiveTimes.first : scheduledTime,
+        scheduledTimes: effectiveTimes,
+        timeWindowStart: timeWindowStart,
+        timeWindowEnd: timeWindowEnd,
         createdAtIso: DateTime.now().toIso8601String(),
       ),
     );
@@ -251,25 +338,42 @@ class SmartLocationService extends ChangeNotifier {
     required String title,
     required int quantity,
     TaskPriority priority = TaskPriority.normal,
+    int? customIntervalMinutes,
     TaskRepeatType repeatType = TaskRepeatType.once,
     int? repeatWeekday,
     int? repeatDayOfMonth,
     String? scheduledDateIso,
     String? scheduledTime,
+    List<String> scheduledTimes = const [],
+    String? timeWindowStart,
+    String? timeWindowEnd,
   }) async {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx == -1) return;
+    final zone = _zones.where((z) => z.id == _tasks[idx].zoneId).firstOrNull;
+    if (zone != null) {
+      await rememberTaskTitle(zone.type, title.trim());
+    }
+    final effectiveTimes = scheduledTimes.isNotEmpty
+        ? scheduledTimes
+        : (scheduledTime != null && scheduledTime.contains(':') ? [scheduledTime] : const <String>[]);
     _tasks[idx] = _tasks[idx].copyWith(
       title: title.trim(),
       quantity: quantity.clamp(1, 999),
       priority: priority,
+      customIntervalMinutes: customIntervalMinutes,
+      clearCustomInterval: customIntervalMinutes == null,
       repeatType: repeatType,
       repeatWeekday: repeatWeekday,
       repeatDayOfMonth: repeatDayOfMonth,
       scheduledDateIso: scheduledDateIso,
       clearScheduledDate: scheduledDateIso == null,
-      scheduledTime: scheduledTime,
-      clearScheduledTime: scheduledTime == null,
+      scheduledTime: effectiveTimes.isNotEmpty ? effectiveTimes.first : scheduledTime,
+      clearScheduledTime: effectiveTimes.isEmpty && scheduledTime == null,
+      scheduledTimes: effectiveTimes,
+      timeWindowStart: timeWindowStart,
+      timeWindowEnd: timeWindowEnd,
+      clearTimeWindow: timeWindowStart == null || timeWindowEnd == null,
     );
     await _saveTasks();
   }

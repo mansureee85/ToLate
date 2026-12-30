@@ -4,6 +4,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/controllers/finance_provider.dart';
 import '../../../../shared/enums/transaction_type.dart';
 import '../../../../shared/models/transaction_model.dart';
+import '../../../../shared/utils/item_name_normalizer.dart';
 import '../widgets/comparison_trend_chart.dart';
 
 class ComparisonItemEntry {
@@ -90,14 +91,14 @@ class ExpenseComparisonsController extends ChangeNotifier {
     final Map<String, double> curMap = {};
     final Map<String, String> catMap = {};
     for (final t in currentExpenses) {
-      final item = t.item ?? t.category ?? 'Other';
+      final item = ItemNameNormalizer.normalize(t.item, category: t.category);
       curMap[item] = (curMap[item] ?? 0.0) + t.amount;
       catMap[item] = t.category ?? 'Other';
     }
 
     final Map<String, double> prevMap = {};
     for (final t in previousExpenses) {
-      final item = t.item ?? t.category ?? 'Other';
+      final item = ItemNameNormalizer.normalize(t.item, category: t.category);
       prevMap[item] = (prevMap[item] ?? 0.0) + t.amount;
       catMap.putIfAbsent(item, () => t.category ?? 'Other');
     }
@@ -210,7 +211,9 @@ class ExpenseComparisonsController extends ChangeNotifier {
   }
 
   List<TransactionModel> getTransactionsForItem(String itemName) {
-    return currentExpenses.where((t) => (t.item ?? t.category ?? 'Other') == itemName).toList();
+    return currentExpenses
+        .where((t) => ItemNameNormalizer.normalize(t.item, category: t.category) == itemName)
+        .toList();
   }
 }
 

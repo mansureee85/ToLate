@@ -45,6 +45,8 @@ class ProfileExpenseFilterHelper {
           return !txDate.isBefore(startOfWeek) && !txDate.isAfter(today);
         case ProfileTimeFilter.monthly:
           return t.date.year == now.year && t.date.month == now.month;
+        case ProfileTimeFilter.yearly:
+          return t.date.year == now.year;
         case ProfileTimeFilter.custom:
           if (customRange == null) return true;
           final start = DateTime(customRange.start.year, customRange.start.month, customRange.start.day);

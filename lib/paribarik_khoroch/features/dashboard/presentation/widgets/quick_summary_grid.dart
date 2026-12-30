@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../shared/controllers/finance_provider.dart';
+import '../../../../shared/enums/transaction_type.dart';
 import '../../../loans/presentation/screens/receivables_screen.dart';
 import '../../../loans/presentation/screens/total_loan_details_screen.dart';
 
@@ -26,10 +29,23 @@ class QuickSummaryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final finance = context.watch<FinanceProvider>();
+    final now = DateTime.now();
+    final repayments = finance.getAllTransactions().where(
+          (t) => t.type == TransactionType.loanRepayment || t.type == TransactionType.creditCardPayment,
+        );
+    final monthRepaid = repayments
+        .where((t) => t.date.year == now.year && t.date.month == now.month)
+        .fold(0.0, (s, t) => s + t.amount);
+    final yearRepaid = repayments
+        .where((t) => t.date.year == now.year)
+        .fold(0.0, (s, t) => s + t.amount);
+
     final totalLoan = creditCardDue + loanOutstanding;
     final loanSubtitle = (creditCardDue > 0 || bankLoan > 0 || personalDebt > 0)
         ? 'কার্ড ${CurrencyFormatter.format(creditCardDue)} • ব্যাংক ${CurrencyFormatter.format(bankLoan)} • ধার ${CurrencyFormatter.format(personalDebt)}'
         : 'ক্রেডিট কার্ড + ব্যাংক + ব্যক্তিগত • বিস্তারিত দেখুন';
+    final repaidLine = 'এই মাসে শোধ: ${CurrencyFormatter.format(monthRepaid)} • ${now.year}-এ: ${CurrencyFormatter.format(yearRepaid)}';
 
     return Column(
       children: [
@@ -37,6 +53,7 @@ class QuickSummaryGrid extends StatelessWidget {
           context,
           title: 'Total Loan (মোট লোন)',
           subtitle: loanSubtitle,
+          extraLine: repaidLine,
           amount: totalLoan,
           icon: Icons.account_balance_wallet,
           color: AppColors.liabilityPurple,
@@ -65,6 +82,7 @@ class QuickSummaryGrid extends StatelessWidget {
     BuildContext context, {
     required String title,
     required String subtitle,
+    String? extraLine,
     required double amount,
     required IconData icon,
     required Color color,
@@ -96,6 +114,10 @@ class QuickSummaryGrid extends StatelessWidget {
                   children: [
                     Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                     Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    if (extraLine != null) ...[
+                      const SizedBox(height: 2),
+                      Text(extraLine, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF065F46))),
+                    ],
                   ],
                 ),
               ),

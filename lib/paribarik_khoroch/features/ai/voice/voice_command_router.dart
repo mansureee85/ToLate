@@ -11,6 +11,11 @@ import '../../office/presentation/screens/office_home_screen.dart';
 import '../../office/presentation/screens/office_meal_screen.dart';
 import '../../office/presentation/screens/office_transport_screen.dart';
 import '../../reports/services/monthly_pdf_report_service.dart';
+import '../../smart_location/models/location_zone_model.dart';
+import '../../smart_location/presentation/screens/smart_location_screen.dart';
+import '../../smart_location/presentation/widgets/add_location_task_sheet.dart';
+import '../../smart_location/services/smart_location_service.dart';
+import '../../smart_location/services/voice_reminder_parser.dart';
 
 class VoiceCommandRouter {
   static const _queryHints = [
@@ -69,10 +74,102 @@ class VoiceCommandRouter {
     return DateTime(year, month, 1);
   }
 
-  /// Handles pure voice navigation/report queries. Returns true if handled.
+  /// Handles pure voice navigation/report queries & location reminders. Returns true if handled.
   static bool tryHandle(BuildContext context, FinanceProvider finance, String rawText) {
-    if (!isQueryCommand(rawText)) return false;
     final l = rawText.trim().toLowerCase();
+    // 0. Smart Location Reminders & Mosque Auto-Silent via Voice
+    if (SmartLocationService.isVoiceReminderPhrase(rawText)) {
+      final nav = Navigator.of(context);
+      final rootCtx = nav.context;
+      final messenger = ScaffoldMessenger.of(rootCtx);
+      final openOnly = l.contains('দেখাও') || l.contains('খোলো') || l.contains('ওপেন') || l.contains('মসজিদ সাইলেন্ট');
+      nav.pop();
+      if (openOnly) {
+        nav.push(MaterialPageRoute(builder: (_) => const SmartLocationScreen()));
+      } else {
+        SmartLocationService.instance.init().then((_) {
+          final parsed = VoiceReminderParser.parse(rawText);
+          final zones = SmartLocationService.instance.zones;
+          final targetZone = zones.firstWhere(
+            (z) => z.type == parsed.zoneType,
+            orElse: () => zones.first,
+          );
+          final prefill = LocationTaskModel(
+            id: 'voice_draft',
+            zoneId: targetZone.id,
+            title: parsed.title,
+            quantity: parsed.quantity,
+            priority: parsed.priority,
+            customIntervalMinutes: parsed.customIntervalMinutes,
+            repeatType: parsed.repeatType,
+            repeatDayOfMonth: parsed.repeatDayOfMonth,
+            scheduledDateIso: parsed.scheduledDateIso,
+            scheduledTime: parsed.scheduledTime,
+            scheduledTimes: parsed.scheduledTimes,
+            timeWindowStart: parsed.timeWindowStart,
+            timeWindowEnd: parsed.timeWindowEnd,
+            createdAtIso: DateTime.now().toIso8601String(),
+          );
+          if (!rootCtx.mounted) return;
+          AddLocationTaskSheet.show(
+            rootCtx,
+            zone: targetZone,
+            zoneColor: switch (targetZone.type) {
+              ZoneType.quick => const Color(0xFFD84315),
+              ZoneType.office => const Color(0xFF00695C),
+              _ => const Color(0xFF1565C0),
+            },
+            voicePrefill: prefill,
+            onSave: ({
+              required String zoneId,
+              required String title,
+              required int qty,
+              required TaskPriority priority,
+              int? customIntervalMinutes,
+              required TaskRepeatType repeatType,
+              int? repeatDayOfMonth,
+              String? scheduledDateIso,
+              String? scheduledTime,
+              List<String> scheduledTimes = const [],
+              String? timeWindowStart,
+              String? timeWindowEnd,
+            }) async {
+              await SmartLocationService.instance.addTask(
+                zoneId: zoneId,
+                title: title,
+                quantity: qty,
+                priority: priority,
+                customIntervalMinutes: customIntervalMinutes,
+                repeatType: repeatType,
+                repeatDayOfMonth: repeatDayOfMonth,
+                scheduledDateIso: scheduledDateIso,
+                scheduledTime: scheduledTime,
+                scheduledTimes: scheduledTimes,
+                timeWindowStart: timeWindowStart,
+                timeWindowEnd: timeWindowEnd,
+              );
+              final zName = SmartLocationService.instance.zones
+                  .where((z) => z.id == zoneId)
+                  .firstOrNull
+                  ?.name ?? targetZone.name;
+              messenger.showSnackBar(
+                SnackBar(
+                  backgroundColor: const Color(0xFF00897B),
+                  content: Text('রিমাইন্ডার সেভ হয়েছে ($zName): $title'),
+                  action: SnackBarAction(
+                    label: 'দেখুন',
+                    textColor: Colors.white,
+                    onPressed: () => nav.push(MaterialPageRoute(builder: (_) => const SmartLocationScreen())),
+                  ),
+                ),
+              );
+            },
+          );
+        });
+      }
+      return true;
+    }
+    if (!isQueryCommand(rawText)) return false;
     final isSarmin = AppConstants.isSarminLockedBuild ||
         finance.settings.activeUser.toLowerCase().contains('sarmin') ||
         finance.settings.activeUser.toLowerCase().contains('sharmin');
