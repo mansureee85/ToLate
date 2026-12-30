@@ -78,13 +78,14 @@ class _LoginPhoneScreenState extends State<LoginPhoneScreen> {
       if (user != null && mounted) {
         await UserDataSyncService.syncAfterLogin(context);
         if (!mounted) return;
-        if (!_isSignUpMode &&
-            user.roles.isNotEmpty &&
-            user.displayName != null &&
-            user.displayName != 'ইউজার') {
-          context.go(RouteNames.home);
-        } else {
+        if (_isSignUpMode ||
+            authRepo.lastGoogleSignInWasNewUser ||
+            user.roles.isEmpty ||
+            user.displayName == null ||
+            user.displayName == 'ইউজার') {
           context.go(RouteNames.roleSelection);
+        } else {
+          context.go(RouteNames.home);
         }
       }
     } catch (e) {

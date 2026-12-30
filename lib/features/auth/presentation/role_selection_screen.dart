@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/app_colors.dart';
 import '../../../app/app_text_styles.dart';
 import '../../../app/route_names.dart';
@@ -19,6 +20,7 @@ class RoleSelectionScreen extends StatefulWidget {
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   final Set<UserRole> _selectedRoles = {UserRole.tenant};
+  String _messGender = 'boys'; // 'boys' = ছেলেদের মেস/হোস্টেল, 'girls' = মেয়েদের মেস/ছাত্রীনিবাস
 
   final List<Map<String, dynamic>> _roleOptions = [
     {
@@ -73,9 +75,47 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
   Future<void> _handleContinue() async {
     final authRepo = context.read<AuthRepository>();
-    await authRepo.updateProfile(roles: _selectedRoles.toList());
-    if (mounted) {
-      context.go(RouteNames.home);
+    final isMess = _selectedRoles.contains(UserRole.messBoarder);
+    String? bioUpdate;
+    if (isMess) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('tolate_mess_gender_pref', _messGender);
+      final existingBio = (authRepo.currentUser?.bio ?? '').trim();
+      if (existingBio.isEmpty) {
+        bioUpdate = _messGender == 'girls'
+            ? 'মেয়েদের মেস / ছাত্রীনিবাস'
+            : 'ছেলেদের মেস / ছাত্র হোস্টেল';
+      }
+    }
+
+    await authRepo.updateProfile(
+      roles: _selectedRoles.toList(),
+      bio: bioUpdate,
+    );
+    if (!mounted) return;
+
+    // Smart role-based immediate setup routing!
+    final isOwner = _selectedRoles.contains(UserRole.owner) ||
+        _selectedRoles.contains(UserRole.landlord);
+    final isTenantOrMess = _selectedRoles.contains(UserRole.tenant) ||
+        _selectedRoles.contains(UserRole.messBoarder);
+    final isSeller = _selectedRoles.contains(UserRole.seller);
+
+    final router = GoRouter.of(context);
+    if (isOwner) {
+      router.go(RouteNames.home);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        router.push(RouteNames.buildingSetup);
+      });
+    } else if (isTenantOrMess) {
+      router.go(RouteNames.home);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        router.push(RouteNames.currentResidence);
+      });
+    } else if (isSeller) {
+      router.go(RouteNames.postProperty);
+    } else {
+      router.go(RouteNames.home);
     }
   }
 
@@ -86,7 +126,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     final isWide = screenWidth > 600;
 
     return Scaffold(
-      backgroundColor: isWide ? const Color(0xFFF3F4F6) : Colors.white,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
         title: Text(context.tr('আপনার পরিচয় নির্বাচন করুন', 'Select Your Role')),
         elevation: 0,
@@ -153,9 +193,9 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
             constraints: const BoxConstraints(maxWidth: 540),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(isWide ? 16 : 0),
-                border: isWide ? Border.all(color: AppColors.border, width: 1.2) : null,
+                border: isWide ? Border.all(color: context.borderCol, width: 1.2) : null,
                 boxShadow: isWide
                     ? [
                         BoxShadow(
@@ -190,91 +230,177 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                           final role = opt['role'] as UserRole;
                           final isSelected = _selectedRoles.contains(role);
 
-                          return InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (isSelected) {
-                                  if (_selectedRoles.length > 1) {
-                                    _selectedRoles.remove(role);
-                                  }
-                                } else {
-                                  _selectedRoles.add(role);
-                                }
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primaryLight.withOpacity(0.4)
-                                    : AppColors.surface,
+                          return Column(
+                            children: [
+                              InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    if (isSelected) {
+                                      if (_selectedRoles.length > 1) {
+                                        _selectedRoles.remove(role);
+                                      }
+                                    } else {
+                                      _selectedRoles.add(role);
+                                    }
+                                  });
+                                },
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.primary : AppColors.border,
-                                  width: isSelected ? 1.8 : 1.0,
+                                child: Container(
+                                  margin: EdgeInsets.only(
+                                    bottom: (role == UserRole.messBoarder && isSelected) ? 6 : 12,
+                                  ),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? context.primaryTint
+                                        : context.cardBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? Theme.of(context).colorScheme.primary
+                                          : context.borderCol,
+                                      width: isSelected ? 1.8 : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? Theme.of(context).colorScheme.primary
+                                              : context.subtleBg,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          opt['icon'] as IconData,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : context.textSecondary,
+                                          size: 24,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              (isEn ? opt['titleEn'] : opt['titleBn']) as String,
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.bold,
+                                                color: isSelected
+                                                    ? Theme.of(context).colorScheme.primary
+                                                    : context.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              (isEn ? opt['descEn'] : opt['descBn']) as String,
+                                              style: AppTextStyles.bodySmall.copyWith(
+                                                color: context.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Checkbox(
+                                        value: isSelected,
+                                        activeColor: Theme.of(context).colorScheme.primary,
+                                        onChanged: (val) {
+                                          setState(() {
+                                            if (val == true) {
+                                              _selectedRoles.add(role);
+                                            } else if (_selectedRoles.length > 1) {
+                                              _selectedRoles.remove(role);
+                                            }
+                                          });
+                                        },
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppColors.primary
-                                          : AppColors.surfaceVariant,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      opt['icon'] as IconData,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : AppColors.textSecondary,
-                                      size: 24,
+                              // Boys vs Girls Hostel/Mess selector right under Mess Boarder
+                              if (role == UserRole.messBoarder && isSelected)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                                  decoration: BoxDecoration(
+                                    color: context.subtleBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.3),
                                     ),
                                   ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          (isEn ? opt['titleEn'] : opt['titleBn']) as String,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                            color: isSelected
-                                                ? AppColors.primary
-                                                : AppColors.textPrimary,
-                                          ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        context.tr(
+                                          'হোস্টেল / মেসের ধরন নির্বাচন করুন:',
+                                          'Select Hostel / Mess Type:',
                                         ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          (isEn ? opt['descEn'] : opt['descBn']) as String,
-                                          style: AppTextStyles.bodySmall.copyWith(
-                                            color: AppColors.textSecondary,
-                                          ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.textPrimary,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: ChoiceChip(
+                                              label: Center(
+                                                child: Text(
+                                                  context.tr('👦 ছেলেদের হোস্টেল/মেস', '👦 Boys Hostel/Mess'),
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _messGender == 'boys'
+                                                        ? Colors.white
+                                                        : context.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                              selected: _messGender == 'boys',
+                                              selectedColor: Theme.of(context).colorScheme.primary,
+                                              showCheckmark: false,
+                                              onSelected: (_) => setState(() => _messGender = 'boys'),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: ChoiceChip(
+                                              label: Center(
+                                                child: Text(
+                                                  context.tr('👧 মেয়েদের হোস্টেল/মেস', '👧 Girls Hostel/Mess'),
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _messGender == 'girls'
+                                                        ? Colors.white
+                                                        : context.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                              selected: _messGender == 'girls',
+                                              selectedColor: const Color(0xFFDB2777),
+                                              showCheckmark: false,
+                                              onSelected: (_) => setState(() => _messGender = 'girls'),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                                  Checkbox(
-                                    value: isSelected,
-                                    activeColor: AppColors.primary,
-                                    onChanged: (val) {
-                                      setState(() {
-                                        if (val == true) {
-                                          _selectedRoles.add(role);
-                                        } else if (_selectedRoles.length > 1) {
-                                          _selectedRoles.remove(role);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
+                                ),
+                            ],
                           );
                         }),
                       ],

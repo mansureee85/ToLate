@@ -34,6 +34,7 @@ class RouteNames {
   static const String photoGallery = '/property/:id/photos';
   static const String myListings = '/my-listings';
   static const String myBuildings = '/my-buildings';
+  static const String buildingSetup = '/my-buildings/setup';
   static const String compareProperties = '/compare';
 
   // Interactions

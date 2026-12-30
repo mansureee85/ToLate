@@ -38,6 +38,7 @@ import '../features/services/presentation/mess_meal_manager_screen.dart';
 import '../features/services/presentation/shifting_services_screen.dart';
 import '../paribarik_khoroch/features/smart_location/presentation/screens/smart_location_screen.dart';
 import '../features/services/presentation/wifi_isp_hub_screen.dart';
+import '../features/properties/presentation/building_setup_screen.dart';
 import '../features/properties/presentation/compare_properties_screen.dart';
 import '../features/properties/presentation/my_buildings_screen.dart';
 import '../features/properties/presentation/property_details_screen.dart';
@@ -175,6 +176,11 @@ class AppRouter {
         path: RouteNames.currentResidence,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const CurrentResidenceScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.buildingSetup,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const BuildingSetupScreen(),
       ),
       GoRoute(
         path: RouteNames.publicProfile,

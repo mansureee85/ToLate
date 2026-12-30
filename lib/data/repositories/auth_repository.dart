@@ -997,8 +997,12 @@ class AuthRepository extends ChangeNotifier {
   }
 
   /// Sign in or Sign up using Google Account.
+  bool _lastGoogleSignInWasNewUser = false;
+  bool get lastGoogleSignInWasNewUser => _lastGoogleSignInWasNewUser;
+
   Future<UserModel?> signInWithGoogle() async {
     _isGoogleLoading = true;
+    _lastGoogleSignInWasNewUser = false;
     notifyListeners();
 
     try {
@@ -1042,6 +1046,7 @@ class AuthRepository extends ChangeNotifier {
       );
 
       _currentUser = user;
+      _lastGoogleSignInWasNewUser = !foundInCloud;
 
       await prefs.remove('auth_admin_role');
       await _persistUserLocally(user);
