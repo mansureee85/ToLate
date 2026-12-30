@@ -494,59 +494,69 @@ class PropertyFeedCard extends StatelessWidget {
               ),
             ),
 
-            // 3. Optional Media Section (ONLY shown if user actually attached photo or video)
+            // 3. Optional Media Section (Shows FULL uncropped poster/photo cleanly!)
             if (hasPhotos && AppImageHelper.provider(listing.photoUrls.first) != null)
-              Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Image(
-                      image: AppImageHelper.provider(listing.photoUrls.first)!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
-                  ),
-                  if (listing.photoUrls.length > 1)
-                    Positioned(
-                      bottom: 10,
-                      right: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(6),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 500),
+                        child: Image(
+                          image: AppImageHelper.provider(listing.photoUrls.first)!,
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                         ),
-                        child: Text(
-                          '+${listing.photoUrls.length - 1} ছবি',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                      ),
+                      if (listing.photoUrls.length > 1)
+                        Positioned(
+                          bottom: 10,
+                          right: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '+${listing.photoUrls.length - 1} ${isEn ? "photos" : "ছবি"}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  if (hasVideo)
-                    Positioned(
-                      bottom: 10,
-                      left: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(6),
+                      if (hasVideo)
+                        Positioned(
+                          bottom: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.videocam_rounded, size: 14, color: Colors.white),
+                                const SizedBox(width: 4),
+                                Text(
+                                  isEn ? 'Video' : 'ভিডিও আছে',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.videocam_rounded, size: 14, color: Colors.white),
-                            SizedBox(width: 4),
-                            Text('ভিডিও আছে', style: TextStyle(color: Colors.white, fontSize: 11)),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               )
             else if (hasVideo)
               Container(
@@ -571,7 +581,7 @@ class PropertyFeedCard extends StatelessWidget {
 
             const Divider(height: 1),
 
-            // 3.5 Facebook-style Stats Bar (Likes, Comments, Verified Reviews & Eye-Icon View Count)
+            // 4. Clean Modern Icon + Inline Count Bar (No cluttered text labels!)
             Builder(
               builder: (context) {
                 SocialPostRepository? socialRepo;
@@ -589,138 +599,85 @@ class PropertyFeedCard extends StatelessWidget {
                 final likeCount = socialRepo?.getLikeCount(listing.id) ?? 0;
                 final isLiked = socialRepo?.isLikedBy(listing.id, currentUserId) ?? false;
                 final commentCount = socialRepo?.getCommentCount(listing.id) ?? 0;
+                final shareCount = socialRepo?.getShareCount(listing.id) ?? 0;
 
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Wrap(
-                              spacing: 10,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (likeCount > 0)
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.thumb_up_alt_rounded, size: 13, color: AppColors.primary),
-                                      const SizedBox(width: 4),
-                                      Text('$likeCount', style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5)),
-                                    ],
-                                  ),
-                                if (commentCount > 0)
-                                  Text(
-                                    context.tr(
-                                      '$commentCount কমেন্ট',
-                                      commentCount == 1 ? '1 comment' : '$commentCount comments',
-                                    ),
-                                    style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5),
-                                  ),
-                                if (isRental)
-                                  InkWell(
-                                    onTap: () => ListingReviewsSheet.show(context, listing),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.verified_user_outlined, size: 13, color: AppColors.primary),
-                                        const SizedBox(width: 3),
-                                        Text(
-                                          reviewCount > 0
-                                              ? context.tr('রিভিউ ($reviewCount)', 'Reviews ($reviewCount)')
-                                              : context.tr('ভাড়াটিয়া রিভিউ', 'Tenant Reviews'),
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          // Eye icon showing how many people viewed this post
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.visibility_outlined, size: 14, color: AppColors.textMuted),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${listing.viewCount}',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Row(
+                    children: [
+                      _PostActionButton(
+                        icon: isLiked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
+                        count: likeCount > 0 ? '$likeCount' : null,
+                        tooltip: context.tr('লাইক', 'Like'),
+                        color: isLiked ? Theme.of(context).colorScheme.primary : context.textSecondary,
+                        onTap: () => socialRepo?.toggleLike(
+                          listing.id,
+                          currentUserId,
+                          actorName: currentUserName,
+                          ownerUserId: listing.ownerUserId,
+                          postTitle: cleanTitle,
+                        ),
                       ),
-                    ),
-                    const Divider(height: 1),
-                    // 4. Facebook-style 4-Button Footer Bar (Like, Comment, Share, Save)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                      child: Row(
+                      const SizedBox(width: 6),
+                      _PostActionButton(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        count: commentCount > 0 ? '$commentCount' : null,
+                        tooltip: context.tr('কমেন্ট', 'Comment'),
+                        color: context.textSecondary,
+                        onTap: () => PostCommentsSheet.show(
+                          context,
+                          targetId: listing.id,
+                          title: cleanTitle,
+                          ownerName: listing.ownerDisplayName,
+                          ownerUserId: listing.ownerUserId,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      _PostActionButton(
+                        icon: Icons.share_outlined,
+                        count: shareCount > 0 ? '$shareCount' : null,
+                        tooltip: context.tr('শেয়ার', 'Share'),
+                        color: context.textSecondary,
+                        onTap: () {
+                          socialRepo?.recordShare(listing.id);
+                          _showShareSheet(context);
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      _PostActionButton(
+                        icon: isFavorite ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                        tooltip: context.tr('সেভ', 'Save'),
+                        color: isFavorite ? AppColors.accent : context.textSecondary,
+                        onTap: onFavoriteToggle,
+                      ),
+                      if (isRental) ...[
+                        const SizedBox(width: 6),
+                        _PostActionButton(
+                          icon: Icons.verified_user_outlined,
+                          count: reviewCount > 0 ? '$reviewCount' : null,
+                          tooltip: context.tr('ভাড়াটিয়া রিভিউ', 'Tenant Reviews'),
+                          color: Theme.of(context).colorScheme.primary,
+                          onTap: () => ListingReviewsSheet.show(context, listing),
+                        ),
+                      ],
+                      const Spacer(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: _PostActionButton(
-                              icon: isLiked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
-                              label: context.tr('লাইক', 'Like'),
-                              color: isLiked ? Theme.of(context).colorScheme.primary : context.textSecondary,
-                              onTap: () => socialRepo?.toggleLike(
-                                listing.id,
-                                currentUserId,
-                                actorName: currentUserName,
-                                ownerUserId: listing.ownerUserId,
-                                postTitle: cleanTitle,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: _PostActionButton(
-                              icon: Icons.chat_bubble_outline_rounded,
-                              label: context.tr('কমেন্ট', 'Comment'),
-                              color: context.textSecondary,
-                              onTap: () => PostCommentsSheet.show(
-                                context,
-                                targetId: listing.id,
-                                title: cleanTitle,
-                                ownerName: listing.ownerDisplayName,
-                                ownerUserId: listing.ownerUserId,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: _PostActionButton(
-                              icon: Icons.share_outlined,
-                              label: context.tr('শেয়ার', 'Share'),
-                              color: context.textSecondary,
-                              onTap: () {
-                                socialRepo?.recordShare(listing.id);
-                                _showShareSheet(context);
-                              },
-                            ),
-                          ),
-                          Expanded(
-                            child: _PostActionButton(
-                              icon: isFavorite ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                              label: isFavorite
-                                  ? context.tr('সেভড', 'Saved')
-                                  : context.tr('সেভ', 'Save'),
-                              color: isFavorite ? AppColors.accent : context.textSecondary,
-                              onTap: onFavoriteToggle,
+                          Icon(Icons.visibility_outlined, size: 15, color: context.textMuted),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${listing.viewCount}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: context.textMuted,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
@@ -733,41 +690,45 @@ class PropertyFeedCard extends StatelessWidget {
 
 class _PostActionButton extends StatelessWidget {
   final IconData icon;
-  final String label;
+  final String? count;
+  final String tooltip;
   final Color color;
   final VoidCallback onTap;
 
   const _PostActionButton({
     required this.icon,
-    required this.label,
+    this.count,
+    required this.tooltip,
     required this.color,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: color,
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: color),
+              if (count != null) ...[
+                const SizedBox(width: 4),
+                Text(
+                  count!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
                 ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     );
