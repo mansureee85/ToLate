@@ -125,10 +125,6 @@ class AppRouter {
             builder: (context, state) => const StudentMessFinanceHubScreen(),
           ),
           GoRoute(
-            path: RouteNames.saved,
-            builder: (context, state) => const SavedSearchesScreen(),
-          ),
-          GoRoute(
             path: RouteNames.profile,
             builder: (context, state) => const ProfileScreen(),
           ),
@@ -136,6 +132,11 @@ class AppRouter {
       ),
 
       // 3. Sub-pages
+      GoRoute(
+        path: RouteNames.saved,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SavedSearchesScreen(),
+      ),
       GoRoute(
         path: RouteNames.searchWizard,
         parentNavigatorKey: _rootNavigatorKey,

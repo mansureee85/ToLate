@@ -285,20 +285,14 @@ class _CustomerShellState extends State<CustomerShell> {
                 color: const Color(0xFF0D9488),
                 title: ctx.tr('সদস্য ও ইউজার খুঁজুন (Members)', 'Community Members Directory'),
                 subtitle: ctx.tr('অন্য ভাড়াটিয়া ও মালিকদের প্রোফাইল দেখুন ও চ্যাট করুন', 'View other members profiles & chat directly'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showMembersDirectorySheet(context);
-                },
+                onTap: () => _showMembersDirectorySheet(context),
               ),
               _ServiceMenuTile(
                 icon: Icons.favorite_border_rounded,
                 color: Colors.pinkAccent,
                 title: ctx.tr('সংরক্ষিত বাসাসমূহ', 'Saved Properties'),
                 subtitle: ctx.tr('আপনার পছন্দের সেভ করা বাসাগুলো দেখুন', 'View your favorited homes & flats'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.go(RouteNames.saved);
-                },
+                onTap: () => context.push(RouteNames.saved),
               ),
             ],
           ),

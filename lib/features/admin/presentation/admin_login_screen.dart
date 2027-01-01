@@ -76,7 +76,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         foregroundColor: Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go(RouteNames.home),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(RouteNames.loginPhone);
+            }
+          },
         ),
       ),
       body: Center(

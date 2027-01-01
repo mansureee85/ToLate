@@ -359,7 +359,7 @@ class _AdminAppControlScreenState extends State<AdminAppControlScreen> {
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.vpn_key_rounded, size: 18),
                         label: const Text('Gemini AI ও API Key পরিবর্তন করুন'),
-                        onPressed: () => context.go(RouteNames.adminAiSettings),
+                        onPressed: () => context.push(RouteNames.adminAiSettings),
                       ),
                     ),
                   ],

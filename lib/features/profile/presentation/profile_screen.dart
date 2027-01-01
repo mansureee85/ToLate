@@ -496,7 +496,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             count: savedCount,
                             label: context.tr('সংরক্ষিত', 'Saved'),
                             icon: Icons.favorite_border_rounded,
-                            onTap: () => context.go(RouteNames.saved),
+                            onTap: () => context.push(RouteNames.saved),
                           ),
                         ),
                         Container(width: 1, height: 32, color: context.borderCol),
