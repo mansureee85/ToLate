@@ -34,12 +34,14 @@ class MainActivity : FlutterActivity() {
     private val locationChannel = "com.paribarikkhoroch/smart_location"
     private val indoorNavChannel = "com.tolate.marketplace.tolate/indoor_nav"
     private val indoorStepsChannel = "com.tolate.marketplace.tolate/indoor_steps"
+    private val indoorHeadingChannel = "com.tolate.marketplace.tolate/indoor_heading"
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeech: String? = null
     private var sensorManager: SensorManager? = null
     private var stepListener: SensorEventListener? = null
+    private var headingListener: SensorEventListener? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -303,11 +305,48 @@ class MainActivity : FlutterActivity() {
                     stepListener = null
                 }
             })
+
+        // Native Live Compass Heading (0..360 deg) for Google-Maps-style Blue Dot Cone
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, indoorHeadingChannel)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+                    sensorManager = sm
+                    val rotSensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return
+                    var lastEmitMs = 0L
+                    val rotMatrix = FloatArray(9)
+                    val orientation = FloatArray(3)
+
+                    val listener = object : SensorEventListener {
+                        override fun onSensorChanged(event: SensorEvent?) {
+                            if (event == null) return
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs < 120) return
+                            lastEmitMs = now
+                            SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+                            SensorManager.getOrientation(rotMatrix, orientation)
+                            val deg = ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0)
+                            runOnUiThread { events?.success(deg) }
+                        }
+
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    headingListener = listener
+                    sm.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_UI)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    headingListener?.let { sensorManager?.unregisterListener(it) }
+                    headingListener = null
+                }
+            })
     }
 
     override fun onDestroy() {
         stepListener?.let { sensorManager?.unregisterListener(it) }
         stepListener = null
+        headingListener?.let { sensorManager?.unregisterListener(it) }
+        headingListener = null
         tts?.stop()
         tts?.shutdown()
         tts = null

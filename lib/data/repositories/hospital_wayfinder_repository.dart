@@ -74,6 +74,8 @@ class HospitalPlace {
   final String floorLabel;
   final String startGate;
   final List<WayfindingStep> steps;
+  final double? latitude;
+  final double? longitude;
   final String? landmarkPhotoUrl;
   final String contributorName;
   final int confirmationsCount;
@@ -91,6 +93,8 @@ class HospitalPlace {
     required this.floorLabel,
     this.startGate = 'মেইন গেট',
     required this.steps,
+    this.latitude,
+    this.longitude,
     this.landmarkPhotoUrl,
     this.contributorName = 'ToLate ভেরিফায়েড গাইড',
     this.confirmationsCount = 1,
@@ -114,6 +118,8 @@ class HospitalPlace {
         floorLabel: floorLabel,
         startGate: startGate,
         steps: steps ?? this.steps,
+        latitude: latitude,
+        longitude: longitude,
         landmarkPhotoUrl: landmarkPhotoUrl ?? this.landmarkPhotoUrl,
         contributorName: contributorName,
         confirmationsCount: confirmationsCount ?? this.confirmationsCount,
@@ -132,6 +138,8 @@ class HospitalPlace {
         'floorLabel': floorLabel,
         'startGate': startGate,
         'steps': steps.map((s) => s.toJson()).toList(),
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
         if (landmarkPhotoUrl != null) 'landmarkPhotoUrl': landmarkPhotoUrl,
         'contributorName': contributorName,
         'confirmationsCount': confirmationsCount,
@@ -154,6 +162,8 @@ class HospitalPlace {
             .whereType<Map>()
             .map((e) => WayfindingStep.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
         landmarkPhotoUrl: json['landmarkPhotoUrl']?.toString(),
         contributorName: (json['contributorName'] ?? 'ToLate গাইড').toString(),
         confirmationsCount: (json['confirmationsCount'] as num?)?.toInt() ?? 1,
@@ -555,6 +565,33 @@ class HospitalWayfinderRepository extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Real campus center coordinates (lat, lng) for major Bangladesh Government Medical Hospitals.
+  static (double, double) campusCenterFor(String hospitalName) {
+    final h = hospitalName.toLowerCase();
+    if (h.contains('রাজশাহী') || h.contains('rmch')) return (24.3740, 88.5877);
+    if (h.contains('বগুড়া') || h.contains('জিয়াউর')) return (24.8286, 89.3547);
+    if (h.contains('সিরাজগঞ্জ') || h.contains('মনসুর')) return (24.4534, 89.6989);
+    if (h.contains('পাবনা')) return (24.0064, 89.2372);
+    if (h.contains('ঢাকা মেডিকেল') || h.contains('dmch')) return (23.7259, 90.3976);
+    if (h.contains('পিজি') || h.contains('bsmmu')) return (23.7393, 90.3948);
+    if (h.contains('সলিমুল্লাহ') || h.contains('মিটফোর্ড')) return (23.7113, 90.4008);
+    if (h.contains('সোহরাওয়ার্দী')) return (23.7694, 90.3712);
+    if (h.contains('মুগদা')) return (23.7322, 90.4301);
+    if (h.contains('হৃদরোগ') || h.contains('nicvd')) return (23.7706, 90.3698);
+    if (h.contains('পঙ্গু') || h.contains('nitor')) return (23.7720, 90.3702);
+    if (h.contains('নিউরোসায়েন্স') || h.contains('nins')) return (23.7745, 90.3694);
+    if (h.contains('বার্ন')) return (23.7243, 90.4021);
+    if (h.contains('চট্টগ্রাম') || h.contains('cmch')) return (22.3592, 91.8304);
+    if (h.contains('কুমিল্লা')) return (23.4508, 91.2036);
+    if (h.contains('খুলনা') || h.contains('kmch')) return (22.8290, 89.5382);
+    if (h.contains('রংপুর') || h.contains('rpmch')) return (25.7647, 89.2335);
+    if (h.contains('দিনাজপুর')) return (25.6279, 88.6540);
+    if (h.contains('সিলেট') || h.contains('ওসমানী')) return (24.9016, 91.8535);
+    if (h.contains('বরিশাল') || h.contains('শের-ই-বাংলা')) return (22.6869, 90.3611);
+    if (h.contains('ময়মনসিংহ') || h.contains('mmch')) return (24.7426, 90.4090);
+    return (24.3740, 88.5877);
+  }
+
   /// Submits a new hospital ward/location contribution into the Admin verification queue.
   Future<HospitalContribution> submitContribution({
     required String hospitalName,
@@ -566,6 +603,8 @@ class HospitalWayfinderRepository extends ChangeNotifier {
     required String floorLabel,
     required String startGate,
     required List<WayfindingStep> steps,
+    double? latitude,
+    double? longitude,
     String? landmarkPhotoUrl,
     required String submittedByUid,
     required String submittedByName,
@@ -586,6 +625,8 @@ class HospitalWayfinderRepository extends ChangeNotifier {
       floorLabel: floorLabel,
       startGate: startGate,
       steps: steps,
+      latitude: latitude,
+      longitude: longitude,
       landmarkPhotoUrl: landmarkPhotoUrl,
       contributorName: submittedByName.trim().isEmpty ? 'কমিউনিটি গাইড' : submittedByName.trim(),
       confirmationsCount: 1,

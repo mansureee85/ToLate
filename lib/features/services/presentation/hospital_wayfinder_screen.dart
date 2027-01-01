@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:provider/provider.dart';
 import '../../../app/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
@@ -31,9 +33,11 @@ class HospitalWayfinderScreen extends StatefulWidget {
 class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _walkAnim;
+  final MapController _mapController = MapController();
   Timer? _idlePauseTimer;
   StreamSubscription<int>? _stepSub;
   StreamSubscription<Position>? _gpsSub;
+  StreamSubscription<double>? _headingSub;
 
   String _selectedHospital = HospitalWayfinderRepository.majorGovtHospitals.first;
   String _selectedStartPoint = 'আমার বর্তমান লোকেশন (অটো)';
@@ -41,10 +45,13 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
 
   // Navigation Mode State
   bool _isNavigating = false;
+  bool _use3DView = false; // Google Maps Real Map view by default, 1-tap toggle to 3D Human/Stairs view!
+  int? _selectedFloorFilter; // null = All floors, 0 = G, 1 = 2nd, 2 = 3rd, 3 = 4th
   bool _isCurrentlyWalking = false;
   bool _audioEnabled = true;
   int _currentStepIdx = 0;
   double _metersWalkedInStep = 0;
+  double _compassHeadingDeg = 0;
   Position? _lastGpsPos;
   DateTime? _lastStepDetectedAt;
   int _consecutiveSteps = 0;
@@ -71,12 +78,16 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
         }
       });
       _detectCurrentLocationAuto();
+      _headingSub = IndoorNavigationBridge.headingStream().listen((deg) {
+        if (mounted) setState(() => _compassHeadingDeg = deg);
+      });
     });
   }
 
   @override
   void dispose() {
     _stopNavigation(silent: true);
+    _headingSub?.cancel();
     _walkAnim.dispose();
     super.dispose();
   }
@@ -620,7 +631,7 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     );
   }
 
-  void _openContributeSheet() {
+  void _openContributeSheet({double? lat, double? lng}) {
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -629,7 +640,283 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => _ContributeHospitalPlaceSheet(defaultHospital: _selectedHospital),
+      builder: (_) => _ContributeHospitalPlaceSheet(
+        defaultHospital: _selectedHospital,
+        initialLat: lat,
+        initialLng: lng,
+      ),
+    );
+  }
+
+  /// Generates a campus LatLng for a ward/place (uses saved pin coords or deterministic offset around hospital center).
+  LatLng _coordsForPlace(HospitalPlace place, int index) {
+    if (place.latitude != null && place.longitude != null) {
+      return LatLng(place.latitude!, place.longitude!);
+    }
+    final (baseLat, baseLng) = HospitalWayfinderRepository.campusCenterFor(place.hospitalName);
+    final angle = (index * 1.15) % (math.pi * 2);
+    final radius = 0.00045 + (index % 3) * 0.00022;
+    return LatLng(
+      baseLat + math.sin(angle) * radius,
+      baseLng + math.cos(angle) * radius,
+    );
+  }
+
+  /// Reusable Google-Maps-Inspired real FlutterMap campus view with Blue Dot + Compass Cone,
+  /// Ward Markers, Blue Route Polyline, Indoor Floor Picker (G / 2 / 3 / 4), and Long-Press Pin Drop!
+  Widget _buildHospitalCampusMap({
+    required List<HospitalPlace> allPlaces,
+    required HospitalPlace? dest,
+    required bool isNavigationMode,
+  }) {
+    final (centerLat, centerLng) =
+        HospitalWayfinderRepository.campusCenterFor(_selectedHospital);
+    final campusCenter = LatLng(centerLat, centerLng);
+    final userPoint = _lastGpsPos != null
+        ? LatLng(_lastGpsPos!.latitude, _lastGpsPos!.longitude)
+        : LatLng(centerLat - 0.0006, centerLng - 0.0004);
+    final startPoint = Geolocator.distanceBetween(
+              userPoint.latitude,
+              userPoint.longitude,
+              campusCenter.latitude,
+              campusCenter.longitude,
+            ) <
+            1200
+        ? userPoint
+        : LatLng(centerLat - 0.00055, centerLng - 0.00035);
+
+    final visiblePlaces = _selectedFloorFilter == null
+        ? allPlaces
+        : allPlaces.where((p) => p.floorNumber == _selectedFloorFilter).toList();
+
+    LatLng? destPoint;
+    if (dest != null) {
+      final idx = allPlaces.indexWhere((p) => p.id == dest.id);
+      destPoint = _coordsForPlace(dest, idx < 0 ? 0 : idx);
+    }
+
+    final routePoints = <LatLng>[
+      startPoint,
+      if (destPoint != null) ...[
+        LatLng(
+          (startPoint.latitude + destPoint.latitude) / 2 + 0.00012,
+          (startPoint.longitude + destPoint.longitude) / 2 - 0.00008,
+        ),
+        destPoint,
+      ],
+    ];
+
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: destPoint ?? campusCenter,
+            initialZoom: isNavigationMode ? 18.2 : 17.2,
+            minZoom: 14,
+            maxZoom: 19.5,
+            onLongPress: (_, latLng) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('ম্যাপে পিন বসানো হয়েছে — এই জায়গার ওয়ার্ড/তথ্য যুক্ত করুন!'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+              _openContributeSheet(lat: latLng.latitude, lng: latLng.longitude);
+            },
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.tolate.marketplace.tolate',
+            ),
+            if (routePoints.length >= 2)
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: routePoints,
+                    strokeWidth: isNavigationMode ? 7.0 : 5.0,
+                    color: const Color(0xFF1A73E8),
+                    borderStrokeWidth: 2.0,
+                    borderColor: Colors.white,
+                  ),
+                ],
+              ),
+            MarkerLayer(
+              markers: [
+                // Ward / Department Markers
+                ...visiblePlaces.asMap().entries.map((entry) {
+                  final p = entry.value;
+                  final isSelected = dest != null && p.id == dest.id;
+                  final pt = _coordsForPlace(p, allPlaces.indexOf(p));
+                  return Marker(
+                    point: pt,
+                    width: isSelected ? 105 : 74,
+                    height: isSelected ? 40 : 30,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedDestination = p;
+                          _currentStepIdx = 0;
+                        });
+                      },
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFFDC2626)
+                                  : (p.category == 'emergency' || p.category == 'icu'
+                                      ? const Color(0xFFEA580C)
+                                      : const Color(0xFF0284C7)),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.white, width: 1.5),
+                              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                            ),
+                            child: Text(
+                              p.wardNumber.isNotEmpty
+                                  ? (p.category == 'ward' ? 'ওয়ার্ড ${p.wardNumber}' : p.wardNumber)
+                                  : p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                // Google Maps Blue Dot + Live Compass Heading Cone
+                Marker(
+                  point: startPoint,
+                  width: 52,
+                  height: 52,
+                  child: Transform.rotate(
+                    angle: _compassHeadingDeg * math.pi / 180.0,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                const Color(0xFF1A73E8).withValues(alpha: 0.35),
+                                const Color(0xFF1A73E8).withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const Positioned(
+                          top: 4,
+                          child: Icon(Icons.navigation_rounded, size: 16, color: Color(0xFF1A73E8)),
+                        ),
+                        Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A73E8),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2.5),
+                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+
+        // Right-side Google Maps Indoor Floor Picker (সব | G | ২ | ৩ | ৪) + Recenter
+        Positioned(
+          right: 10,
+          top: isNavigationMode ? 148 : 10,
+          child: Column(
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: context.cardBg.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6)],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _floorChipButton('সব', null),
+                    _floorChipButton('G', 0),
+                    _floorChipButton('২', 1),
+                    _floorChipButton('৩', 2),
+                    _floorChipButton('৪', 3),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              FloatingActionButton.small(
+                heroTag: isNavigationMode ? 'nav_recenter' : 'setup_recenter',
+                backgroundColor: context.cardBg,
+                foregroundColor: const Color(0xFF1A73E8),
+                onPressed: () {
+                  _mapController.move(destPoint ?? campusCenter, 18.0);
+                },
+                child: const Icon(Icons.my_location_rounded, size: 20),
+              ),
+            ],
+          ),
+        ),
+
+        if (!isNavigationMode)
+          Positioned(
+            left: 10,
+            bottom: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'ম্যাপে চেপে ধরলে নতুন ওয়ার্ড পিন করতে পারবেন',
+                style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _floorChipButton(String label, int? floorValue) {
+    final selected = _selectedFloorFilter == floorValue;
+    return InkWell(
+      onTap: () => setState(() => _selectedFloorFilter = floorValue),
+      child: Container(
+        width: 34,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF1A73E8) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : context.textPrimary,
+          ),
+        ),
+      ),
     );
   }
 
@@ -883,7 +1170,25 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+
+              // 3.5 Google-Maps-Style Live Campus Map Preview + Indoor Floor Picker + Long-Press Pin Drop
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  height: 205,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: context.borderCol),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: _buildHospitalCampusMap(
+                    allPlaces: places,
+                    dest: dest,
+                    isNavigationMode: false,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
 
               // 4. Static Route Overview Card (Google Maps style BEFORE tapping Start!)
               if (dest != null)
@@ -1048,122 +1353,190 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     );
   }
 
-  /// STATE 2: Live Walking 3D Navigation (Advances via Step Detector + GPS, speaks Bangla Audio, lets user edit/review wrong turns!)
+  /// STATE 2: Google-Maps-Inspired Live Navigation:
+  /// - Dark Green Google Maps Navigation HUD (#0F5338) with "Then (এরপর)" next-step preview
+  /// - Real Campus Map (Blue Dot + Live Compass Heading Cone + Blue Polyline + Floor Picker)
+  ///   with 1-tap toggle to 3D Human Walker & 3D Stairs View
+  /// - Bottom Google Maps ETA Card + Re-route ("পথ হারিয়েছি") + Wrong Turn Correction/Review
   Widget _buildLiveNavigationBody(HospitalPlace dest) {
+    final repo = context.watch<HospitalWayfinderRepository>();
+    final allPlaces = repo.placesForHospital(_selectedHospital);
     final steps = dest.steps;
     final safeIdx = _currentStepIdx.clamp(0, steps.length - 1);
     final activeStep = steps[safeIdx];
-    final remainingMeters = math.max(0, (activeStep.distanceMeters - _metersWalkedInStep).round());
+    final nextStep = (safeIdx + 1 < steps.length) ? steps[safeIdx + 1] : null;
+    final remainingStepMeters = math.max(0, (activeStep.distanceMeters - _metersWalkedInStep).round());
+    final totalRemainingMeters = remainingStepMeters +
+        steps.skip(safeIdx + 1).fold<int>(0, (acc, s) => acc + s.distanceMeters);
+    final remainingMins = math.max(1, (totalRemainingMeters / 55).ceil());
 
     return Stack(
       children: [
-        // 3D Perspective Road + 3D Stairs + 3D Walking Human Canvas (animates ONLY while walking!)
+        // Background: Real Google-Maps-Style Campus Map OR 3D Human/Stairs View
         Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _walkAnim,
-            builder: (_, __) => CustomPaint(
-              painter: _Hospital3DRoadPainter(
-                progress: _walkAnim.value,
-                isWalking: _isCurrentlyWalking,
-                direction: activeStep.direction,
-                turnAngle: activeStep.turnAngle,
-                floorLabel: activeStep.floorLabel,
-                destinationShort: dest.wardNumber.isNotEmpty ? 'ওয়ার্ড ${dest.wardNumber}' : dest.name,
-                isDark: context.isDark,
-              ),
-            ),
-          ),
+          child: _use3DView || activeStep.direction == 'stairs_up'
+              ? AnimatedBuilder(
+                  animation: _walkAnim,
+                  builder: (_, __) => CustomPaint(
+                    painter: _Hospital3DRoadPainter(
+                      progress: _walkAnim.value,
+                      isWalking: _isCurrentlyWalking,
+                      direction: activeStep.direction,
+                      turnAngle: activeStep.turnAngle,
+                      floorLabel: activeStep.floorLabel,
+                      destinationShort: dest.wardNumber.isNotEmpty ? 'ওয়ার্ড ${dest.wardNumber}' : dest.name,
+                      isDark: context.isDark,
+                    ),
+                  ),
+                )
+              : _buildHospitalCampusMap(
+                  allPlaces: allPlaces,
+                  dest: dest,
+                  isNavigationMode: true,
+                ),
         ),
 
-        // Top Live Turn Instruction + Remaining Distance + Audio Replay
+        // Top Google Maps Dark-Green (#0F5338) Turn-by-Turn Banner + "এরপর (Then)" Strip
         Positioned(
-          top: 12,
+          top: 10,
           left: 12,
           right: 12,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0C4A6E), Color(0xFF0284C7)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F5338),
+                  borderRadius: BorderRadius.vertical(
+                    top: const Radius.circular(16),
+                    bottom: Radius.circular(nextStep == null ? 16 : 0),
                   ),
-                  child: Icon(_directionIcon(activeStep.direction), color: Colors.white, size: 30),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(_directionIcon(activeStep.direction), color: Colors.white, size: 30),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF59E0B),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'আরো ~$remainingMeters মিটার • ${activeStep.floorLabel}',
-                              style: const TextStyle(
-                                color: Color(0xFF111827),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '$remainingStepMeters মিটার • ${activeStep.floorLabel}',
+                                  style: const TextStyle(
+                                    color: Color(0xFF111827),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ),
+                              const Spacer(),
+                              InkWell(
+                                onTap: () => IndoorNavigationBridge.speakBangla(activeStep.instruction),
+                                child: const Icon(Icons.replay_rounded, color: Colors.white, size: 20),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            activeStep.instruction,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              height: 1.3,
                             ),
                           ),
-                          const Spacer(),
-                          InkWell(
-                            onTap: () => IndoorNavigationBridge.speakBangla(activeStep.instruction),
-                            child: const Icon(Icons.replay_rounded, color: Colors.white, size: 20),
-                          ),
+                          if (activeStep.landmark.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              'চিহ্ন: ${activeStep.landmark}',
+                              style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 11.5),
+                            ),
+                          ],
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        activeStep.instruction,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          height: 1.32,
+                    ),
+                  ],
+                ),
+              ),
+              if (nextStep != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF0A3D29),
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'এরপর:',
+                        style: TextStyle(color: Color(0xFFA7F3D0), fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(_directionIcon(nextStep.direction), color: Colors.white, size: 15),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          '${nextStep.instruction} (${nextStep.floorLabel})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
                         ),
                       ),
-                      if (activeStep.landmark.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'চিহ্ন: ${activeStep.landmark}',
-                          style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 11.5),
-                        ),
-                      ],
                     ],
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
 
-        // Bottom Live Status + Correction/Review + Exit Bar (NO manual "Next/Prev Step" buttons!)
+        // Left-side 1-Tap Map <-> 3D Human/Stairs View Toggle Pill
+        Positioned(
+          left: 12,
+          bottom: 150,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: _use3DView ? const Color(0xFF0284C7) : context.cardBg,
+              foregroundColor: _use3DView ? Colors.white : context.textPrimary,
+              elevation: 4,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+            icon: Icon(_use3DView ? Icons.map_rounded : Icons.view_in_ar_rounded, size: 17),
+            label: Text(
+              _use3DView ? 'ম্যাপ ভিউ' : '৩D হিউম্যান ভিউ',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+            onPressed: () => setState(() => _use3DView = !_use3DView),
+          ),
+        ),
+
+        // Bottom Google Maps White ETA Card + Re-route + Correction/Review + Exit
         Positioned(
           left: 12,
           right: 12,
@@ -1173,13 +1546,13 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: context.cardBg.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(16),
+                color: context.cardBg.withValues(alpha: 0.96),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: context.borderCol),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.16),
-                    blurRadius: 12,
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 14,
                     offset: const Offset(0, 4),
                   ),
                 ],
@@ -1189,55 +1562,65 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        _isCurrentlyWalking ? Icons.directions_walk_rounded : Icons.accessibility_new_rounded,
-                        size: 18,
-                        color: _isCurrentlyWalking ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      Text(
+                        '$remainingMins মিনিট',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F5338),
+                        ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          _isCurrentlyWalking
-                              ? 'হাঁটা শনাক্ত হয়েছে — অটো গাইড চলছে (ধাপ ${safeIdx + 1}/${steps.length})'
-                              : 'স্থির আছেন — হাঁটা শুরু করলেই ৩D হিউম্যান ও অডিও অটো এগোবে',
-                          maxLines: 2,
+                          '($totalRemainingMeters মি. বাকি) • ${_isCurrentlyWalking ? 'হাঁটা চলছে' : 'স্থির আছেন'}',
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: context.textSecondary,
-                          ),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.textSecondary),
                         ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.alt_route_rounded, size: 15),
+                        label: const Text('রি-রুট', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        onPressed: () {
+                          _stopNavigation();
+                          _openStartPointPickerSheet(repo);
+                        },
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       SizedBox(
-                        height: 42,
+                        height: 40,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFEF4444),
                             side: const BorderSide(color: Color(0xFFEF4444)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                           ),
-                          icon: const Icon(Icons.close_rounded, size: 17),
-                          label: const Text('বন্ধ', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          label: const Text('বন্ধ', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                           onPressed: _stopNavigation,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: SizedBox(
-                          height: 42,
+                          height: 40,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFFFEF3C7),
                               foregroundColor: const Color(0xFFB45309),
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
                             ),
-                            icon: const Icon(Icons.edit_location_alt_rounded, size: 17),
+                            icon: const Icon(Icons.edit_location_alt_rounded, size: 16),
                             label: const Text(
                               'ভুল পথ? সংশোধন / রিভিউ',
                               maxLines: 1,
@@ -1251,7 +1634,7 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
                       if (activeStep.direction == 'stairs_up' || activeStep.direction == 'lift_up') ...[
                         const SizedBox(width: 8),
                         SizedBox(
-                          height: 42,
+                          height: 40,
                           child: FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFF10B981),
@@ -1933,8 +2316,14 @@ class _Hospital3DRoadPainter extends CustomPainter {
 /// Community Hospital Location Contribution Sheet (sends to Admin verification queue).
 class _ContributeHospitalPlaceSheet extends StatefulWidget {
   final String defaultHospital;
+  final double? initialLat;
+  final double? initialLng;
 
-  const _ContributeHospitalPlaceSheet({required this.defaultHospital});
+  const _ContributeHospitalPlaceSheet({
+    required this.defaultHospital,
+    this.initialLat,
+    this.initialLng,
+  });
 
   @override
   State<_ContributeHospitalPlaceSheet> createState() =>
@@ -2051,6 +2440,8 @@ class _ContributeHospitalPlaceSheetState
             floorLabel: floorLabel,
             startGate: _startGate,
             steps: steps,
+            latitude: widget.initialLat,
+            longitude: widget.initialLng,
             landmarkPhotoUrl: _photoUrl,
             submittedByUid: user?.id ?? 'guest',
             submittedByName: user?.displayName ?? 'কমিউনিটি গাইড',
