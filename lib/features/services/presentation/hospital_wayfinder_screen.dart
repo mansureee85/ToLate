@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -6,16 +7,19 @@ import '../../../app/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/media/media_picker.dart';
 import '../../../core/services/cloudinary_service.dart';
+import '../../../core/services/indoor_navigation_bridge.dart';
 import '../../../core/widgets/app_labeled_field.dart';
 import '../../../core/widgets/voice_input_sheet.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/hospital_wayfinder_repository.dart';
 
-/// Google-Maps-style Hospital Indoor Navigator with:
-/// - Clean full-title AppBar (never truncated)
-/// - Compact From (Auto Current Location / Manual Gate Dropdown) -> To (Dropdown + Type + Voice)
-/// - Instant Animated 3D Perspective Road Navigation View as soon as both are selected
-/// - Clean bottom "+ তথ্য যোগ করুন" button for community contributions
+/// Google-Maps-Style Hospital Indoor Navigator:
+/// - State 1 (Setup & Route Overview): Clean labeled From & To (Dropdown + Type + Voice + Auto-Add to Dropdown)
+///   with static route summary and "যাত্রা শুরু করুন (Start)" + "পথের ধাপ দেখুন" buttons. No auto-playing animation!
+/// - State 2 (Live Walking Navigation — starts ONLY on tapping Start):
+///   Real-time Step Detector + GPS advances the 3D Road ONLY when you walk,
+///   speaks Bangla Audio (TTS) automatically at every turn, and lets users report/edit wrong turns
+///   using East/West/North/South or facing-landmark Left/Right!
 class HospitalWayfinderScreen extends StatefulWidget {
   const HospitalWayfinderScreen({super.key});
 
@@ -26,34 +30,33 @@ class HospitalWayfinderScreen extends StatefulWidget {
 
 class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     with SingleTickerProviderStateMixin {
-  final TextEditingController _destSearchCtrl = TextEditingController();
   late final AnimationController _walkAnim;
+  Timer? _idlePauseTimer;
+  StreamSubscription<int>? _stepSub;
+  StreamSubscription<Position>? _gpsSub;
 
   String _selectedHospital = HospitalWayfinderRepository.majorGovtHospitals.first;
   String _selectedStartPoint = 'আমার বর্তমান লোকেশন (অটো)';
   HospitalPlace? _selectedDestination;
-  int _currentStep = 0;
-  bool _isWalking = true;
+
+  // Navigation Mode State
+  bool _isNavigating = false;
+  bool _isCurrentlyWalking = false;
+  bool _audioEnabled = true;
+  int _currentStepIdx = 0;
+  double _metersWalkedInStep = 0;
+  Position? _lastGpsPos;
+
   bool _isDetectingGps = false;
   String? _gpsLabel;
-  bool _confirmedCurrentRoute = false;
-
-  static const List<String> _startOptions = [
-    'আমার বর্তমান লোকেশন (অটো)',
-    'মেইন গেট',
-    'জরুরি বিভাগ (Emergency)',
-    'আউটডোর গেট',
-    'নতুন ভবন লিফট',
-    'পুরাতন ভবন সিঁড়ি',
-  ];
 
   @override
   void initState() {
     super.initState();
     _walkAnim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat();
+      duration: const Duration(milliseconds: 1400),
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -62,10 +65,7 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
         if (!mounted) return;
         final places = repo.placesForHospital(_selectedHospital);
         if (places.isNotEmpty && _selectedDestination == null) {
-          setState(() {
-            _selectedDestination = places.first; // Default: RMCH Ward 30 ready!
-            _destSearchCtrl.text = _placeDisplayLabel(places.first);
-          });
+          setState(() => _selectedDestination = places.first);
         }
       });
       _detectCurrentLocationAuto();
@@ -74,16 +74,9 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
 
   @override
   void dispose() {
+    _stopNavigation(silent: true);
     _walkAnim.dispose();
-    _destSearchCtrl.dispose();
     super.dispose();
-  }
-
-  String _placeDisplayLabel(HospitalPlace p) {
-    if (p.wardNumber.isNotEmpty && p.category == 'ward') {
-      return 'ওয়ার্ড ${p.wardNumber} — ${p.name}';
-    }
-    return p.name;
   }
 
   Future<void> _detectCurrentLocationAuto() async {
@@ -91,12 +84,7 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     try {
       final enabled = await Geolocator.isLocationServiceEnabled();
       if (!enabled) {
-        if (mounted) {
-          setState(() {
-            _gpsLabel = 'মেইন গেট (অটো)';
-            _isDetectingGps = false;
-          });
-        }
+        if (mounted) setState(() { _gpsLabel = 'মেইন গেট (অটো)'; _isDetectingGps = false; });
         return;
       }
       var perm = await Geolocator.checkPermission();
@@ -104,81 +92,151 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
         perm = await Geolocator.requestPermission();
       }
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() {
-            _gpsLabel = 'মেইন গেট (অটো)';
-            _isDetectingGps = false;
-          });
-        }
+        if (mounted) setState(() { _gpsLabel = 'মেইন গেট (অটো)'; _isDetectingGps = false; });
         return;
       }
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
+          accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 6),
         ),
       );
+      _lastGpsPos = pos;
       if (mounted) {
         setState(() {
-          _gpsLabel =
-              'বর্তমান লোকেশন (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
+          _gpsLabel = 'বর্তমান GPS লোকেশন (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
           _isDetectingGps = false;
         });
       }
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _gpsLabel = 'মেইন গেট (অটো)';
-          _isDetectingGps = false;
-        });
-      }
+      if (mounted) setState(() { _gpsLabel = 'মেইন গেট (অটো)'; _isDetectingGps = false; });
     }
   }
 
-  Future<void> _voiceSelectDestination(List<HospitalPlace> places) async {
-    final spoken = await VoiceInputSheet.dictateText(
-      context,
-      title: context.trRead('কোথায় যেতে চান বলুন', 'Speak Your Destination'),
-      exampleHint: context.trRead(
-        'যেমন: ৩০ নম্বর ওয়ার্ড, জরুরি বিভাগ, ICU, শিশু ওয়ার্ড, ব্লাড ব্যাংক',
-        'e.g. Ward 30, Emergency, ICU, Blood Bank',
-      ),
-      fieldHint: 'Bangladesh hospital ward number or department name',
-      samplePhrases: const ['৩০ নম্বর ওয়ার্ড', 'জরুরি বিভাগ', 'ICU'],
-    );
-    if (spoken == null || spoken.trim().isEmpty || !mounted) return;
+  void _startLiveNavigation() {
+    final dest = _selectedDestination;
+    if (dest == null || dest.steps.isEmpty) return;
 
-    final q = spoken.trim().toLowerCase();
-    HospitalPlace? matched;
-    for (final p in places) {
-      final hay = '${p.name} ${p.wardNumber} ${p.building} ${p.category}'.toLowerCase();
-      if (hay.contains(q) ||
-          (p.wardNumber.isNotEmpty && q.contains(p.wardNumber.toLowerCase()))) {
-        matched = p;
-        break;
-      }
-    }
     setState(() {
-      _destSearchCtrl.text = spoken.trim();
-      if (matched != null) {
-        _selectedDestination = matched;
-        _currentStep = 0;
-        _confirmedCurrentRoute = false;
-      }
+      _isNavigating = true;
+      _isCurrentlyWalking = false;
+      _currentStepIdx = 0;
+      _metersWalkedInStep = 0;
     });
-    if (matched == null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '“${spoken.trim()}” এখনো এই হাসপাতালে যুক্ত নেই। নিচের "+ তথ্য যোগ করুন" থেকে যুক্ত করতে পারেন।',
-          ),
-        ),
+
+    final firstStep = dest.steps.first;
+    if (_audioEnabled) {
+      IndoorNavigationBridge.speakBangla(
+        'যাত্রা শুরু হলো। ${firstStep.instruction}',
       );
     }
+
+    // 1. Listen to real-time Android Step Detector (each step ≈ 0.75 meters)
+    _stepSub?.cancel();
+    _stepSub = IndoorNavigationBridge.stepStream().listen((stepsDelta) {
+      if (!mounted || !_isNavigating) return;
+      _onMovementDetected(stepsDelta * 0.75);
+    });
+
+    // 2. Listen to live GPS stream as secondary outdoor/corridor distance tracker
+    _gpsSub?.cancel();
+    try {
+      _gpsSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.bestForNavigation,
+          distanceFilter: 2,
+        ),
+      ).listen((pos) {
+        if (!mounted || !_isNavigating) return;
+        if (_lastGpsPos != null) {
+          final dist = Geolocator.distanceBetween(
+            _lastGpsPos!.latitude,
+            _lastGpsPos!.longitude,
+            pos.latitude,
+            pos.longitude,
+          );
+          if (dist >= 1.5 && dist <= 35) {
+            _onMovementDetected(dist);
+          }
+        }
+        _lastGpsPos = pos;
+      }, onError: (_) {});
+    } catch (_) {}
   }
 
-  void _openDestinationPickerSheet(List<HospitalPlace> places) {
-    final queryCtrl = TextEditingController();
+  void _onMovementDetected(double deltaMeters) {
+    final dest = _selectedDestination;
+    if (dest == null || !_isNavigating) return;
+    final steps = dest.steps;
+    if (_currentStepIdx >= steps.length) return;
+
+    // Animate 3D road ONLY while actually walking; pause automatically 2.2s after stopping!
+    if (!_walkAnim.isAnimating) {
+      _walkAnim.repeat();
+    }
+    _idlePauseTimer?.cancel();
+    _idlePauseTimer = Timer(const Duration(milliseconds: 2200), () {
+      if (mounted) {
+        _walkAnim.stop();
+        setState(() => _isCurrentlyWalking = false);
+      }
+    });
+
+    final targetDist = steps[_currentStepIdx].distanceMeters.clamp(8, 120).toDouble();
+    final nextWalked = _metersWalkedInStep + deltaMeters;
+
+    if (nextWalked >= targetDist) {
+      if (_currentStepIdx < steps.length - 1) {
+        final nextIdx = _currentStepIdx + 1;
+        setState(() {
+          _isCurrentlyWalking = true;
+          _currentStepIdx = nextIdx;
+          _metersWalkedInStep = 0;
+        });
+        if (_audioEnabled) {
+          IndoorNavigationBridge.speakBangla(steps[nextIdx].instruction);
+        }
+      } else {
+        // Reached destination!
+        setState(() {
+          _isCurrentlyWalking = false;
+          _metersWalkedInStep = targetDist;
+        });
+        _walkAnim.stop();
+        if (_audioEnabled) {
+          IndoorNavigationBridge.speakBangla(
+            'অভিনন্দন! আপনি আপনার গন্তব্য ${dest.name}-এ পৌঁছে গেছেন।',
+          );
+        }
+      }
+    } else {
+      setState(() {
+        _isCurrentlyWalking = true;
+        _metersWalkedInStep = nextWalked;
+      });
+    }
+  }
+
+  void _stopNavigation({bool silent = false}) {
+    _stepSub?.cancel();
+    _stepSub = null;
+    _gpsSub?.cancel();
+    _gpsSub = null;
+    _idlePauseTimer?.cancel();
+    _idlePauseTimer = null;
+    _walkAnim.stop();
+    IndoorNavigationBridge.stopSpeaking();
+    if (!silent && mounted) {
+      setState(() {
+        _isNavigating = false;
+        _isCurrentlyWalking = false;
+        _metersWalkedInStep = 0;
+      });
+    }
+  }
+
+  void _openStartPointPickerSheet(HospitalWayfinderRepository repo) {
+    final typeCtrl = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -189,12 +247,10 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final q = queryCtrl.text.trim().toLowerCase();
-          final filtered = places.where((p) {
+          final q = typeCtrl.text.trim();
+          final options = repo.allStartPoints.where((opt) {
             if (q.isEmpty) return true;
-            return '${p.name} ${p.wardNumber} ${p.building} ${p.floorLabel} ${p.category}'
-                .toLowerCase()
-                .contains(q);
+            return opt.toLowerCase().contains(q.toLowerCase());
           }).toList();
 
           return Padding(
@@ -217,21 +273,31 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'কোথায় যেতে চান? (ওয়ার্ড / বিভাগ বাছুন)',
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: ctx.textPrimary,
-                  ),
+                  'বর্তমান অবস্থান (কোথায় আছেন?)',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ctx.textPrimary),
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  controller: queryCtrl,
-                  autofocus: true,
+                  controller: typeCtrl,
                   onChanged: (_) => setModalState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'লিখুন: ৩০, জরুরি, ICU, শিশু, ল্যাব...',
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'লিখুন বা নিচ থেকে বাছুন (যেমন: ওটি গেট)...',
+                    prefixIcon: const Icon(Icons.my_location_rounded, color: Color(0xFF10B981)),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                      onPressed: () async {
+                        final spoken = await VoiceInputSheet.dictateText(
+                          ctx,
+                          title: 'আপনি এখন কোথায় আছেন বলুন',
+                          exampleHint: 'যেমন: মেইন গেট, জরুরি বিভাগ, ২ নম্বর লিফট',
+                          fieldHint: 'Current location inside hospital in Bangla',
+                          samplePhrases: const ['মেইন গেট', 'জরুরি বিভাগ'],
+                        );
+                        if (spoken != null && spoken.trim().isNotEmpty) {
+                          setModalState(() => typeCtrl.text = spoken.trim());
+                        }
+                      },
+                    ),
                     filled: true,
                     fillColor: ctx.subtleBg,
                     border: OutlineInputBorder(
@@ -240,80 +306,51 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                if (q.isNotEmpty && !repo.allStartPoints.any((o) => o.toLowerCase() == q.toLowerCase())) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text('“$q” ড্রপডাউনে যুক্ত করে সিলেক্ট করুন'),
+                      onPressed: () async {
+                        await repo.addCustomStartPoint(q);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        setState(() => _selectedStartPoint = q);
+                      },
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 320),
-                  child: filtered.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'কোনো ওয়ার্ড পাওয়া যায়নি।',
-                                style: TextStyle(color: ctx.textSecondary),
-                              ),
-                              const SizedBox(height: 8),
-                              FilledButton.icon(
-                                icon: const Icon(Icons.add_location_alt_rounded, size: 17),
-                                label: const Text('এই ওয়ার্ডের তথ্য যোগ করুন'),
-                                onPressed: () {
-                                  Navigator.pop(ctx);
-                                  _openContributeSheet();
-                                },
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (_, i) {
-                            final p = filtered[i];
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                              leading: CircleAvatar(
-                                radius: 18,
-                                backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.14),
-                                child: Text(
-                                  p.wardNumber.isNotEmpty
-                                      ? (p.wardNumber.length > 3 ? p.wardNumber.substring(0, 3) : p.wardNumber)
-                                      : '🏥',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                p.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                  color: ctx.textPrimary,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${p.building} • ${p.floorLabel}',
-                                style: TextStyle(fontSize: 11.5, color: ctx.textSecondary),
-                              ),
-                              trailing: const Icon(Icons.navigation_rounded, color: Color(0xFF0284C7), size: 18),
-                              onTap: () {
-                                Navigator.pop(ctx);
-                                setState(() {
-                                  _selectedDestination = p;
-                                  _destSearchCtrl.text = _placeDisplayLabel(p);
-                                  _currentStep = 0;
-                                  _confirmedCurrentRoute = false;
-                                });
-                              },
-                            );
-                          },
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: options.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final opt = options[i];
+                      final isAuto = opt == 'আমার বর্তমান লোকেশন (অটো)';
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(
+                          isAuto ? Icons.gps_fixed_rounded : Icons.place_outlined,
+                          color: const Color(0xFF10B981),
+                          size: 20,
                         ),
+                        title: Text(
+                          isAuto && _gpsLabel != null ? _gpsLabel! : opt,
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ctx.textPrimary),
+                        ),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          setState(() => _selectedStartPoint = opt);
+                          if (isAuto) _detectCurrentLocationAuto();
+                        },
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -323,7 +360,8 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     );
   }
 
-  void _openContributeSheet({HospitalPlace? prefillPlace}) {
+  void _openDestinationPickerSheet(HospitalWayfinderRepository repo, List<HospitalPlace> places) {
+    final queryCtrl = TextEditingController();
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -332,10 +370,251 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => _ContributeHospitalPlaceSheet(
-        defaultHospital: _selectedHospital,
-        prefillPlace: prefillPlace,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final q = queryCtrl.text.trim();
+          final qLower = q.toLowerCase();
+          final filtered = places.where((p) {
+            if (qLower.isEmpty) return true;
+            return '${p.name} ${p.wardNumber} ${p.building} ${p.floorLabel} ${p.category}'
+                .toLowerCase()
+                .contains(qLower);
+          }).toList();
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'গন্তব্য নির্বাচন করুন (কোথায় যেতে চান?)',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ctx.textPrimary),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: queryCtrl,
+                  autofocus: true,
+                  onChanged: (_) => setModalState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'লিখুন বা বলুন: ওয়ার্ড ৩০, জরুরি, ICU, শিশু...',
+                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF0284C7)),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                      onPressed: () async {
+                        final spoken = await VoiceInputSheet.dictateText(
+                          ctx,
+                          title: 'কোথায় যেতে চান বলুন',
+                          exampleHint: 'যেমন: ৩০ নম্বর ওয়ার্ড, জরুরি বিভাগ, ICU',
+                          fieldHint: 'Hospital ward or department in Bangla',
+                          samplePhrases: const ['৩০ নম্বর ওয়ার্ড', 'জরুরি বিভাগ'],
+                        );
+                        if (spoken != null && spoken.trim().isNotEmpty) {
+                          setModalState(() => queryCtrl.text = spoken.trim());
+                        }
+                      },
+                    ),
+                    filled: true,
+                    fillColor: ctx.subtleBg,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                if (q.isNotEmpty && filtered.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0284C7)),
+                      icon: const Icon(Icons.add_location_alt_rounded, size: 18),
+                      label: Text('“$q” ড্রপডাউনে যুক্ত করে গন্তব্য করুন'),
+                      onPressed: () async {
+                        final user = context.read<AuthRepository>().currentUser;
+                        final created = await repo.addTypedDestination(
+                          hospitalName: _selectedHospital,
+                          typedName: q,
+                          startGate: _selectedStartPoint,
+                          submittedByUid: user?.id ?? 'guest',
+                          submittedByName: user?.displayName ?? 'ইউজার',
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        setState(() {
+                          _selectedDestination = created;
+                          _currentStepIdx = 0;
+                        });
+                      },
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final p = filtered[i];
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        leading: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                          child: Text(
+                            p.wardNumber.isNotEmpty
+                                ? (p.wardNumber.length > 3 ? p.wardNumber.substring(0, 3) : p.wardNumber)
+                                : '🏥',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0284C7),
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: ctx.textPrimary),
+                        ),
+                        subtitle: Text(
+                          '${p.building} • ${p.floorLabel}',
+                          style: TextStyle(fontSize: 11.5, color: ctx.textSecondary),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF0284C7)),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            _selectedDestination = p;
+                            _currentStepIdx = 0;
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
+    );
+  }
+
+  void _openStepsPreviewSheet(HospitalPlace dest) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: context.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${dest.name} — সম্পূর্ণ পথের ধাপসমূহ',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: ctx.textPrimary),
+            ),
+            const SizedBox(height: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: dest.steps.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final s = dest.steps[i];
+                  return Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: ctx.subtleBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          radius: 13,
+                          backgroundColor: const Color(0xFF0284C7),
+                          child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(s.instruction, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ctx.textPrimary)),
+                              if (s.landmark.isNotEmpty)
+                                Text('চিহ্ন: ${s.landmark}', style: TextStyle(fontSize: 11.5, color: ctx.textSecondary)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openStepCorrectionSheet(HospitalPlace place, int stepIndex) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: context.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _StepCorrectionReviewSheet(
+        place: place,
+        stepIndex: stepIndex,
+      ),
+    );
+  }
+
+  void _openContributeSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: context.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _ContributeHospitalPlaceSheet(defaultHospital: _selectedHospital),
     );
   }
 
@@ -367,552 +646,783 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
     if (_selectedDestination != null &&
         !places.any((p) => p.id == _selectedDestination!.id)) {
       _selectedDestination = places.isNotEmpty ? places.first : null;
-      _currentStep = 0;
+      _currentStepIdx = 0;
     }
 
     final dest = _selectedDestination;
-    final steps = dest?.steps ?? const <WayfindingStep>[];
-    final safeStepIdx = steps.isEmpty ? 0 : _currentStep.clamp(0, steps.length - 1);
-    final activeStep = steps.isNotEmpty ? steps[safeStepIdx] : null;
-    final isLastStep = steps.isNotEmpty && safeStepIdx >= steps.length - 1;
 
-    return Scaffold(
-      backgroundColor: context.scaffoldBg,
-      appBar: AppBar(
-        foregroundColor: Colors.white,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0C4A6E), Color(0xFF0284C7)],
+    return PopScope(
+      canPop: !_isNavigating,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isNavigating) {
+          _stopNavigation();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: context.scaffoldBg,
+        appBar: AppBar(
+          foregroundColor: Colors.white,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0C4A6E), Color(0xFF0284C7)],
+              ),
             ),
           ),
-        ),
-        title: Text(
-          context.tr('হাসপাতাল ওয়ার্ড নেভিগেটর', 'Hospital Ward Navigator'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 17.5,
-            fontWeight: FontWeight.w800,
+          title: Text(
+            _isNavigating
+                ? context.tr('লাইভ ওয়ার্ড গাইড', 'Live Ward Guide')
+                : context.tr('হাসপাতাল ওয়ার্ড নেভিগেটর', 'Hospital Ward Navigator'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w800),
           ),
+          actions: _isNavigating
+              ? [
+                  IconButton(
+                    icon: Icon(_audioEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                    tooltip: 'বাংলা অডিও গাইড অন/অফ',
+                    onPressed: () {
+                      setState(() => _audioEnabled = !_audioEnabled);
+                      if (!_audioEnabled) {
+                        IndoorNavigationBridge.stopSpeaking();
+                      } else if (dest != null && dest.steps.isNotEmpty) {
+                        IndoorNavigationBridge.speakBangla(
+                          dest.steps[_currentStepIdx.clamp(0, dest.steps.length - 1)].instruction,
+                        );
+                      }
+                    },
+                  ),
+                ]
+              : null,
         ),
+        body: _isNavigating && dest != null
+            ? _buildLiveNavigationBody(dest)
+            : _buildSetupAndOverviewBody(repo, hospitals, places, dest),
       ),
-      body: Column(
-        children: [
-          // 1. Compact Google-Maps-Style Route Selector Panel
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            decoration: BoxDecoration(
-              color: context.cardBg,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                // Hospital Selector Dropdown
-                Container(
-                  height: 42,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: context.subtleBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: context.borderCol),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _selectedHospital,
-                      isExpanded: true,
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF0284C7)),
-                      items: hospitals
-                          .map((h) => DropdownMenuItem(
-                                value: h,
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.local_hospital_rounded, color: Color(0xFFDC2626), size: 17),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        h,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: context.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v == null) return;
-                        final nextPlaces = repo.placesForHospital(v);
-                        setState(() {
-                          _selectedHospital = v;
-                          _selectedDestination = nextPlaces.isNotEmpty ? nextPlaces.first : null;
-                          _destSearchCtrl.text = _selectedDestination != null
-                              ? _placeDisplayLabel(_selectedDestination!)
-                              : '';
-                          _currentStep = 0;
-                          _confirmedCurrentRoute = false;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
+    );
+  }
 
-                // From (Auto Current Location / Manual Gate) -> To (Dropdown + Search + Voice)
-                Row(
-                  children: [
-                    // Vertical Connector Dots (Google Maps style)
-                    Column(
-                      children: [
-                        Container(
-                          width: 11,
-                          height: 11,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        Container(width: 2, height: 24, color: context.borderCol),
-                        const Icon(Icons.location_on_rounded, color: Color(0xFFEF4444), size: 15),
-                      ],
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          // FROM Dropdown
-                          Container(
-                            height: 40,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              color: context.subtleBg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: context.borderCol),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: _selectedStartPoint,
-                                isExpanded: true,
-                                icon: _isDetectingGps
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                    : const Icon(Icons.my_location_rounded, size: 16, color: Color(0xFF10B981)),
-                                items: _startOptions
-                                    .map((opt) => DropdownMenuItem(
-                                          value: opt,
-                                          child: Text(
-                                            opt == _startOptions.first && _gpsLabel != null
-                                                ? _gpsLabel!
-                                                : opt,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontSize: 12.5, color: context.textPrimary),
-                                          ),
-                                        ))
-                                    .toList(),
-                                onChanged: (v) {
-                                  if (v != null) {
-                                    setState(() => _selectedStartPoint = v);
-                                    if (v == _startOptions.first) {
-                                      _detectCurrentLocationAuto();
-                                    }
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // TO Selector (Tap for Dropdown/Search + Voice Mic)
-                          InkWell(
-                            onTap: () => _openDestinationPickerSheet(places),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              height: 42,
-                              padding: const EdgeInsets.only(left: 10, right: 4),
-                              decoration: BoxDecoration(
-                                color: context.isDark
-                                    ? const Color(0xFF1E293B)
-                                    : const Color(0xFFF0F9FF),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFF0284C7), width: 1.3),
-                              ),
+  /// STATE 1: Clean Google-Maps Setup + Static Route Overview (No auto-playing animation!)
+  Widget _buildSetupAndOverviewBody(
+    HospitalWayfinderRepository repo,
+    List<String> hospitals,
+    List<HospitalPlace> places,
+    HospitalPlace? dest,
+  ) {
+    final totalMeters = dest == null
+        ? 0
+        : dest.steps.fold<int>(0, (acc, s) => acc + s.distanceMeters);
+    final estMins = math.max(1, (totalMeters / 55).ceil());
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+            children: [
+              // 1. Hospital Dropdown
+              Text(
+                'হাসপাতাল নির্বাচন করুন',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.textSecondary),
+              ),
+              const SizedBox(height: 5),
+              Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: context.cardBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: context.borderCol),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedHospital,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0284C7)),
+                    items: hospitals
+                        .map((h) => DropdownMenuItem(
+                              value: h,
                               child: Row(
                                 children: [
+                                  const Icon(Icons.local_hospital_rounded, color: Color(0xFFDC2626), size: 18),
+                                  const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      dest != null
-                                          ? _placeDisplayLabel(dest)
-                                          : 'কোথায় যেতে চান? (ওয়ার্ড / জরুরি সিলেক্ট করুন)',
+                                      h,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: dest != null ? FontWeight.w800 : FontWeight.w500,
-                                        color: dest != null ? context.textPrimary : context.textMuted,
-                                      ),
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: context.textPrimary),
                                     ),
                                   ),
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                    icon: const Icon(Icons.mic_rounded, color: AppColors.accent, size: 20),
-                                    tooltip: 'ভয়েসে ওয়ার্ড বলুন',
-                                    onPressed: () => _voiceSelectDestination(places),
-                                  ),
-                                  const Icon(Icons.arrow_drop_down_rounded, color: Color(0xFF0284C7)),
                                 ],
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v == null) return;
+                      final nextPlaces = repo.placesForHospital(v);
+                      setState(() {
+                        _selectedHospital = v;
+                        _selectedDestination = nextPlaces.isNotEmpty ? nextPlaces.first : null;
+                        _currentStepIdx = 0;
+                      });
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // 2. FROM Box (Clear Label + Auto GPS + Dropdown + Write + Voice)
+              Text(
+                '🟢 বর্তমান অবস্থান (আপনি এখন কোথায় আছেন?)',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: context.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () => _openStartPointPickerSheet(repo),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: context.cardBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF10B981), width: 1.3),
+                  ),
+                  child: Row(
+                    children: [
+                      _isDetectingGps
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.my_location_rounded, color: Color(0xFF10B981), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _selectedStartPoint == 'আমার বর্তমান লোকেশন (অটো)' && _gpsLabel != null
+                              ? _gpsLabel!
+                              : _selectedStartPoint,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.textPrimary),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.arrow_drop_down_rounded, color: Color(0xFF10B981)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // 3. TO Box (Clear Label + 2-Line No-Truncation Display + Dropdown + Write + Voice)
+              Text(
+                '🔴 গন্তব্য (কোথায় যেতে চান?)',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: context.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () => _openDestinationPickerSheet(repo, places),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: context.isDark ? context.cardBg : const Color(0xFFF0F9FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF0284C7), width: 1.5),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on_rounded, color: Color(0xFFEF4444), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: dest == null
+                            ? Text(
+                                'ওয়ার্ড, জরুরি, ICU বা বিভাগ সিলেক্ট/লিখুন...',
+                                style: TextStyle(fontSize: 13.5, color: context.textMuted),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    dest.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: context.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${dest.building} • ${dest.floorLabel}',
+                                    style: TextStyle(fontSize: 12, color: context.textSecondary, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.arrow_drop_down_rounded, color: Color(0xFF0284C7)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 4. Static Route Overview Card (Google Maps style BEFORE tapping Start!)
+              if (dest != null)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: context.cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: context.borderCol),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.directions_walk_rounded, size: 16, color: Color(0xFF0284C7)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$estMins মিনিট (~$totalMeters মিটার)',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0284C7),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${dest.steps.length}টি ধাপ • ${dest.floorLabel}',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.textSecondary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        dest.steps.isNotEmpty ? dest.steps.first.instruction : '',
+                        style: TextStyle(fontSize: 13, height: 1.4, color: context.textPrimary),
+                      ),
+                      const SizedBox(height: 14),
+                      // Google-Maps-Style Start + Steps Buttons
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: SizedBox(
+                              height: 48,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0284C7),
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                icon: const Icon(Icons.navigation_rounded, size: 20),
+                                label: const Text(
+                                  'যাত্রা শুরু করুন',
+                                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                                ),
+                                onPressed: _startLiveNavigation,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 2,
+                            child: SizedBox(
+                              height: 48,
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF0284C7),
+                                  side: const BorderSide(color: Color(0xFF0284C7)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                icon: const Icon(Icons.list_alt_rounded, size: 18),
+                                label: const Text('ধাপ দেখুন', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                onPressed: () => _openStepsPreviewSheet(dest),
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      Text(
+                        '🔊 যাত্রা শুরু করলে আপনি হাঁটার সাথে সাথে অটোমেটিক ৩D রোড এগোবে ও বাংলায় অডিও গাইড করবে।',
+                        style: TextStyle(fontSize: 11.5, color: context.textSecondary),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: context.cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: context.borderCol),
+                  ),
+                  child: const Text(
+                    'এই হাসপাতালের ওয়ার্ড তথ্য এখনো নেই। উপরের গন্তব্য বক্সে ওয়ার্ডের নাম লিখুন অথবা নিচে "+ তথ্য যোগ করুন" চাপুন।',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // Clean Bottom Community Contribution Strip
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: context.cardBg,
+              border: Border(top: BorderSide(color: context.borderCol)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.add_location_alt_rounded, color: Color(0xFF0284C7), size: 19),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'নতুন ওয়ার্ড বা পথের তথ্য যুক্ত করতে চান?',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: context.textSecondary, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                    foregroundColor: const Color(0xFF0284C7),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  ),
+                  onPressed: _openContributeSheet,
+                  child: const Text('+ তথ্য যোগ করুন', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
 
-          // 2. Full Interactive 3D Perspective Road Navigation Canvas
-          Expanded(
-            child: dest == null || activeStep == null
-                ? _buildEmptyHospitalState()
-                : Stack(
+  /// STATE 2: Live Walking 3D Navigation (Advances via Step Detector + GPS, speaks Bangla Audio, lets user edit/review wrong turns!)
+  Widget _buildLiveNavigationBody(HospitalPlace dest) {
+    final steps = dest.steps;
+    final safeIdx = _currentStepIdx.clamp(0, steps.length - 1);
+    final activeStep = steps[safeIdx];
+    final remainingMeters = math.max(0, (activeStep.distanceMeters - _metersWalkedInStep).round());
+
+    return Stack(
+      children: [
+        // 3D Perspective Road Canvas (animates ONLY while walking!)
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _walkAnim,
+            builder: (_, __) => CustomPaint(
+              painter: _Hospital3DRoadPainter(
+                progress: _walkAnim.value,
+                direction: activeStep.direction,
+                floorLabel: activeStep.floorLabel,
+                destinationShort: dest.wardNumber.isNotEmpty ? 'ওয়ার্ড ${dest.wardNumber}' : dest.name,
+                isDark: context.isDark,
+              ),
+            ),
+          ),
+        ),
+
+        // Top Live Turn Instruction + Remaining Distance + Audio Replay
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0C4A6E), Color(0xFF0284C7)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.28),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(_directionIcon(activeStep.direction), color: Colors.white, size: 30),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Animated 3D Road Canvas
-                      Positioned.fill(
-                        child: AnimatedBuilder(
-                          animation: _walkAnim,
-                          builder: (_, __) => CustomPaint(
-                            painter: _Hospital3DRoadPainter(
-                              progress: _isWalking ? _walkAnim.value : 0.0,
-                              direction: activeStep.direction,
-                              floorLabel: activeStep.floorLabel,
-                              destinationShort: dest.wardNumber.isNotEmpty
-                                  ? 'ওয়ার্ড ${dest.wardNumber}'
-                                  : dest.name,
-                              stepIndex: safeStepIdx,
-                              totalSteps: steps.length,
-                              isDark: context.isDark,
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'আরো ~$remainingMeters মিটার • ${activeStep.floorLabel}',
+                              style: const TextStyle(
+                                color: Color(0xFF111827),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
+                          const Spacer(),
+                          InkWell(
+                            onTap: () => IndoorNavigationBridge.speakBangla(activeStep.instruction),
+                            child: const Icon(Icons.replay_rounded, color: Colors.white, size: 20),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        activeStep.instruction,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          height: 1.32,
                         ),
                       ),
-
-                      // Top Floating Turn-by-Turn Instruction Banner
-                      Positioned(
-                        top: 12,
-                        left: 12,
-                        right: 12,
-                        child: Container(
-                          padding: const EdgeInsets.all(13),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF0C4A6E), Color(0xFF0284C7)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.28),
-                                blurRadius: 14,
-                                offset: const Offset(0, 5),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  _directionIcon(activeStep.direction),
-                                  color: Colors.white,
-                                  size: 30,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFF59E0B),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            'ধাপ ${safeStepIdx + 1}/${steps.length} • ${activeStep.floorLabel}',
-                                            style: const TextStyle(
-                                              color: Color(0xFF111827),
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        InkWell(
-                                          onTap: () => setState(() => _isWalking = !_isWalking),
-                                          child: Icon(
-                                            _isWalking ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded,
-                                            color: Colors.white70,
-                                            size: 20,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      activeStep.instruction,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.3,
-                                      ),
-                                    ),
-                                    if (activeStep.landmark.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'চিহ্ন: ${activeStep.landmark}',
-                                        style: const TextStyle(
-                                          color: Color(0xFFBAE6FD),
-                                          fontSize: 11.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                      if (activeStep.landmark.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'চিহ্ন: ${activeStep.landmark}',
+                          style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 11.5),
                         ),
-                      ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
 
-                      // Bottom Floating Navigation Controls on top of 3D View
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: context.cardBg.withValues(alpha: 0.94),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: context.borderCol),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.14),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${dest.building} • ${dest.floorLabel} • ✓ ${dest.confirmationsCount + (_confirmedCurrentRoute ? 1 : 0)} নিশ্চিত',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: context.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  InkWell(
-                                    onTap: _confirmedCurrentRoute
-                                        ? null
-                                        : () {
-                                            setState(() => _confirmedCurrentRoute = true);
-                                            repo.confirmPlaceAccuracy(dest.id);
-                                          },
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          _confirmedCurrentRoute ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                                          size: 14,
-                                          color: const Color(0xFF059669),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Text(
-                                          _confirmedCurrentRoute ? 'সঠিক ✓' : 'সঠিক পথ',
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF059669),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 42,
-                                      child: OutlinedButton(
-                                        onPressed: safeStepIdx > 0
-                                            ? () => setState(() => _currentStep--)
-                                            : null,
-                                        child: const Text('← আগের ধাপ', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 2,
-                                    child: SizedBox(
-                                      height: 42,
-                                      child: FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: isLastStep
-                                              ? const Color(0xFF10B981)
-                                              : const Color(0xFF0284C7),
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        icon: Icon(
-                                          isLastStep ? Icons.check_circle_rounded : Icons.directions_walk_rounded,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          isLastStep ? 'গন্তব্যে পৌঁছে গেছি ✓' : 'পরবর্তী ধাপে এগোন →',
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                                        ),
-                                        onPressed: () {
-                                          if (isLastStep) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text('${dest.name}-এ সফলভাবে পৌঁছেছেন!'),
-                                                backgroundColor: AppColors.success,
-                                              ),
-                                            );
-                                            setState(() => _currentStep = 0);
-                                          } else {
-                                            setState(() => _currentStep++);
-                                          }
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+        // Bottom Live Status + Correction/Review + Exit Bar (NO manual "Next/Prev Step" buttons!)
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 12,
+          child: SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: context.cardBg.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: context.borderCol),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.16),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        _isCurrentlyWalking ? Icons.directions_walk_rounded : Icons.accessibility_new_rounded,
+                        size: 18,
+                        color: _isCurrentlyWalking ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _isCurrentlyWalking
+                              ? 'হাঁটা শনাক্ত হয়েছে — অটো গাইড চলছে (ধাপ ${safeIdx + 1}/${steps.length})'
+                              : 'হাঁটা শুরু করুন — পা বাড়ালেই ৩D রোড ও অডিও অটো এগোবে',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.textSecondary,
                           ),
                         ),
                       ),
                     ],
                   ),
-          ),
-
-          // 3. Clean Bottom Community Contribution Strip
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: context.cardBg,
-                border: Border(top: BorderSide(color: context.borderCol)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.add_location_alt_rounded, color: Color(0xFF0284C7), size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      context.tr('নতুন ওয়ার্ড বা পথের তথ্য জানেন?', 'Know a ward or route here?'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: context.textSecondary, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      foregroundColor: const Color(0xFF0284C7),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    ),
-                    onPressed: () => _openContributeSheet(),
-                    child: const Text(
-                      '+ তথ্য যোগ করুন',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      SizedBox(
+                        height: 42,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
+                            side: const BorderSide(color: Color(0xFFEF4444)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          icon: const Icon(Icons.close_rounded, size: 17),
+                          label: const Text('বন্ধ', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          onPressed: _stopNavigation,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 42,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFEF3C7),
+                              foregroundColor: const Color(0xFFB45309),
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                            ),
+                            icon: const Icon(Icons.edit_location_alt_rounded, size: 17),
+                            label: const Text(
+                              'ভুল পথ? সংশোধন / রিভিউ',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                            ),
+                            onPressed: () => _openStepCorrectionSheet(dest, safeIdx),
+                          ),
+                        ),
+                      ),
+                      if (activeStep.direction == 'stairs_up' || activeStep.direction == 'lift_up') ...[
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 42,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                            ),
+                            onPressed: () => _onMovementDetected(activeStep.distanceMeters.toDouble()),
+                            child: const Text('তলায় উঠেছি', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
 
-  Widget _buildEmptyHospitalState() {
-    return Center(
+/// Live Navigation Route Correction & Landmark-Facing Review Sheet
+/// (e.g., "ওটির সামনে দাঁড়িয়ে মুখ করে হাতের ডানে / পূর্ব দিকে / ওয়ার্ড ৩০ লেখা বোর্ডের দিকে মুখ করে হাতের বামে").
+class _StepCorrectionReviewSheet extends StatefulWidget {
+  final HospitalPlace place;
+  final int stepIndex;
+
+  const _StepCorrectionReviewSheet({
+    required this.place,
+    required this.stepIndex,
+  });
+
+  @override
+  State<_StepCorrectionReviewSheet> createState() =>
+      _StepCorrectionReviewSheetState();
+}
+
+class _StepCorrectionReviewSheetState extends State<_StepCorrectionReviewSheet> {
+  final _landmarkCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  String _selectedDirection = 'হাতের ডানে';
+  bool _isSaving = false;
+
+  static const List<String> _directionChoices = [
+    'হাতের ডানে',
+    'হাতের বামে',
+    'সোজা সামনে',
+    'পূর্ব দিকে',
+    'পশ্চিম দিকে',
+    'উত্তর দিকে',
+    'দক্ষিণ দিকে',
+    'সিঁড়ি দিয়ে উপরে',
+    'লিফট দিয়ে উপরে',
+  ];
+
+  @override
+  void dispose() {
+    _landmarkCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _dictateCorrection() async {
+    final spoken = await VoiceInputSheet.dictateText(
+      context,
+      title: 'সঠিক দিক ও চিহ্ন মুখে বলুন',
+      exampleHint: 'যেমন: ওটির সামনে দাঁড়িয়ে মুখ করে হাতের ডানে অথবা ওয়ার্ড ৩০ বোর্ডের দিকে মুখ করে হাতের বামে',
+      fieldHint: 'Bangla indoor hospital landmark facing direction correction',
+      samplePhrases: const [
+        'ওটির সামনে দাঁড়িয়ে মুখ করে হাতের ডানে গেলেই ৩০ নম্বর ওয়ার্ড',
+        'ওয়ার্ড ৩০ লেখা বোর্ডের দিকে মুখ করে হাতের বামে সিঁড়ি',
+      ],
+    );
+    if (spoken != null && spoken.trim().isNotEmpty && mounted) {
+      setState(() => _noteCtrl.text = spoken.trim());
+    }
+  }
+
+  Future<void> _submit() async {
+    final user = context.read<AuthRepository>().currentUser;
+    setState(() => _isSaving = true);
+    try {
+      await context.read<HospitalWayfinderRepository>().submitStepCorrection(
+            place: widget.place,
+            stepIndex: widget.stepIndex,
+            correctedDirectionLabel: _selectedDirection,
+            facingLandmark: _landmarkCtrl.text,
+            detailNote: _noteCtrl.text,
+            submittedByUid: user?.id ?? 'guest',
+            submittedByName: user?.displayName ?? 'কমিউনিটি গাইড',
+            submittedByPhone: user?.phoneNumber ?? '',
+          );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('ধন্যবাদ! আপনার পথ সংশোধন/রিভিউ যাচাইয়ের জন্য পাঠানো হয়েছে। অ্যাপ্রুভ হলেই সবাই সঠিক পথ পাবে!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(context).viewInsets.bottom + 18),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.map_rounded, size: 54, color: Color(0xFF0284C7)),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(
-              '$_selectedHospital-এর ওয়ার্ড তথ্য এখনো যুক্ত হয়নি',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: context.textPrimary),
+              'পথ সংশোধন / রিভিউ দিন (ধাপ ${widget.stepIndex + 1})',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.textPrimary),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
-              'আপনি এই হাসপাতালের ইমার্জেন্সি, ওয়ার্ড বা ল্যাবের পথ যোগ করলে অ্যাডমিন যাচাই করেই ৩D গাইডে যুক্ত করে দেবে!',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: context.textSecondary),
+              'কোনো জায়গার দিকে মুখ করে হাতের ডান/বাম অথবা পূর্ব-পশ্চিম-উত্তর-দক্ষিণ উল্লেখ করলে নতুন মানুষ সহজেই চিনতে পারবে।',
+              style: TextStyle(fontSize: 12, color: context.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Text('সঠিক দিক কোনটি?', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.textPrimary)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _directionChoices.map((d) {
+                final selected = _selectedDirection == d;
+                return ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  selected: selected,
+                  selectedColor: const Color(0xFF0284C7),
+                  label: Text(d, style: TextStyle(fontSize: 11.5, color: selected ? Colors.white : context.textPrimary)),
+                  onSelected: (_) => setState(() => _selectedDirection = d),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            AppLabeledField(
+              label: 'কোন জায়গা বা বোর্ডের দিকে মুখ করে? (পয়েন্ট-আউট)',
+              child: TextField(
+                controller: _landmarkCtrl,
+                decoration: AppLabeledField.decoration(
+                  hint: 'যেমন: ওটির সামনে মুখ করে / ওয়ার্ড ৩০ বোর্ডের দিকে মুখ করে',
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            AppLabeledField(
+              label: 'বিস্তারিত সংশোধন / রিভিউ (লিখুন বা 🎙️ বলুন)',
+              child: TextField(
+                controller: _noteCtrl,
+                maxLines: 3,
+                decoration: AppLabeledField.decoration(
+                  hint: 'যেমন: এখানে ডান নয়, ওটির দিকে মুখ করে হাতের বামে ২০ কদম এগোলেই ওয়ার্ড ৩০',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
+                    onPressed: _dictateCorrection,
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _isSaving ? null : _submit,
+                child: _isSaving
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('সংশোধন ও রিভিউ পাঠান', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               ),
-              icon: const Icon(Icons.add_location_alt_rounded, size: 18),
-              label: const Text('প্রথম ওয়ার্ডের তথ্য যোগ করুন'),
-              onPressed: () => _openContributeSheet(),
             ),
           ],
         ),
@@ -921,14 +1431,12 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
   }
 }
 
-/// Animated 3D Perspective Road & Corridor Navigation Canvas (60 FPS, zero external SDK).
+/// 3D Perspective Road Canvas (animates ONLY while user is walking!).
 class _Hospital3DRoadPainter extends CustomPainter {
   final double progress;
   final String direction;
   final String floorLabel;
   final String destinationShort;
-  final int stepIndex;
-  final int totalSteps;
   final bool isDark;
 
   const _Hospital3DRoadPainter({
@@ -936,8 +1444,6 @@ class _Hospital3DRoadPainter extends CustomPainter {
     required this.direction,
     required this.floorLabel,
     required this.destinationShort,
-    required this.stepIndex,
-    required this.totalSteps,
     required this.isDark,
   });
 
@@ -953,7 +1459,6 @@ class _Hospital3DRoadPainter extends CustomPainter {
             : 0.0;
     final vanishX = w * 0.5 + curveShift;
 
-    // 1. Sky / Indoor Ceiling Gradient
     final skyPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -964,7 +1469,6 @@ class _Hospital3DRoadPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, w, horizonY + 20));
     canvas.drawRect(Rect.fromLTWH(0, 0, w, horizonY + 20), skyPaint);
 
-    // 2. Ground / Hospital Floor Plane
     final groundPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -975,11 +1479,8 @@ class _Hospital3DRoadPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, horizonY, w, h - horizonY));
     canvas.drawRect(Rect.fromLTWH(0, horizonY, w, h - horizonY), groundPaint);
 
-    // 3. 3D Side Hospital Building Walls / Corridor Blocks
-    final wallPaintLeft = Paint()
-      ..color = isDark ? const Color(0xFF334155) : const Color(0xFFFFFFFF);
-    final wallPaintRight = Paint()
-      ..color = isDark ? const Color(0xFF283548) : const Color(0xFFF1F5F9);
+    final wallPaintLeft = Paint()..color = isDark ? const Color(0xFF334155) : const Color(0xFFFFFFFF);
+    final wallPaintRight = Paint()..color = isDark ? const Color(0xFF283548) : const Color(0xFFF1F5F9);
     final wallBorder = Paint()
       ..color = isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)
       ..style = PaintingStyle.stroke
@@ -1003,7 +1504,6 @@ class _Hospital3DRoadPainter extends CustomPainter {
     canvas.drawPath(rightWall, wallPaintRight);
     canvas.drawPath(rightWall, wallBorder);
 
-    // 4. 3D Perspective Road Surface
     final roadPath = Path()
       ..moveTo(vanishX - 24, horizonY)
       ..lineTo(vanishX + 24, horizonY)
@@ -1021,7 +1521,6 @@ class _Hospital3DRoadPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, horizonY, w, h - horizonY));
     canvas.drawPath(roadPath, roadPaint);
 
-    // Glowing Blue Side Curbs
     final curbPaint = Paint()
       ..color = const Color(0xFF38BDF8)
       ..strokeWidth = 3
@@ -1029,10 +1528,8 @@ class _Hospital3DRoadPainter extends CustomPainter {
     canvas.drawLine(Offset(vanishX - 24, horizonY), Offset(w * 0.08, h), curbPaint);
     canvas.drawLine(Offset(vanishX + 24, horizonY), Offset(w * 0.92, h), curbPaint);
 
-    // 5. Animated 3D Walking Chevrons (Forward Motion Effect!)
     const chevronCount = 7;
     for (int i = 0; i < chevronCount; i++) {
-      // Moves from horizon (0.05) toward viewer (1.0) so it feels like walking forward
       final rawT = ((i / chevronCount) + progress) % 1.0;
       final depth = math.pow(rawT, 1.85).toDouble();
       final y = horizonY + (h - horizonY) * depth;
@@ -1042,9 +1539,7 @@ class _Hospital3DRoadPainter extends CustomPainter {
       final alpha = (0.25 + 0.75 * (1.0 - (depth - 0.5).abs())).clamp(0.15, 0.95);
 
       final chevPaint = Paint()
-        ..color = (direction == 'arrive'
-                ? const Color(0xFF34D399)
-                : const Color(0xFF38BDF8))
+        ..color = (direction == 'arrive' ? const Color(0xFF34D399) : const Color(0xFF38BDF8))
             .withValues(alpha: alpha)
         ..strokeWidth = 2.5 + 3.5 * depth
         ..strokeCap = StrokeCap.round
@@ -1058,9 +1553,8 @@ class _Hospital3DRoadPainter extends CustomPainter {
       canvas.drawPath(chevPath, chevPaint);
     }
 
-    // 6. 3D Destination / Stairs / Lift Portal at Horizon
     final portalRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(vanishX, horizonY - 10), width: 118, height: 34),
+      Rect.fromCenter(center: Offset(vanishX, horizonY - 10), width: 124, height: 34),
       const Radius.circular(10),
     );
     final portalColor = direction == 'arrive'
@@ -1090,32 +1584,20 @@ class _Hospital3DRoadPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: portalLabel,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w900,
-        ),
+        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
       ),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: 110);
-    tp.paint(
-      canvas,
-      Offset(vanishX - tp.width / 2, horizonY - 10 - tp.height / 2),
-    );
+    )..layout(maxWidth: 116);
+    tp.paint(canvas, Offset(vanishX - tp.width / 2, horizonY - 10 - tp.height / 2));
 
-    // 7. Viewer's Live 3D Navigation Arrow Puck (Bottom Center)
     final puckCenter = Offset(w * 0.5, h * 0.72);
-    canvas.drawCircle(
-      puckCenter,
-      26 + 4 * math.sin(progress * math.pi * 2),
-      Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.25),
-    );
-    canvas.drawCircle(puckCenter, 19, Paint()..color = Colors.white);
+    canvas.drawCircle(puckCenter, 24, Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.25));
+    canvas.drawCircle(puckCenter, 18, Paint()..color = Colors.white);
     final arrowPath = Path()
-      ..moveTo(puckCenter.dx, puckCenter.dy - 12)
-      ..lineTo(puckCenter.dx + 10, puckCenter.dy + 9)
+      ..moveTo(puckCenter.dx, puckCenter.dy - 11)
+      ..lineTo(puckCenter.dx + 9, puckCenter.dy + 8)
       ..lineTo(puckCenter.dx, puckCenter.dy + 4)
-      ..lineTo(puckCenter.dx - 10, puckCenter.dy + 9)
+      ..lineTo(puckCenter.dx - 9, puckCenter.dy + 8)
       ..close();
     canvas.drawPath(arrowPath, Paint()..color = const Color(0xFF0284C7));
   }
@@ -1124,19 +1606,14 @@ class _Hospital3DRoadPainter extends CustomPainter {
   bool shouldRepaint(covariant _Hospital3DRoadPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.direction != direction ||
-      oldDelegate.stepIndex != stepIndex ||
       oldDelegate.destinationShort != destinationShort;
 }
 
 /// Community Hospital Location Contribution Sheet (sends to Admin verification queue).
 class _ContributeHospitalPlaceSheet extends StatefulWidget {
   final String defaultHospital;
-  final HospitalPlace? prefillPlace;
 
-  const _ContributeHospitalPlaceSheet({
-    required this.defaultHospital,
-    this.prefillPlace,
-  });
+  const _ContributeHospitalPlaceSheet({required this.defaultHospital});
 
   @override
   State<_ContributeHospitalPlaceSheet> createState() =>
@@ -1146,10 +1623,10 @@ class _ContributeHospitalPlaceSheet extends StatefulWidget {
 class _ContributeHospitalPlaceSheetState
     extends State<_ContributeHospitalPlaceSheet> {
   late final TextEditingController _hospitalCtrl;
-  late final TextEditingController _nameCtrl;
-  late final TextEditingController _wardNoCtrl;
-  late final TextEditingController _buildingCtrl;
-  late final TextEditingController _routeCtrl;
+  final _nameCtrl = TextEditingController();
+  final _wardNoCtrl = TextEditingController();
+  final _buildingCtrl = TextEditingController(text: 'নতুন ভবন');
+  final _routeCtrl = TextEditingController();
   final MediaPicker _mediaPicker = getPlatformMediaPicker();
 
   String _category = 'ward';
@@ -1173,20 +1650,7 @@ class _ContributeHospitalPlaceSheetState
   @override
   void initState() {
     super.initState();
-    final p = widget.prefillPlace;
-    _hospitalCtrl = TextEditingController(text: p?.hospitalName ?? widget.defaultHospital);
-    _nameCtrl = TextEditingController(text: p?.name ?? '');
-    _wardNoCtrl = TextEditingController(text: p?.wardNumber ?? '');
-    _buildingCtrl = TextEditingController(text: p?.building ?? 'নতুন ভবন');
-    _routeCtrl = TextEditingController(
-      text: p != null ? p.steps.map((s) => s.instruction).join('। ') : '',
-    );
-    if (p != null) {
-      _category = p.category;
-      _floorNumber = p.floorNumber.clamp(0, _floorLabels.length - 1);
-      _startGate = p.startGate;
-      _photoUrl = p.landmarkPhotoUrl;
-    }
+    _hospitalCtrl = TextEditingController(text: widget.defaultHospital);
   }
 
   @override
@@ -1202,11 +1666,8 @@ class _ContributeHospitalPlaceSheetState
   Future<void> _dictateRoute() async {
     final spoken = await VoiceInputSheet.dictateText(
       context,
-      title: context.trRead('যাওয়ার পথ মুখে বলুন', 'Speak Step-by-Step Route'),
-      exampleHint: context.trRead(
-        'যেমন: মেইন গেট দিয়ে ঢুকে ডানে গিয়ে ২ নম্বর সিঁড়ি দিয়ে ৩য় তলায় উঠে বামে গেলেই ৩০ নম্বর ওয়ার্ড',
-        'Speak directions from the gate to this ward',
-      ),
+      title: 'যাওয়ার পথ মুখে বলুন',
+      exampleHint: 'যেমন: মেইন গেট দিয়ে ঢুকে ওটির দিকে মুখ করে হাতের ডানে ২ নম্বর সিঁড়ি দিয়ে ৩য় তলায় উঠুন',
       fieldHint: 'Bangla indoor directions inside a hospital to a ward or emergency',
       samplePhrases: const [
         'মেইন গেট দিয়ে ঢুকে ডানে গিয়ে ২ নম্বর সিঁড়ি দিয়ে ৩য় তলায় উঠে বামে গেলেই ৩০ নম্বর ওয়ার্ড',
@@ -1301,10 +1762,7 @@ class _ContributeHospitalPlaceSheetState
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(4)),
               ),
             ),
             const SizedBox(height: 12),
@@ -1332,13 +1790,7 @@ class _ContributeHospitalPlaceSheetState
                   visualDensity: VisualDensity.compact,
                   selected: selected,
                   selectedColor: const Color(0xFF0284C7),
-                  label: Text(
-                    e.value,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: selected ? Colors.white : context.textPrimary,
-                    ),
-                  ),
+                  label: Text(e.value, style: TextStyle(fontSize: 11.5, color: selected ? Colors.white : context.textPrimary)),
                   onSelected: (_) => setState(() => _category = e.key),
                 );
               }).toList(),
@@ -1422,7 +1874,7 @@ class _ContributeHospitalPlaceSheetState
                 controller: _routeCtrl,
                 maxLines: 3,
                 decoration: AppLabeledField.decoration(
-                  hint: 'মেইন গেট দিয়ে ঢুকে ডানে গিয়ে ২ নম্বর সিঁড়ি দিয়ে ৩য় তলায় উঠে বামে গেলেই...',
+                  hint: 'মেইন গেট দিয়ে ঢুকে ওটির সামনে মুখ করে হাতের ডানে গিয়ে...',
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.mic_rounded, color: AppColors.accent),
                     onPressed: _dictateRoute,

@@ -5,12 +5,19 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import kotlin.math.sqrt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.tolate.marketplace.tolate.location.GeofenceManager
@@ -19,11 +26,20 @@ import com.tolate.marketplace.tolate.location.SmartReminderWidgetProvider
 import com.tolate.marketplace.tolate.location.ZoneAlarmReceiver
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val ringerChannel = "com.tolate.marketplace.tolate/ringer"
     private val locationChannel = "com.paribarikkhoroch/smart_location"
+    private val indoorNavChannel = "com.tolate.marketplace.tolate/indoor_nav"
+    private val indoorStepsChannel = "com.tolate.marketplace.tolate/indoor_steps"
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeech: String? = null
+    private var sensorManager: SensorManager? = null
+    private var stepListener: SensorEventListener? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -196,5 +212,104 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Native Bangla Text-to-Speech (bn-BD) for Hospital Turn-by-Turn Audio Guide
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, indoorNavChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "speak" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        if (text.isBlank()) {
+                            result.success(true)
+                            return@setMethodCallHandler
+                        }
+                        if (tts == null) {
+                            pendingSpeech = text
+                            tts = TextToSpeech(this) { status ->
+                                if (status == TextToSpeech.SUCCESS) {
+                                    ttsReady = true
+                                    val bnBd = Locale("bn", "BD")
+                                    val res = tts?.setLanguage(bnBd)
+                                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                        tts?.setLanguage(Locale("bn", "IN"))
+                                    }
+                                    tts?.setSpeechRate(0.95f)
+                                    pendingSpeech?.let { msg ->
+                                        tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "tolate_nav")
+                                        pendingSpeech = null
+                                    }
+                                }
+                            }
+                        } else if (ttsReady) {
+                            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tolate_nav")
+                        } else {
+                            pendingSpeech = text
+                        }
+                        result.success(true)
+                    }
+                    "stopSpeak" -> {
+                        pendingSpeech = null
+                        tts?.stop()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Native Real-Time Walking Step Detector (hardware Step Detector + Accelerometer fallback)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, indoorStepsChannel)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+                    sensorManager = sm
+                    val stepSensor = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+                    val accelSensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                    var lastStepMs = 0L
+
+                    val listener = object : SensorEventListener {
+                        override fun onSensorChanged(event: SensorEvent?) {
+                            if (event == null) return
+                            val now = System.currentTimeMillis()
+                            if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
+                                if (now - lastStepMs > 300) {
+                                    lastStepMs = now
+                                    runOnUiThread { events?.success(1) }
+                                }
+                            } else if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                                val x = event.values[0]
+                                val y = event.values[1]
+                                val z = event.values[2]
+                                val mag = sqrt((x * x + y * y + z * z).toDouble())
+                                if (mag > 12.2 && (now - lastStepMs) > 480) {
+                                    lastStepMs = now
+                                    runOnUiThread { events?.success(1) }
+                                }
+                            }
+                        }
+
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    stepListener = listener
+                    if (stepSensor != null) {
+                        sm.registerListener(listener, stepSensor, SensorManager.SENSOR_DELAY_UI)
+                    } else if (accelSensor != null) {
+                        sm.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_UI)
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    stepListener?.let { sensorManager?.unregisterListener(it) }
+                    stepListener = null
+                }
+            })
+    }
+
+    override fun onDestroy() {
+        stepListener?.let { sensorManager?.unregisterListener(it) }
+        stepListener = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
     }
 }

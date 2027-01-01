@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/services/firebase_service.dart';
 
 /// Parent review/discussion entry for a local Kindergarten or Pre-School.
 class KindergartenReview {
@@ -250,13 +253,72 @@ class CommunityHubRepository extends ChangeNotifier {
 
   final List<KindergartenSchoolModel> _kindergartens = [];
   final List<WifiIspProviderModel> _wifiProviders = [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _kgSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _wifiSub;
 
   CommunityHubRepository() {
-    _load();
+    _init();
+  }
+
+  Future<void> _init() async {
+    await _load();
+    _listenCloud();
   }
 
   List<KindergartenSchoolModel> get kindergartens => List.unmodifiable(_kindergartens);
   List<WifiIspProviderModel> get wifiProviders => List.unmodifiable(_wifiProviders);
+
+  void _listenCloud() {
+    final firestore = FirebaseService.firestore;
+    if (firestore == null || !FirebaseService.isConfigured) return;
+    try {
+      // Backfill any existing local-only schools/ISPs to Firestore so all users see them
+      for (final kg in _kindergartens) {
+        unawaited(
+          firestore.collection('kindergartens').doc(kg.id).set(kg.toJson(), SetOptions(merge: true)).catchError((_) {}),
+        );
+      }
+      for (final w in _wifiProviders) {
+        unawaited(
+          firestore.collection('wifi_providers').doc(w.id).set(w.toJson(), SetOptions(merge: true)).catchError((_) {}),
+        );
+      }
+
+      _kgSub = firestore.collection('kindergartens').snapshots().listen((snap) {
+        if (snap.docs.isEmpty) return;
+        final byId = <String, KindergartenSchoolModel>{for (final k in _kindergartens) k.id: k};
+        for (final doc in snap.docs) {
+          final data = doc.data();
+          data['id'] ??= doc.id;
+          final parsed = KindergartenSchoolModel.fromJson(data);
+          if (parsed.id.isNotEmpty) byId[parsed.id] = parsed;
+        }
+        _kindergartens
+          ..clear()
+          ..addAll(byId.values);
+        _kindergartens.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        unawaited(_save());
+        notifyListeners();
+      }, onError: (_) {});
+
+      _wifiSub = firestore.collection('wifi_providers').snapshots().listen((snap) {
+        if (snap.docs.isEmpty) return;
+        final byId = <String, WifiIspProviderModel>{for (final w in _wifiProviders) w.id: w};
+        for (final doc in snap.docs) {
+          final data = doc.data();
+          data['id'] ??= doc.id;
+          final parsed = WifiIspProviderModel.fromJson(data);
+          if (parsed.id.isNotEmpty) byId[parsed.id] = parsed;
+        }
+        _wifiProviders
+          ..clear()
+          ..addAll(byId.values);
+        _wifiProviders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        unawaited(_save());
+        notifyListeners();
+      }, onError: (_) {});
+    } catch (_) {}
+  }
 
   Future<void> _load() async {
     try {
@@ -310,6 +372,12 @@ class CommunityHubRepository extends ChangeNotifier {
     _kindergartens.insert(0, kg);
     notifyListeners();
     await _save();
+    final firestore = FirebaseService.firestore;
+    if (firestore != null && FirebaseService.isConfigured) {
+      unawaited(
+        firestore.collection('kindergartens').doc(kg.id).set(kg.toJson(), SetOptions(merge: true)).catchError((_) {}),
+      );
+    }
     return kg;
   }
 
@@ -332,11 +400,18 @@ class CommunityHubRepository extends ChangeNotifier {
       cons: cons.trim(),
       createdAt: DateTime.now(),
     );
-    _kindergartens[idx] = _kindergartens[idx].copyWith(
+    final updated = _kindergartens[idx].copyWith(
       reviews: [review, ..._kindergartens[idx].reviews],
     );
+    _kindergartens[idx] = updated;
     notifyListeners();
     await _save();
+    final firestore = FirebaseService.firestore;
+    if (firestore != null && FirebaseService.isConfigured) {
+      unawaited(
+        firestore.collection('kindergartens').doc(updated.id).set(updated.toJson(), SetOptions(merge: true)).catchError((_) {}),
+      );
+    }
   }
 
   // --- WiFi / ISP Providers ---
@@ -362,6 +437,12 @@ class CommunityHubRepository extends ChangeNotifier {
     _wifiProviders.insert(0, isp);
     notifyListeners();
     await _save();
+    final firestore = FirebaseService.firestore;
+    if (firestore != null && FirebaseService.isConfigured) {
+      unawaited(
+        firestore.collection('wifi_providers').doc(isp.id).set(isp.toJson(), SetOptions(merge: true)).catchError((_) {}),
+      );
+    }
     return isp;
   }
 
@@ -386,10 +467,24 @@ class CommunityHubRepository extends ChangeNotifier {
       comment: comment.trim(),
       createdAt: DateTime.now(),
     );
-    _wifiProviders[idx] = _wifiProviders[idx].copyWith(
+    final updated = _wifiProviders[idx].copyWith(
       reviews: [review, ..._wifiProviders[idx].reviews],
     );
+    _wifiProviders[idx] = updated;
     notifyListeners();
     await _save();
+    final firestore = FirebaseService.firestore;
+    if (firestore != null && FirebaseService.isConfigured) {
+      unawaited(
+        firestore.collection('wifi_providers').doc(updated.id).set(updated.toJson(), SetOptions(merge: true)).catchError((_) {}),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _kgSub?.cancel();
+    _wifiSub?.cancel();
+    super.dispose();
   }
 }

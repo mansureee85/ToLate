@@ -13,12 +13,15 @@ class WayfindingStep {
   final String instruction;
   final String landmark;
   final String floorLabel;
+  /// Approximate walking distance in meters for auto-advancing via step/GPS counter.
+  final int distanceMeters;
 
   const WayfindingStep({
     required this.direction,
     required this.instruction,
     this.landmark = '',
     this.floorLabel = 'নিচতলা',
+    this.distanceMeters = 25,
   });
 
   Map<String, dynamic> toJson() => {
@@ -26,6 +29,7 @@ class WayfindingStep {
         'instruction': instruction,
         'landmark': landmark,
         'floorLabel': floorLabel,
+        'distanceMeters': distanceMeters,
       };
 
   factory WayfindingStep.fromJson(Map<String, dynamic> json) => WayfindingStep(
@@ -33,6 +37,7 @@ class WayfindingStep {
         instruction: (json['instruction'] ?? '').toString(),
         landmark: (json['landmark'] ?? '').toString(),
         floorLabel: (json['floorLabel'] ?? 'নিচতলা').toString(),
+        distanceMeters: (json['distanceMeters'] as num?)?.toInt() ?? 25,
       );
 }
 
@@ -200,7 +205,132 @@ class HospitalContribution {
 class HospitalWayfinderRepository extends ChangeNotifier {
   static const String _placesKey = 'tolate_hospital_places_v1';
   static const String _contribKey = 'tolate_hospital_contribs_v1';
+  static const String _customStartsKey = 'tolate_hospital_custom_starts_v1';
   static const Uuid _uuid = Uuid();
+
+  final List<String> _customStartPoints = [];
+  List<String> get allStartPoints => [
+        'আমার বর্তমান লোকেশন (অটো)',
+        ...startGates,
+        ..._customStartPoints.where((e) => !startGates.contains(e)),
+      ];
+
+  Future<void> addCustomStartPoint(String point) async {
+    final clean = point.trim();
+    if (clean.isEmpty || startGates.contains(clean) || _customStartPoints.contains(clean)) {
+      return;
+    }
+    _customStartPoints.insert(0, clean);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_customStartsKey, _customStartPoints);
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Adds a user-typed custom destination directly into the hospital dropdown
+  /// and also queues it for Admin verification so everyone benefits!
+  Future<HospitalPlace> addTypedDestination({
+    required String hospitalName,
+    required String typedName,
+    required String startGate,
+    required String submittedByUid,
+    required String submittedByName,
+  }) async {
+    final clean = typedName.trim();
+    final existing = placesForHospital(hospitalName).where(
+      (p) => p.name.toLowerCase() == clean.toLowerCase() || p.wardNumber.toLowerCase() == clean.toLowerCase(),
+    );
+    if (existing.isNotEmpty) return existing.first;
+
+    final digitMatch = RegExp(r'[০-৯0-9]+').firstMatch(clean);
+    final wardNo = digitMatch?.group(0) ?? '';
+    final place = HospitalPlace(
+      id: _uuid.v4(),
+      hospitalId: hospitalName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_'),
+      hospitalName: hospitalName,
+      name: clean,
+      wardNumber: wardNo,
+      category: wardNo.isNotEmpty ? 'ward' : 'outdoor',
+      building: 'মূল ভবন',
+      floorNumber: 0,
+      floorLabel: 'তথ্য আপডেট চলমান',
+      startGate: startGate,
+      steps: [
+        WayfindingStep(
+          direction: 'straight',
+          instruction: '$startGate থেকে সোজা মূল তথ্যকেন্দ্রের দিকে এগোন এবং "$clean"-এর সাইনবোর্ড অনুসরণ করুন।',
+          landmark: 'সঠিক পথ জানা থাকলে নিচের "সংশোধন / রিভিউ" চেপে যুক্ত করুন',
+          floorLabel: 'নিচতলা',
+          distanceMeters: 30,
+        ),
+        WayfindingStep(
+          direction: 'arrive',
+          instruction: 'গন্তব্য "$clean"-এ পৌঁছান।',
+          floorLabel: 'নিচতলা',
+          distanceMeters: 15,
+        ),
+      ],
+      contributorName: submittedByName.isEmpty ? 'ইউজার' : submittedByName,
+      confirmationsCount: 1,
+      updatedAt: DateTime.now(),
+    );
+    _places.insert(0, place);
+    await _saveLocal();
+    notifyListeners();
+    return place;
+  }
+
+  /// Submits a specific live-navigation route correction/review (e.g. East/West/Facing Landmark -> Left/Right).
+  Future<void> submitStepCorrection({
+    required HospitalPlace place,
+    required int stepIndex,
+    required String correctedDirectionLabel,
+    required String facingLandmark,
+    required String detailNote,
+    required String submittedByUid,
+    required String submittedByName,
+    String submittedByPhone = '',
+  }) async {
+    final formattedInstruction = [
+      if (facingLandmark.trim().isNotEmpty) '${facingLandmark.trim()} দাঁড়িয়ে',
+      correctedDirectionLabel,
+      if (detailNote.trim().isNotEmpty) '— ${detailNote.trim()}',
+    ].join(' ');
+
+    final updatedSteps = List<WayfindingStep>.from(place.steps);
+    if (stepIndex >= 0 && stepIndex < updatedSteps.length) {
+      final old = updatedSteps[stepIndex];
+      String dirCode = old.direction;
+      if (correctedDirectionLabel.contains('ডান')) dirCode = 'right';
+      if (correctedDirectionLabel.contains('বাম')) dirCode = 'left';
+      if (correctedDirectionLabel.contains('সিঁড়ি')) dirCode = 'stairs_up';
+      if (correctedDirectionLabel.contains('লিফট')) dirCode = 'lift_up';
+      updatedSteps[stepIndex] = WayfindingStep(
+        direction: dirCode,
+        instruction: formattedInstruction,
+        landmark: facingLandmark.trim().isNotEmpty ? facingLandmark.trim() : old.landmark,
+        floorLabel: old.floorLabel,
+        distanceMeters: old.distanceMeters,
+      );
+    }
+
+    await submitContribution(
+      hospitalName: place.hospitalName,
+      name: '${place.name} (পথ সংশোধন: ধাপ ${stepIndex + 1})',
+      wardNumber: place.wardNumber,
+      category: place.category,
+      building: place.building,
+      floorNumber: place.floorNumber,
+      floorLabel: place.floorLabel,
+      startGate: place.startGate,
+      steps: updatedSteps,
+      landmarkPhotoUrl: place.landmarkPhotoUrl,
+      submittedByUid: submittedByUid,
+      submittedByName: submittedByName,
+      submittedByPhone: submittedByPhone,
+    );
+  }
 
   static const List<String> startGates = [
     'মেইন গেট',
@@ -329,6 +459,9 @@ class HospitalWayfinderRepository extends ChangeNotifier {
           ..clear()
           ..addAll(list.map((e) => HospitalContribution.fromJson(Map<String, dynamic>.from(e as Map))));
       }
+      _customStartPoints
+        ..clear()
+        ..addAll(prefs.getStringList(_customStartsKey) ?? const []);
     } catch (_) {}
   }
 
