@@ -8,8 +8,10 @@ import '../../core/services/firebase_service.dart';
 
 /// A single turn-by-turn indoor navigation instruction inside a hospital.
 class WayfindingStep {
-  /// 'straight' | 'right' | 'left' | 'stairs_up' | 'lift_up' | 'arrive'
+  /// 'straight' | 'slight_right' | 'right' | 'slight_left' | 'left' | 'u_turn' | 'stairs_up' | 'lift_up' | 'arrive'
   final String direction;
+  /// Turn angle in degrees: 0 (straight), 30 (slight right), 90 (right turn), -30 (slight left), -90 (left turn), 180 (u-turn)
+  final int turnAngle;
   final String instruction;
   final String landmark;
   final String floorLabel;
@@ -18,6 +20,7 @@ class WayfindingStep {
 
   const WayfindingStep({
     required this.direction,
+    this.turnAngle = 0,
     required this.instruction,
     this.landmark = '',
     this.floorLabel = 'নিচতলা',
@@ -26,19 +29,35 @@ class WayfindingStep {
 
   Map<String, dynamic> toJson() => {
         'direction': direction,
+        'turnAngle': turnAngle,
         'instruction': instruction,
         'landmark': landmark,
         'floorLabel': floorLabel,
         'distanceMeters': distanceMeters,
       };
 
-  factory WayfindingStep.fromJson(Map<String, dynamic> json) => WayfindingStep(
-        direction: (json['direction'] ?? 'straight').toString(),
-        instruction: (json['instruction'] ?? '').toString(),
-        landmark: (json['landmark'] ?? '').toString(),
-        floorLabel: (json['floorLabel'] ?? 'নিচতলা').toString(),
-        distanceMeters: (json['distanceMeters'] as num?)?.toInt() ?? 25,
-      );
+  factory WayfindingStep.fromJson(Map<String, dynamic> json) {
+    final dir = (json['direction'] ?? 'straight').toString();
+    final defaultAngle = dir == 'right'
+        ? 90
+        : dir == 'left'
+            ? -90
+            : dir == 'slight_right'
+                ? 30
+                : dir == 'slight_left'
+                    ? -30
+                    : dir == 'u_turn'
+                        ? 180
+                        : 0;
+    return WayfindingStep(
+      direction: dir,
+      turnAngle: (json['turnAngle'] as num?)?.toInt() ?? defaultAngle,
+      instruction: (json['instruction'] ?? '').toString(),
+      landmark: (json['landmark'] ?? '').toString(),
+      floorLabel: (json['floorLabel'] ?? 'নিচতলা').toString(),
+      distanceMeters: (json['distanceMeters'] as num?)?.toInt() ?? 25,
+    );
+  }
 }
 
 /// An approved hospital ward, emergency gate, ICU, lab or department with indoor route steps.
@@ -302,12 +321,35 @@ class HospitalWayfinderRepository extends ChangeNotifier {
     if (stepIndex >= 0 && stepIndex < updatedSteps.length) {
       final old = updatedSteps[stepIndex];
       String dirCode = old.direction;
-      if (correctedDirectionLabel.contains('ডান')) dirCode = 'right';
-      if (correctedDirectionLabel.contains('বাম')) dirCode = 'left';
-      if (correctedDirectionLabel.contains('সিঁড়ি')) dirCode = 'stairs_up';
-      if (correctedDirectionLabel.contains('লিফট')) dirCode = 'lift_up';
+      int angle = old.turnAngle;
+      if (correctedDirectionLabel.contains('৩০°') && correctedDirectionLabel.contains('ডান')) {
+        dirCode = 'slight_right';
+        angle = 30;
+      } else if (correctedDirectionLabel.contains('৩০°') && correctedDirectionLabel.contains('বাম')) {
+        dirCode = 'slight_left';
+        angle = -30;
+      } else if (correctedDirectionLabel.contains('ডান')) {
+        dirCode = 'right';
+        angle = 90;
+      } else if (correctedDirectionLabel.contains('বাম')) {
+        dirCode = 'left';
+        angle = -90;
+      } else if (correctedDirectionLabel.contains('১৮০°') || correctedDirectionLabel.contains('পেছনে')) {
+        dirCode = 'u_turn';
+        angle = 180;
+      } else if (correctedDirectionLabel.contains('সিঁড়ি')) {
+        dirCode = 'stairs_up';
+        angle = 0;
+      } else if (correctedDirectionLabel.contains('লিফট')) {
+        dirCode = 'lift_up';
+        angle = 0;
+      } else if (correctedDirectionLabel.contains('সোজা')) {
+        dirCode = 'straight';
+        angle = 0;
+      }
       updatedSteps[stepIndex] = WayfindingStep(
         direction: dirCode,
+        turnAngle: angle,
         instruction: formattedInstruction,
         landmark: facingLandmark.trim().isNotEmpty ? facingLandmark.trim() : old.landmark,
         floorLabel: old.floorLabel,

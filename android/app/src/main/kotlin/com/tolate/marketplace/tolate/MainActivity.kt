@@ -280,7 +280,8 @@ class MainActivity : FlutterActivity() {
                                 val y = event.values[1]
                                 val z = event.values[2]
                                 val mag = sqrt((x * x + y * y + z * z).toDouble())
-                                if (mag > 12.2 && (now - lastStepMs) > 480) {
+                                // Strict threshold (13.8 m/s^2) so holding phone still never triggers false steps
+                                if (mag > 13.8 && (now - lastStepMs) > 520) {
                                     lastStepMs = now
                                     runOnUiThread { events?.success(1) }
                                 }

@@ -46,6 +46,8 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
   int _currentStepIdx = 0;
   double _metersWalkedInStep = 0;
   Position? _lastGpsPos;
+  DateTime? _lastStepDetectedAt;
+  int _consecutiveSteps = 0;
 
   bool _isDetectingGps = false;
   String? _gpsLabel;
@@ -131,20 +133,32 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
       );
     }
 
-    // 1. Listen to real-time Android Step Detector (each step ≈ 0.75 meters)
+    // 1. Listen to real-time Android Step Detector (require 2 consecutive steps within 1.8s so hand jitter never animates!)
     _stepSub?.cancel();
+    _consecutiveSteps = 0;
+    _lastStepDetectedAt = null;
     _stepSub = IndoorNavigationBridge.stepStream().listen((stepsDelta) {
       if (!mounted || !_isNavigating) return;
-      _onMovementDetected(stepsDelta * 0.75);
+      final now = DateTime.now();
+      if (_lastStepDetectedAt != null &&
+          now.difference(_lastStepDetectedAt!).inMilliseconds <= 1800) {
+        _consecutiveSteps += stepsDelta;
+      } else {
+        _consecutiveSteps = stepsDelta;
+      }
+      _lastStepDetectedAt = now;
+      if (_consecutiveSteps >= 2) {
+        _onMovementDetected(stepsDelta * 0.75);
+      }
     });
 
-    // 2. Listen to live GPS stream as secondary outdoor/corridor distance tracker
+    // 2. Listen to live GPS stream with strict indoor drift rejection (requires real walking speed >= 0.65 m/s & >= 6m)
     _gpsSub?.cancel();
     try {
       _gpsSub = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.bestForNavigation,
-          distanceFilter: 2,
+          distanceFilter: 6,
         ),
       ).listen((pos) {
         if (!mounted || !_isNavigating) return;
@@ -155,7 +169,8 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
             pos.latitude,
             pos.longitude,
           );
-          if (dist >= 1.5 && dist <= 35) {
+          // Reject indoor sitting GPS jitter: only count if real walking speed is detected
+          if (pos.speed >= 0.65 && dist >= 6.0 && dist <= 30.0) {
             _onMovementDetected(dist);
           }
         }
@@ -662,6 +677,8 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
         backgroundColor: context.scaffoldBg,
         appBar: AppBar(
           foregroundColor: Colors.white,
+          iconTheme: const IconThemeData(color: Colors.white),
+          actionsIconTheme: const IconThemeData(color: Colors.white),
           flexibleSpace: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -1040,14 +1057,16 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
 
     return Stack(
       children: [
-        // 3D Perspective Road Canvas (animates ONLY while walking!)
+        // 3D Perspective Road + 3D Stairs + 3D Walking Human Canvas (animates ONLY while walking!)
         Positioned.fill(
           child: AnimatedBuilder(
             animation: _walkAnim,
             builder: (_, __) => CustomPaint(
               painter: _Hospital3DRoadPainter(
                 progress: _walkAnim.value,
+                isWalking: _isCurrentlyWalking,
                 direction: activeStep.direction,
+                turnAngle: activeStep.turnAngle,
                 floorLabel: activeStep.floorLabel,
                 destinationShort: dest.wardNumber.isNotEmpty ? 'ওয়ার্ড ${dest.wardNumber}' : dest.name,
                 isDark: context.isDark,
@@ -1180,8 +1199,8 @@ class _HospitalWayfinderScreenState extends State<HospitalWayfinderScreen>
                         child: Text(
                           _isCurrentlyWalking
                               ? 'হাঁটা শনাক্ত হয়েছে — অটো গাইড চলছে (ধাপ ${safeIdx + 1}/${steps.length})'
-                              : 'হাঁটা শুরু করুন — পা বাড়ালেই ৩D রোড ও অডিও অটো এগোবে',
-                          maxLines: 1,
+                              : 'স্থির আছেন — হাঁটা শুরু করলেই ৩D হিউম্যান ও অডিও অটো এগোবে',
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11.5,
@@ -1275,19 +1294,22 @@ class _StepCorrectionReviewSheet extends StatefulWidget {
 class _StepCorrectionReviewSheetState extends State<_StepCorrectionReviewSheet> {
   final _landmarkCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
-  String _selectedDirection = 'হাতের ডানে';
+  String _selectedDirection = '↱ ডানে মোড় (৯০°)';
   bool _isSaving = false;
 
   static const List<String> _directionChoices = [
-    'হাতের ডানে',
-    'হাতের বামে',
-    'সোজা সামনে',
+    '↑ সোজা (০°)',
+    '↗ হালকা ডানে (৩০°)',
+    '↱ ডানে মোড় (৯০°)',
+    '↖ হালকা বামে (৩০°)',
+    '↰ বামে মোড় (৯০°)',
+    '↩ পেছনে ঘুরুন (১৮০°)',
+    '🪜 সিঁড়ি দিয়ে উপরে',
+    '🛗 লিফট দিয়ে উপরে',
     'পূর্ব দিকে',
     'পশ্চিম দিকে',
     'উত্তর দিকে',
     'দক্ষিণ দিকে',
-    'সিঁড়ি দিয়ে উপরে',
-    'লিফট দিয়ে উপরে',
   ];
 
   @override
@@ -1431,17 +1453,22 @@ class _StepCorrectionReviewSheetState extends State<_StepCorrectionReviewSheet> 
   }
 }
 
-/// 3D Perspective Road Canvas (animates ONLY while user is walking!).
+/// 3D Perspective Road + 3D Stairs + 90°/30° Turns + Animated 3D Walking Human Character.
+/// Animates ONLY while `isWalking == true` (100% static when standing still!).
 class _Hospital3DRoadPainter extends CustomPainter {
   final double progress;
+  final bool isWalking;
   final String direction;
+  final int turnAngle;
   final String floorLabel;
   final String destinationShort;
   final bool isDark;
 
   const _Hospital3DRoadPainter({
     required this.progress,
+    required this.isWalking,
     required this.direction,
+    required this.turnAngle,
     required this.floorLabel,
     required this.destinationShort,
     required this.isDark,
@@ -1452,13 +1479,24 @@ class _Hospital3DRoadPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final horizonY = h * 0.34;
-    final curveShift = direction == 'right'
-        ? w * 0.16
-        : direction == 'left'
-            ? -w * 0.16
-            : 0.0;
+    final isStairs = direction == 'stairs_up';
+    final isRight90 = direction == 'right' || turnAngle >= 75;
+    final isLeft90 = direction == 'left' || turnAngle <= -75;
+    final isRight30 = direction == 'slight_right' || (turnAngle > 10 && turnAngle < 75);
+    final isLeft30 = direction == 'slight_left' || (turnAngle < -10 && turnAngle > -75);
+
+    final curveShift = isRight90
+        ? w * 0.22
+        : isLeft90
+            ? -w * 0.22
+            : isRight30
+                ? w * 0.12
+                : isLeft30
+                    ? -w * 0.12
+                    : 0.0;
     final vanishX = w * 0.5 + curveShift;
 
+    // 1. Ceiling / Sky Gradient
     final skyPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -1466,9 +1504,10 @@ class _Hospital3DRoadPainter extends CustomPainter {
         colors: isDark
             ? [const Color(0xFF0B1120), const Color(0xFF1E293B)]
             : [const Color(0xFFBAE6FD), const Color(0xFFE0F2FE)],
-      ).createShader(Rect.fromLTWH(0, 0, w, horizonY + 20));
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, horizonY + 20), skyPaint);
+      ).createShader(Rect.fromLTWH(0, 0, w, horizonY + 24));
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, horizonY + 24), skyPaint);
 
+    // 2. Floor / Ground Plane
     final groundPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -1479,87 +1518,31 @@ class _Hospital3DRoadPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, horizonY, w, h - horizonY));
     canvas.drawRect(Rect.fromLTWH(0, horizonY, w, h - horizonY), groundPaint);
 
-    final wallPaintLeft = Paint()..color = isDark ? const Color(0xFF334155) : const Color(0xFFFFFFFF);
-    final wallPaintRight = Paint()..color = isDark ? const Color(0xFF283548) : const Color(0xFFF1F5F9);
-    final wallBorder = Paint()
-      ..color = isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    final leftWall = Path()
-      ..moveTo(0, horizonY - 26)
-      ..lineTo(vanishX - 24, horizonY)
-      ..lineTo(w * 0.08, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(leftWall, wallPaintLeft);
-    canvas.drawPath(leftWall, wallBorder);
-
-    final rightWall = Path()
-      ..moveTo(w, horizonY - 26)
-      ..lineTo(vanishX + 24, horizonY)
-      ..lineTo(w * 0.92, h)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(rightWall, wallPaintRight);
-    canvas.drawPath(rightWall, wallBorder);
-
-    final roadPath = Path()
-      ..moveTo(vanishX - 24, horizonY)
-      ..lineTo(vanishX + 24, horizonY)
-      ..lineTo(w * 0.92, h)
-      ..lineTo(w * 0.08, h)
-      ..close();
-
-    final roadPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: isDark
-            ? [const Color(0xFF1E293B), const Color(0xFF334155)]
-            : [const Color(0xFF475569), const Color(0xFF334155)],
-      ).createShader(Rect.fromLTWH(0, horizonY, w, h - horizonY));
-    canvas.drawPath(roadPath, roadPaint);
-
-    final curbPaint = Paint()
-      ..color = const Color(0xFF38BDF8)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(vanishX - 24, horizonY), Offset(w * 0.08, h), curbPaint);
-    canvas.drawLine(Offset(vanishX + 24, horizonY), Offset(w * 0.92, h), curbPaint);
-
-    const chevronCount = 7;
-    for (int i = 0; i < chevronCount; i++) {
-      final rawT = ((i / chevronCount) + progress) % 1.0;
-      final depth = math.pow(rawT, 1.85).toDouble();
-      final y = horizonY + (h - horizonY) * depth;
-      final cx = vanishX + (w * 0.5 - vanishX) * depth;
-      final halfW = (14 + 46 * depth);
-      final chevH = (5 + 18 * depth);
-      final alpha = (0.25 + 0.75 * (1.0 - (depth - 0.5).abs())).clamp(0.15, 0.95);
-
-      final chevPaint = Paint()
-        ..color = (direction == 'arrive' ? const Color(0xFF34D399) : const Color(0xFF38BDF8))
-            .withValues(alpha: alpha)
-        ..strokeWidth = 2.5 + 3.5 * depth
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke;
-
-      final chevPath = Path()
-        ..moveTo(cx - halfW, y + chevH)
-        ..lineTo(cx, y)
-        ..lineTo(cx + halfW, y + chevH);
-      canvas.drawPath(chevPath, chevPaint);
+    if (isStairs) {
+      _draw3DStairsScene(canvas, w, h, horizonY);
+    } else {
+      _draw3DRoadScene(
+        canvas,
+        w,
+        h,
+        horizonY,
+        vanishX,
+        isRight90: isRight90,
+        isLeft90: isLeft90,
+        isRight30: isRight30,
+        isLeft30: isLeft30,
+      );
     }
 
+    // 3. Horizon Portal Signboard
+    final portalX = isStairs ? w * 0.5 : vanishX;
     final portalRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(vanishX, horizonY - 10), width: 124, height: 34),
+      Rect.fromCenter(center: Offset(portalX, horizonY - 12), width: 138, height: 34),
       const Radius.circular(10),
     );
     final portalColor = direction == 'arrive'
         ? const Color(0xFF10B981)
-        : (direction == 'stairs_up' || direction == 'lift_up')
+        : (isStairs || direction == 'lift_up')
             ? const Color(0xFFF59E0B)
             : const Color(0xFF0284C7);
     canvas.drawRRect(portalRect, Paint()..color = portalColor);
@@ -1573,13 +1556,19 @@ class _Hospital3DRoadPainter extends CustomPainter {
 
     final portalLabel = direction == 'arrive'
         ? '🏁 $destinationShort'
-        : (direction == 'stairs_up' || direction == 'lift_up')
-            ? '⬆ $floorLabel'
-            : direction == 'right'
-                ? '↱ ডানে ঘুরুন'
-                : direction == 'left'
-                    ? '↰ বামে ঘুরুন'
-                    : '↑ সোজা এগোন';
+        : isStairs
+            ? '🪜 সিঁড়ি → $floorLabel'
+            : direction == 'lift_up'
+                ? '🛗 লিফট → $floorLabel'
+                : isRight90
+                    ? '↱ ডানে ৯০° মোড়'
+                    : isLeft90
+                        ? '↰ বামে ৯০° মোড়'
+                        : isRight30
+                            ? '↗ হালকা ডানে ৩০°'
+                            : isLeft30
+                                ? '↖ হালকা বামে ৩০°'
+                                : '↑ সোজা এগোন';
 
     final tp = TextPainter(
       text: TextSpan(
@@ -1587,25 +1576,357 @@ class _Hospital3DRoadPainter extends CustomPainter {
         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
       ),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: 116);
-    tp.paint(canvas, Offset(vanishX - tp.width / 2, horizonY - 10 - tp.height / 2));
+    )..layout(maxWidth: 130);
+    tp.paint(canvas, Offset(portalX - tp.width / 2, horizonY - 12 - tp.height / 2));
 
-    final puckCenter = Offset(w * 0.5, h * 0.72);
-    canvas.drawCircle(puckCenter, 24, Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.25));
-    canvas.drawCircle(puckCenter, 18, Paint()..color = Colors.white);
-    final arrowPath = Path()
-      ..moveTo(puckCenter.dx, puckCenter.dy - 11)
-      ..lineTo(puckCenter.dx + 9, puckCenter.dy + 8)
-      ..lineTo(puckCenter.dx, puckCenter.dy + 4)
-      ..lineTo(puckCenter.dx - 9, puckCenter.dy + 8)
+    // 4. 3D Walking Human Character (stands still when idle, walks/climbs stairs smoothly when moving!)
+    _draw3DHuman(
+      canvas,
+      center: Offset(w * 0.5, h * 0.72),
+      walkPhase: isWalking ? progress * math.pi * 2 : 0.0,
+      isWalking: isWalking,
+      isClimbingStairs: isStairs,
+    );
+  }
+
+  /// Renders a realistic 3D perspective staircase ascending toward the upper floor with side handrails.
+  void _draw3DStairsScene(Canvas canvas, double w, double h, double horizonY) {
+    final topY = horizonY + 8;
+    final bottomY = h;
+    final topHalfW = w * 0.16;
+    final bottomHalfW = w * 0.44;
+    const stepCount = 11;
+    final animShift = isWalking ? progress : 0.0;
+
+    // Stairwell Side Walls
+    final wallPaint = Paint()..color = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+    final leftWall = Path()
+      ..moveTo(0, horizonY - 24)
+      ..lineTo(w * 0.5 - topHalfW, topY)
+      ..lineTo(w * 0.5 - bottomHalfW, bottomY)
+      ..lineTo(0, bottomY)
       ..close();
-    canvas.drawPath(arrowPath, Paint()..color = const Color(0xFF0284C7));
+    final rightWall = Path()
+      ..moveTo(w, horizonY - 24)
+      ..lineTo(w * 0.5 + topHalfW, topY)
+      ..lineTo(w * 0.5 + bottomHalfW, bottomY)
+      ..lineTo(w, bottomY)
+      ..close();
+    canvas.drawPath(leftWall, wallPaint);
+    canvas.drawPath(rightWall, wallPaint);
+
+    // 3D Ascending Stair Steps (Tread + Riser shading)
+    for (int i = 0; i < stepCount; i++) {
+      final rawT = ((i + animShift) / stepCount).clamp(0.0, 1.0);
+      final rawNext = ((i + 1 + animShift) / stepCount).clamp(0.0, 1.0);
+      final d0 = math.pow(rawT, 1.45).toDouble();
+      final d1 = math.pow(rawNext, 1.45).toDouble();
+
+      final y0 = topY + (bottomY - topY) * d0;
+      final y1 = topY + (bottomY - topY) * d1;
+      final midY = y0 + (y1 - y0) * 0.55;
+
+      final hw0 = topHalfW + (bottomHalfW - topHalfW) * d0;
+      final hwMid = topHalfW + (bottomHalfW - topHalfW) * (d0 + (d1 - d0) * 0.55);
+      final hw1 = topHalfW + (bottomHalfW - topHalfW) * d1;
+
+      // Top tread (lighter)
+      final tread = Path()
+        ..moveTo(w * 0.5 - hw0, y0)
+        ..lineTo(w * 0.5 + hw0, y0)
+        ..lineTo(w * 0.5 + hwMid, midY)
+        ..lineTo(w * 0.5 - hwMid, midY)
+        ..close();
+      canvas.drawPath(
+        tread,
+        Paint()..color = isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
+      );
+
+      // Vertical riser (darker 3D depth)
+      final riser = Path()
+        ..moveTo(w * 0.5 - hwMid, midY)
+        ..lineTo(w * 0.5 + hwMid, midY)
+        ..lineTo(w * 0.5 + hw1, y1)
+        ..lineTo(w * 0.5 - hw1, y1)
+        ..close();
+      canvas.drawPath(
+        riser,
+        Paint()..color = isDark ? const Color(0xFF334155) : const Color(0xFF94A3B8),
+      );
+
+      // Amber glowing step edge highlight
+      canvas.drawLine(
+        Offset(w * 0.5 - hwMid, midY),
+        Offset(w * 0.5 + hwMid, midY),
+        Paint()
+          ..color = const Color(0xFFF59E0B).withValues(alpha: 0.7)
+          ..strokeWidth = 1.6,
+      );
+    }
+
+    // 3D Metallic Side Handrails (Left & Right)
+    final railPaint = Paint()
+      ..color = const Color(0xFFF59E0B)
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(w * 0.5 - topHalfW, topY - 18),
+      Offset(w * 0.5 - bottomHalfW, bottomY - 52),
+      railPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.5 + topHalfW, topY - 18),
+      Offset(w * 0.5 + bottomHalfW, bottomY - 52),
+      railPaint,
+    );
+  }
+
+  /// Renders a 3D perspective corridor with true 90° L-turn branch or 30° Bézier curve.
+  void _draw3DRoadScene(
+    Canvas canvas,
+    double w,
+    double h,
+    double horizonY,
+    double vanishX, {
+    required bool isRight90,
+    required bool isLeft90,
+    required bool isRight30,
+    required bool isLeft30,
+  }) {
+    final wallPaintLeft = Paint()..color = isDark ? const Color(0xFF334155) : const Color(0xFFFFFFFF);
+    final wallPaintRight = Paint()..color = isDark ? const Color(0xFF283548) : const Color(0xFFF1F5F9);
+    final wallBorder = Paint()
+      ..color = isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    final leftWall = Path()
+      ..moveTo(0, horizonY - 24)
+      ..lineTo(vanishX - 26, horizonY)
+      ..lineTo(w * 0.08, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(leftWall, wallPaintLeft);
+    canvas.drawPath(leftWall, wallBorder);
+
+    final rightWall = Path()
+      ..moveTo(w, horizonY - 24)
+      ..lineTo(vanishX + 26, horizonY)
+      ..lineTo(w * 0.92, h)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(rightWall, wallPaintRight);
+    canvas.drawPath(rightWall, wallBorder);
+
+    final roadPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: isDark
+            ? [const Color(0xFF1E293B), const Color(0xFF334155)]
+            : [const Color(0xFF475569), const Color(0xFF334155)],
+      ).createShader(Rect.fromLTWH(0, horizonY, w, h - horizonY));
+
+    // Main road (Bézier curved if 30° slight turn, straight into L-junction if 90°)
+    final ctrlShift = isRight30 ? w * 0.14 : (isLeft30 ? -w * 0.14 : 0.0);
+    final roadPath = Path()
+      ..moveTo(w * 0.08, h)
+      ..quadraticBezierTo(w * 0.25 + ctrlShift, (horizonY + h) * 0.5, vanishX - 26, horizonY)
+      ..lineTo(vanishX + 26, horizonY)
+      ..quadraticBezierTo(w * 0.75 + ctrlShift, (horizonY + h) * 0.5, w * 0.92, h)
+      ..close();
+    canvas.drawPath(roadPath, roadPaint);
+
+    // 90° Side Branch Corridor (True L-Turn Junction!)
+    if (isRight90) {
+      final branch = Path()
+        ..moveTo(vanishX + 12, horizonY + 18)
+        ..lineTo(w, horizonY + 26)
+        ..lineTo(w, horizonY + 94)
+        ..lineTo(vanishX + 38, horizonY + 76)
+        ..close();
+      canvas.drawPath(branch, roadPaint);
+      canvas.drawLine(
+        Offset(vanishX + 12, horizonY + 18),
+        Offset(w, horizonY + 26),
+        Paint()..color = const Color(0xFF38BDF8)..strokeWidth = 3,
+      );
+      canvas.drawLine(
+        Offset(vanishX + 38, horizonY + 76),
+        Offset(w, horizonY + 94),
+        Paint()..color = const Color(0xFF38BDF8)..strokeWidth = 3,
+      );
+    } else if (isLeft90) {
+      final branch = Path()
+        ..moveTo(vanishX - 12, horizonY + 18)
+        ..lineTo(0, horizonY + 26)
+        ..lineTo(0, horizonY + 94)
+        ..lineTo(vanishX - 38, horizonY + 76)
+        ..close();
+      canvas.drawPath(branch, roadPaint);
+      canvas.drawLine(
+        Offset(vanishX - 12, horizonY + 18),
+        Offset(0, horizonY + 26),
+        Paint()..color = const Color(0xFF38BDF8)..strokeWidth = 3,
+      );
+      canvas.drawLine(
+        Offset(vanishX - 38, horizonY + 76),
+        Offset(0, horizonY + 94),
+        Paint()..color = const Color(0xFF38BDF8)..strokeWidth = 3,
+      );
+    }
+
+    // Glowing Side Curbs
+    final curbPaint = Paint()
+      ..color = const Color(0xFF38BDF8)
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+    final leftCurb = Path()
+      ..moveTo(w * 0.08, h)
+      ..quadraticBezierTo(w * 0.25 + ctrlShift, (horizonY + h) * 0.5, vanishX - 26, horizonY);
+    final rightCurb = Path()
+      ..moveTo(w * 0.92, h)
+      ..quadraticBezierTo(w * 0.75 + ctrlShift, (horizonY + h) * 0.5, vanishX + 26, horizonY);
+    canvas.drawPath(leftCurb, curbPaint);
+    canvas.drawPath(rightCurb, curbPaint);
+
+    // Animated Directional Chevrons (only animate while walking!)
+    const chevronCount = 6;
+    final anim = isWalking ? progress : 0.0;
+    for (int i = 0; i < chevronCount; i++) {
+      final rawT = ((i / chevronCount) + anim) % 1.0;
+      final depth = math.pow(rawT, 1.75).toDouble();
+      final y = horizonY + (h - horizonY) * depth;
+      final cx = vanishX + (w * 0.5 - vanishX) * depth + ctrlShift * (1 - (depth - 0.5).abs() * 2) * 0.4;
+      final halfW = 13 + 38 * depth;
+      final chevH = 5 + 15 * depth;
+      final alpha = (0.25 + 0.75 * (1.0 - (depth - 0.5).abs())).clamp(0.18, 0.95);
+
+      final chevPaint = Paint()
+        ..color = (direction == 'arrive' ? const Color(0xFF34D399) : const Color(0xFF38BDF8))
+            .withValues(alpha: alpha)
+        ..strokeWidth = 2.4 + 3.0 * depth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
+
+      final chevPath = Path()
+        ..moveTo(cx - halfW, y + chevH)
+        ..lineTo(cx, y)
+        ..lineTo(cx + halfW, y + chevH);
+      canvas.drawPath(chevPath, chevPaint);
+    }
+  }
+
+  /// Draws a clean 3D-shaded stylized Human Walker (back-view) who stands still when idle,
+  /// swings arms & legs smoothly while walking, and climbs stairs step-by-step on staircases!
+  void _draw3DHuman(
+    Canvas canvas, {
+    required Offset center,
+    required double walkPhase,
+    required bool isWalking,
+    required bool isClimbingStairs,
+  }) {
+    final swing = isWalking ? math.sin(walkPhase) : 0.0;
+    final bob = isWalking ? (math.sin(walkPhase * 2).abs() * (isClimbingStairs ? 5.5 : 3.0)) : 0.0;
+    final baseY = center.dy - bob;
+
+    // Ground / Step 3D Shadow
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(center.dx, center.dy + 34), width: 42, height: 14),
+      Paint()..color = Colors.black.withValues(alpha: 0.30),
+    );
+
+    // Legs (Pants + Shoes with walking / stair-climbing stride)
+    final leftLegLift = isClimbingStairs ? math.max(0.0, swing) * 10.0 : swing * 6.0;
+    final rightLegLift = isClimbingStairs ? math.max(0.0, -swing) * 10.0 : -swing * 6.0;
+
+    final legPaint = Paint()
+      ..color = const Color(0xFF1E3A8A)
+      ..strokeWidth = 8.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(center.dx - 7, baseY + 6),
+      Offset(center.dx - 8 - swing * 3, baseY + 30 - leftLegLift),
+      legPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx + 7, baseY + 6),
+      Offset(center.dx + 8 + swing * 3, baseY + 30 - rightLegLift),
+      legPaint,
+    );
+
+    // Shoes
+    final shoePaint = Paint()..color = const Color(0xFF111827);
+    canvas.drawCircle(Offset(center.dx - 8 - swing * 3, baseY + 31 - leftLegLift), 4.5, shoePaint);
+    canvas.drawCircle(Offset(center.dx + 8 + swing * 3, baseY + 31 - rightLegLift), 4.5, shoePaint);
+
+    // Arms (Opposite swing to legs for natural human gait)
+    final armPaint = Paint()
+      ..color = const Color(0xFFF59E0B)
+      ..strokeWidth = 6.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(center.dx - 14, baseY - 14),
+      Offset(center.dx - 18, baseY + 4 + swing * 7),
+      armPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx + 14, baseY - 14),
+      Offset(center.dx + 18, baseY + 4 - swing * 7),
+      armPaint,
+    );
+
+    // Torso (3D Shaded Backpack / Shirt)
+    final torsoRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(center.dx, baseY - 5), width: 26, height: 28),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(
+      torsoRect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+        ).createShader(torsoRect.outerRect),
+    );
+    // Subtle 3D highlight on shoulder
+    canvas.drawRRect(
+      torsoRect,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    // Head + Hair (3D sphere shading)
+    final headCenter = Offset(center.dx, baseY - 29);
+    canvas.drawCircle(
+      headCenter,
+      11.5,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.3, -0.3),
+          colors: [Color(0xFFFDE68A), Color(0xFFD97706)],
+        ).createShader(Rect.fromCircle(center: headCenter, radius: 11.5)),
+    );
+    // Hair cap (back-of-head 3D look)
+    canvas.drawArc(
+      Rect.fromCircle(center: headCenter, radius: 11.5),
+      math.pi * 0.95,
+      math.pi * 1.1,
+      true,
+      Paint()..color = const Color(0xFF1F2937),
+    );
   }
 
   @override
   bool shouldRepaint(covariant _Hospital3DRoadPainter oldDelegate) =>
       oldDelegate.progress != progress ||
+      oldDelegate.isWalking != isWalking ||
       oldDelegate.direction != direction ||
+      oldDelegate.turnAngle != turnAngle ||
       oldDelegate.destinationShort != destinationShort;
 }
 
