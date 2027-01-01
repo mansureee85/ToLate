@@ -232,6 +232,26 @@ class _CustomerShellState extends State<CustomerShell> {
               ),
               const SizedBox(height: 12),
               _ServiceMenuTile(
+                icon: Icons.school_rounded,
+                color: const Color(0xFF4F46E5),
+                title: ctx.tr('টিউশন টিচার ও কোচিং হাব + রিভিউ', 'Tutor & Coaching Hub + Reviews'),
+                subtitle: ctx.tr('হোম টিউটর, কোচিং বিজ্ঞাপন ও অভিভাবক/স্টুডেন্ট রিভিউ দেখুন ও দিন', 'Find tutors, coachings & honest parent/student reviews'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push(RouteNames.tutorCoachingHub);
+                },
+              ),
+              _ServiceMenuTile(
+                icon: Icons.local_hospital_rounded,
+                color: const Color(0xFFDC2626),
+                title: ctx.tr('হাসপাতাল ওয়ার্ড গাইড (রাজশাহী মেডিকেলসহ)', 'Hospital Indoor Ward Guide'),
+                subtitle: ctx.tr('ধাপে ধাপে ওয়ার্ড খুঁজুন (যেমন ৩০ নং ওয়ার্ড) ও নতুন তথ্য যোগ করুন', 'Step-by-step indoor ward guide & community map'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push(RouteNames.hospitalWayfinder);
+                },
+              ),
+              _ServiceMenuTile(
                 icon: Icons.mosque_outlined,
                 color: const Color(0xFF4F46E5),
                 title: ctx.tr('স্মার্ট লোকেশন রিমাইন্ডার ও মসজিদ সাইলেন্ট', 'Smart Location Reminders & Mosque Silent'),

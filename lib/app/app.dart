@@ -11,11 +11,13 @@ import '../data/repositories/auth_repository.dart';
 import '../data/repositories/community_hub_repository.dart';
 import '../data/repositories/community_members_repository.dart';
 import '../data/repositories/family_finance_repository.dart';
+import '../data/repositories/hospital_wayfinder_repository.dart';
 import '../data/repositories/interaction_repository.dart';
 import '../data/repositories/location_reminder_repository.dart';
 import '../data/repositories/location_repository.dart';
 import '../data/repositories/mess_meal_repository.dart';
 import '../data/repositories/student_expense_repository.dart';
+import '../data/repositories/tutor_coaching_repository.dart';
 import '../data/repositories/property_repository.dart';
 import '../data/repositories/referral_repository.dart';
 import '../data/repositories/rent_ledger_repository.dart';
@@ -50,6 +52,8 @@ class ToLateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CommunityMembersRepository()),
         ChangeNotifierProvider(create: (_) => MessMealRepository()),
         ChangeNotifierProvider(create: (_) => StudentExpenseRepository()),
+        ChangeNotifierProvider(create: (_) => TutorCoachingRepository()),
+        ChangeNotifierProvider(create: (_) => HospitalWayfinderRepository()),
         ChangeNotifierProvider(create: (_) => FamilyFinanceRepository()),
         ChangeNotifierProvider(create: (_) => InteractionRepository()),
         ChangeNotifierProxyProvider<PropertyRepository, AdminRepository>(

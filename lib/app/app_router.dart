@@ -4,6 +4,7 @@ import '../features/admin/presentation/admin_ai_settings_screen.dart';
 import '../features/admin/presentation/admin_app_control_screen.dart';
 import '../features/admin/presentation/admin_audit_log_screen.dart';
 import '../features/admin/presentation/admin_dashboard_screen.dart';
+import '../features/admin/presentation/admin_hospital_queue_screen.dart';
 import '../features/admin/presentation/admin_listing_queue_screen.dart';
 import '../features/admin/presentation/admin_location_manager_screen.dart';
 import '../features/admin/presentation/admin_login_screen.dart';
@@ -33,9 +34,11 @@ import '../features/profile/presentation/referral_screen.dart';
 import '../features/profile/presentation/settings_privacy_screen.dart';
 import '../features/profile/presentation/verify_phone_screen.dart';
 import '../paribarik_khoroch/paribarik_khoroch_embedded_host.dart';
+import '../features/services/presentation/hospital_wayfinder_screen.dart';
 import '../features/services/presentation/kindergarten_hub_screen.dart';
 import '../features/services/presentation/student_mess_finance_hub_screen.dart';
 import '../features/services/presentation/shifting_services_screen.dart';
+import '../features/services/presentation/tutor_coaching_hub_screen.dart';
 import '../paribarik_khoroch/features/smart_location/presentation/screens/smart_location_screen.dart';
 import '../features/services/presentation/wifi_isp_hub_screen.dart';
 import '../features/properties/presentation/building_setup_screen.dart';
@@ -220,6 +223,16 @@ class AppRouter {
         builder: (context, state) => const SmartLocationScreen(),
       ),
       GoRoute(
+        path: RouteNames.tutorCoachingHub,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const TutorCoachingHubScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.hospitalWayfinder,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const HospitalWayfinderScreen(),
+      ),
+      GoRoute(
         path: RouteNames.settings,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const SettingsPrivacyScreen(),
@@ -290,6 +303,10 @@ class AppRouter {
           GoRoute(
             path: RouteNames.adminLocations,
             builder: (context, state) => const AdminLocationManagerScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.adminHospitals,
+            builder: (context, state) => const AdminHospitalQueueScreen(),
           ),
           GoRoute(
             path: RouteNames.adminAiSettings,

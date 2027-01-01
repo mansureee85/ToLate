@@ -25,6 +25,8 @@ class RouteNames {
   static const String kindergartenHub = '/services/kindergartens';
   static const String wifiIspHub = '/services/wifi-isp';
   static const String locationReminders = '/services/location-reminders';
+  static const String tutorCoachingHub = '/services/tutor-coaching';
+  static const String hospitalWayfinder = '/services/hospital-guide';
   static const String messMealManager = '/tools/mess-meal';
   static const String familyFinance = '/tools/family-finance';
   static const String settings = '/profile/settings';
@@ -54,6 +56,7 @@ class RouteNames {
   static const String adminVerification = '/admin/verification';
   static const String adminReports = '/admin/reports';
   static const String adminLocations = '/admin/locations';
+  static const String adminHospitals = '/admin/hospitals';
   static const String adminAiSettings = '/admin/ai-settings';
   static const String adminAppControl = '/admin/app-control';
   static const String adminAudit = '/admin/audit';

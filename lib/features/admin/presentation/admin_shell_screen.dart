@@ -109,6 +109,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       {'title': 'ভেরিফিকেশন সেন্টার', 'icon': Icons.verified_user_rounded, 'route': RouteNames.adminVerification},
       {'title': 'অভিযোগ ও রিপোর্ট কিউ', 'icon': Icons.flag_rounded, 'route': RouteNames.adminReports},
       {'title': 'লোকেশন ও এরিয়া ম্যানেজার', 'icon': Icons.location_city_rounded, 'route': RouteNames.adminLocations},
+      {'title': 'হাসপাতাল তথ্য যাচাই', 'icon': Icons.local_hospital_rounded, 'route': RouteNames.adminHospitals},
       {'title': 'অ্যাপ কন্ট্রোল (থিম, লোগো ও AI)', 'icon': Icons.tune_rounded, 'route': RouteNames.adminAppControl},
       {'title': 'সিকিউরিটি অডিট লগ', 'icon': Icons.history_edu_rounded, 'route': RouteNames.adminAudit},
     ];
