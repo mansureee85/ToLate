@@ -236,70 +236,49 @@ class _CustomerShellState extends State<CustomerShell> {
                 color: const Color(0xFF4F46E5),
                 title: ctx.tr('টিউশন টিচার ও কোচিং হাব + রিভিউ', 'Tutor & Coaching Hub + Reviews'),
                 subtitle: ctx.tr('হোম টিউটর, কোচিং বিজ্ঞাপন ও অভিভাবক/স্টুডেন্ট রিভিউ দেখুন ও দিন', 'Find tutors, coachings & honest parent/student reviews'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.tutorCoachingHub);
-                },
+                onTap: () => context.push(RouteNames.tutorCoachingHub),
               ),
               _ServiceMenuTile(
                 icon: Icons.local_hospital_rounded,
                 color: const Color(0xFFDC2626),
                 title: ctx.tr('হাসপাতাল ওয়ার্ড গাইড (রাজশাহী মেডিকেলসহ)', 'Hospital Indoor Ward Guide'),
                 subtitle: ctx.tr('ধাপে ধাপে ওয়ার্ড খুঁজুন (যেমন ৩০ নং ওয়ার্ড) ও নতুন তথ্য যোগ করুন', 'Step-by-step indoor ward guide & community map'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.hospitalWayfinder);
-                },
+                onTap: () => context.push(RouteNames.hospitalWayfinder),
               ),
               _ServiceMenuTile(
                 icon: Icons.mosque_outlined,
                 color: const Color(0xFF4F46E5),
                 title: ctx.tr('স্মার্ট লোকেশন রিমাইন্ডার ও মসজিদ সাইলেন্ট', 'Smart Location Reminders & Mosque Silent'),
                 subtitle: ctx.tr('অফিস/বাসায় প্রতি ঘণ্টার অ্যালার্ম ও মসজিদে অটো-সাইলেন্ট', 'Hourly Office/Home checklists & Mosque auto-silent'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.locationReminders);
-                },
+                onTap: () => context.push(RouteNames.locationReminders),
               ),
               _ServiceMenuTile(
                 icon: Icons.local_shipping_outlined,
                 color: const Color(0xFFEA580C),
                 title: ctx.tr('বাসা বদল সার্ভিস (পিকআপ ভ্যান ও টিম)', 'House Shifting & Pickup Vans'),
                 subtitle: ctx.tr('ভ্যান ভাড়া, শিফটিং টিম ও রেটিং দেখুন', 'Find pickup vans, shifting teams & ratings'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.shiftingServices);
-                },
+                onTap: () => context.push(RouteNames.shiftingServices),
               ),
               _ServiceMenuTile(
                 icon: Icons.school_outlined,
                 color: const Color(0xFF0F766E),
                 title: ctx.tr('কিন্ডারগার্টেন আলোচনা ও রেটিং', 'Kindergarten Discussions'),
                 subtitle: ctx.tr('এলাকার স্কুলের ভালো-মন্দ দিক জানুন', 'Explore local schools & parent reviews'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.kindergartenHub);
-                },
+                onTap: () => context.push(RouteNames.kindergartenHub),
               ),
               _ServiceMenuTile(
                 icon: Icons.wifi_rounded,
                 color: const Color(0xFF0284C7),
                 title: ctx.tr('WiFi / ISP সার্ভিস ও রেটিং', 'WiFi / ISP Service Ratings'),
                 subtitle: ctx.tr('এলাকার ইন্টারনেট স্পিড ও সার্ভিস রিভিউ', 'Check local ISP speed & support ratings'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.wifiIspHub);
-                },
+                onTap: () => context.push(RouteNames.wifiIspHub),
               ),
               _ServiceMenuTile(
                 icon: Icons.compare_arrows_rounded,
                 color: const Color(0xFF7C3AED),
                 title: ctx.tr('বাসা তুলনা করুন', 'Compare Properties'),
                 subtitle: ctx.tr('পছন্দের বাসাগুলো পাশাপাশি তুলনা করুন', 'Compare saved flats side by side'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push(RouteNames.compareProperties);
-                },
+                onTap: () => context.push(RouteNames.compareProperties),
               ),
               _ServiceMenuTile(
                 icon: Icons.people_outline_rounded,
